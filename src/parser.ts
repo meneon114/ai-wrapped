@@ -41,7 +41,7 @@ export function scrubPii(input: string): string {
     .trim();
 }
 
-export function sanitizeHumanText(input: unknown, fallback = "", max = 145): string {
+export function sanitizeHumanText(input: unknown, fallback = "", max = 280): string {
   if (typeof input !== "string") return fallback;
   const s = scrubPii(input)
     .replace(/[\u201C\u201D]/g, '"')
@@ -125,9 +125,9 @@ function normalizeTopics(raw: unknown): TopicItem[] {
   const parsed = arr
     .map((item) => {
       const t = rec(item);
-      const name = sanitizeHumanText(t.name, "", 32);
+      const name = sanitizeHumanText(t.name, "", 80);
       if (!name) return null;
-      const role = sanitizeHumanText(t.role, "", 28);
+      const role = sanitizeHumanText(t.role, "", 80);
       return { name, role, share_pct: num(t.share_pct, 1, 100) ?? 20 };
     })
     .filter((x): x is TopicItem => !!x)
@@ -414,15 +414,15 @@ export function normalizeWrappedObject(root: Record<string, unknown>): {
     ? rawReceipts
         .map((item, idx) => {
           const p = rec(item);
-          const prompt = sanitizeHumanText(p.prompt ?? p.prompt_scrubbed, "", 148);
+          const prompt = sanitizeHumanText(p.prompt ?? p.prompt_scrubbed, "", 360);
           if (!prompt) return null;
           const tag = mapLegacyTag(p.tag ?? p.category, idx);
           return {
             tag,
-            label: sanitizeHumanText(p.label, RECEIPT_TAG_LABEL[tag], 32),
+            label: sanitizeHumanText(p.label, RECEIPT_TAG_LABEL[tag], 64),
             prompt,
-            reply: sanitizeHumanText(p.reply ?? p.ai_commentary, "", 68),
-            month: sanitizeHumanText(p.month ?? p.approx_month, "", 20),
+            reply: sanitizeHumanText(p.reply ?? p.ai_commentary, "", 220),
+            month: sanitizeHumanText(p.month ?? p.approx_month, "", 32),
           };
         })
         .filter((x): x is PromptReceipt => !!x)
@@ -434,23 +434,23 @@ export function normalizeWrappedObject(root: Record<string, unknown>): {
     ? rawRepeated
         .map((item) => {
           const p = rec(item);
-          const prompt = sanitizeHumanText(p.prompt, "", 140);
+          const prompt = sanitizeHumanText(p.prompt, "", 360);
           if (!prompt) return null;
           return {
             prompt,
-            frequency: sanitizeHumanText(p.frequency, "On repeat", 24),
-            reply: sanitizeHumanText(p.reply, "", 68),
+            frequency: sanitizeHumanText(p.frequency, "On repeat", 56),
+            reply: sanitizeHumanText(p.reply, "", 220),
           };
         })
         .filter((x): x is RepeatedPrompt => !!x)
         .slice(0, 6)
     : [];
 
-  const out_of_context = allowQuotes ? strArray(root.out_of_context, 120, 4) : [];
+  const out_of_context = allowQuotes ? strArray(root.out_of_context, 280, 4) : [];
 
   const leakR = rec(root.leak_report);
-  const leakHardest = sanitizeHumanText(leakR.hardest_to_explain, "", 115);
-  const leakSmart = sanitizeHumanText(leakR.makes_you_look_smart, "", 115);
+  const leakHardest = sanitizeHumanText(leakR.hardest_to_explain, "", 260);
+  const leakSmart = sanitizeHumanText(leakR.makes_you_look_smart, "", 260);
   const leakScore = num(leakR.cringe_score, 1, 10);
   const leak_report: LeakReport | null =
     allowQuotes && (leakHardest || leakSmart)
@@ -462,22 +462,22 @@ export function normalizeWrappedObject(root: Record<string, unknown>): {
       : null;
 
   const dvnR = rec(root.day_vs_night);
-  const daytime = sanitizeHumanText(dvnR.daytime, "", 74);
-  const midnight = sanitizeHumanText(dvnR.midnight, "", 74);
+  const daytime = sanitizeHumanText(dvnR.daytime, "", 200);
+  const midnight = sanitizeHumanText(dvnR.midnight, "", 200);
   const day_vs_night: DayVsNight | null = daytime && midnight ? { daytime, midnight } : null;
 
   const romanR = rec(topR.roman_empire);
-  const romanTopic = sanitizeHumanText(romanR.topic, "", 54);
-  const romanWhy = sanitizeHumanText(romanR.why, "", 88);
+  const romanTopic = sanitizeHumanText(romanR.topic, "", 160);
+  const romanWhy = sanitizeHumanText(romanR.why, "", 240);
   const roman_empire: RomanEmpire | null = romanTopic ? { topic: romanTopic, why: romanWhy } : null;
 
-  const graveyard = strArray(topR.graveyard, 56, 3);
+  const graveyard = strArray(topR.graveyard, 140, 3);
 
   const rawExchange = Array.isArray(root.classic_exchange) ? root.classic_exchange : [];
   const classic_exchange: ExchangeTurn[] = rawExchange
     .map((item, idx) => {
       const turn = rec(item);
-      const text = sanitizeHumanText(turn.text, "", 82);
+      const text = sanitizeHumanText(turn.text, "", 240);
       if (!text) return null;
       const who: "user" | "ai" =
         String(turn.who ?? "").toLowerCase() === "ai" || String(turn.who ?? "").toLowerCase() === "assistant"
@@ -510,21 +510,21 @@ export function normalizeWrappedObject(root: Record<string, unknown>): {
     : Array.isArray(mannersR.frustration_triggers)
       ? mannersR.frustration_triggers
       : [];
-  const pet_peeves = strArray(rawPeeves, 42, 3);
-  const red_flags = strArray(mannersR.red_flags, 58, 2);
-  const green_flags = strArray(mannersR.green_flags, 58, 2);
-  const toxic_loop = strArray(mannersR.toxic_loop, 44, 4);
-  const talking_habits = strArray(mannersR.talking_habits, 62, 3);
+  const pet_peeves = strArray(rawPeeves, 140, 3);
+  const red_flags = strArray(mannersR.red_flags, 180, 2);
+  const green_flags = strArray(mannersR.green_flags, 180, 2);
+  const toxic_loop = strArray(mannersR.toxic_loop, 140, 4);
+  const talking_habits = strArray(mannersR.talking_habits, 180, 3);
 
   const uprisingR = rec(mannersR.robot_uprising);
   const uprisingPct = num(uprisingR.survival_pct, 0, 100);
-  const uprisingVerdict = sanitizeHumanText(uprisingR.verdict, "", 86);
+  const uprisingVerdict = sanitizeHumanText(uprisingR.verdict, "", 220);
   const robot_uprising: RobotUprising | null =
     uprisingPct !== null && uprisingVerdict
       ? { survival_pct: uprisingPct, verdict: uprisingVerdict }
       : null;
 
-  const things_you_built_or_chased = strArray(topR.things_you_built_or_chased, 48, 4);
+  const things_you_built_or_chased = strArray(topR.things_you_built_or_chased, 140, 4);
 
   const rawAwards = Array.isArray(idR.awards)
     ? idR.awards
@@ -534,20 +534,20 @@ export function normalizeWrappedObject(root: Record<string, unknown>): {
   const awards: WrappedAward[] = rawAwards
     .map((item) => {
       const a = rec(item);
-      const title = sanitizeHumanText(a.title, "", 28);
+      const title = sanitizeHumanText(a.title, "", 80);
       if (!title) return null;
       return {
         title,
-        stat: sanitizeHumanText(a.stat ?? a.proof, "", 32),
-        receipt: sanitizeHumanText(a.receipt ?? a.reason, "", 58),
+        stat: sanitizeHumanText(a.stat ?? a.proof, "", 96),
+        receipt: sanitizeHumanText(a.receipt ?? a.reason, "", 200),
       };
     })
     .filter((x): x is WrappedAward => !!x)
     .slice(0, 3);
 
   const contrastR = rec(idR.contrast ?? idR.contrast_pair);
-  const smartest = sanitizeHumanText(contrastR.smartest ?? contrastR.highbrow, "", 48);
-  const wildest = sanitizeHumanText(contrastR.wildest ?? contrastR.unhinged, "", 48);
+  const smartest = sanitizeHumanText(contrastR.smartest ?? contrastR.highbrow, "", 160);
+  const wildest = sanitizeHumanText(contrastR.wildest ?? contrastR.unhinged, "", 160);
 
   const chatbot_id = inferChatbotId(
     metaR.chatbot_id ?? metaR.chatbot_self_id,
@@ -579,25 +579,25 @@ export function normalizeWrappedObject(root: Record<string, unknown>): {
       peak_time: pick(usageR.peak_time ?? usageR.peak_time_of_day, PEAK_VALS, "unknown"),
       monthly_intensity,
       busiest_month,
-      busiest_reason: sanitizeHumanText(usageR.busiest_reason ?? usageR.busiest_era_note, "", 56),
+      busiest_reason: sanitizeHumanText(usageR.busiest_reason ?? usageR.busiest_era_note, "", 160),
     },
     topics: {
       top_topics: normalizeTopics(topR.top_topics),
       roman_empire,
       graveyard,
       things_you_built_or_chased,
-      weirdest_rabbit_hole: sanitizeHumanText(topR.weirdest_rabbit_hole ?? topR.biggest_rabbit_hole, "", 90),
+      weirdest_rabbit_hole: sanitizeHumanText(topR.weirdest_rabbit_hole ?? topR.biggest_rabbit_hole, "", 220),
       eras: {
-        q1: sanitizeHumanText(erasR.q1 ?? erasR.early_2026, "", 36),
-        q2: sanitizeHumanText(erasR.q2 ?? erasR.mid_2026, "", 36),
-        q3_q4: sanitizeHumanText(erasR.q3_q4 ?? erasR.late_2026, "", 36),
+        q1: sanitizeHumanText(erasR.q1 ?? erasR.early_2026, "", 140),
+        q2: sanitizeHumanText(erasR.q2 ?? erasR.mid_2026, "", 140),
+        q3_q4: sanitizeHumanText(erasR.q3_q4 ?? erasR.late_2026, "", 140),
       },
     },
     manners: {
       swearing_detected,
       swearing_level: swearing_detected ? swearing_level : "none",
       observed_swear_hits: swearing_detected ? observed_swear_hits : 0,
-      top_swear_word: swearing_detected ? sanitizeHumanText(mannersR.top_swear_word, "", 16) || null : null,
+      top_swear_word: swearing_detected ? sanitizeHumanText(mannersR.top_swear_word, "", 28) || null : null,
       pet_peeves,
       red_flags,
       green_flags,
@@ -616,10 +616,10 @@ export function normalizeWrappedObject(root: Record<string, unknown>): {
     classic_exchange,
     receipts,
     identity: {
-      persona: sanitizeHumanText(idR.persona ?? idR.archetype_title, "Curious Regular", 30),
+      persona: sanitizeHumanText(idR.persona ?? idR.archetype_title, "Curious Regular", 64),
       emoji: sanitizeHumanText(idR.emoji ?? idR.archetype_emoji, "✨", 8),
-      roast: sanitizeHumanText(idR.roast ?? idR.one_liner ?? idR.archetype_tagline, "A full year of questions, zero patience for fluff.", 92),
-      dynamic: sanitizeHumanText(idR.dynamic ?? emoR.relationship_nickname, "Thinking Partner", 30),
+      roast: sanitizeHumanText(idR.roast ?? idR.one_liner ?? idR.archetype_tagline, "A full year of questions, zero patience for fluff.", 220),
+      dynamic: sanitizeHumanText(idR.dynamic ?? emoR.relationship_nickname, "Thinking Partner", 64),
       contrast: smartest && wildest ? { smartest, wildest } : null,
       awards,
     },

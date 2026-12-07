@@ -489,29 +489,92 @@ function RomanEmpireSlide({ empire, year }: { empire: RomanEmpire; year: number 
 
 /* ----------------------------------------- 08 Unfinished Ideas Graveyard */
 
-function GraveyardSlide({ items }: { items: string[] }) {
+function GraveCross() {
+  return (
+    <svg width="16" height="20" viewBox="0 0 16 20" fill="none" aria-hidden style={{ display: "block" }}>
+      <path d="M8 1.5V18.5M3 6.5H13" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function GraveyardSlide({ items, year }: { items: string[]; year: number }) {
   const on = useReveal(1900);
+  const stones = items.slice(0, 3);
+  const backRow = stones.length === 3 ? stones.slice(0, 2) : stones;
+  const frontStone = stones.length === 3 ? stones[2] : null;
+
   return (
     <>
+      <svg className="grave-sky" viewBox="0 0 390 220" fill="none" aria-hidden>
+        <path
+          d="M326 32a28 28 0 1 0 34 34 22 22 0 1 1-34-34Z"
+          fill="#D4FF3F"
+          stroke="#0B0B0B"
+          strokeWidth="2.5"
+        />
+        <path d="M276 48l3 8 8 3-8 3-3 8-3-8-8-3 8-3 3-8Z" fill="#F6F4EE" opacity="0.85" />
+        <path d="M350 106l2 5 5 2-5 2-2 5-2-5-5-2 5-2 2-5Z" fill="#D4FF3F" opacity="0.8" />
+        <circle cx="242" cy="78" r="2.2" fill="#F6F4EE" opacity="0.6" />
+      </svg>
+
       <Swap
         on={on}
         className="body h"
-        style={{ marginTop: 10 }}
+        style={{ marginTop: 10, position: "relative", zIndex: 2 }}
         a="You started these with 100% hype..."
         b="Unfinished ideas graveyard."
       />
-      <div className={`grave-list ${on ? "on" : ""}`}>
-        {items.slice(0, 3).map((item, i) => (
-          <R i={i + 1} key={item} className="grave-card">
-            <div className="label grave-rip">R.I.P.</div>
-            <div className="display" style={{ fontSize: "5.8cqw", lineHeight: 1.08, marginTop: 5 }}>
-              {item}
+
+      <div className="grow" />
+
+      <div className={`grave-yard ${on ? "on" : ""}`}>
+        <div className={`grave-row${backRow.length === 1 ? " single" : ""}`}>
+          {backRow.map((item, i) => (
+            <R i={i + 1} key={item} className={`tomb-wrap${i === 0 ? " left" : " right"}`}>
+              <div className="tombstone">
+                <div className="tomb-arch">
+                  <span className="tomb-cross">
+                    <GraveCross />
+                  </span>
+                  <div className="label tomb-rip">R.I.P.</div>
+                  <div className="display tomb-name">{item}</div>
+                  <div className="label tomb-dates">{year} - {year}</div>
+                </div>
+                <div className="tomb-plinth" />
+              </div>
+            </R>
+          ))}
+        </div>
+
+        {frontStone && (
+          <R i={3} className="tomb-wrap front">
+            <div className="tombstone hero">
+              <div className="tomb-arch">
+                <span className="tomb-cross">
+                  <GraveCross />
+                </span>
+                <div className="label tomb-rip">R.I.P.</div>
+                <div className="display tomb-name">{frontStone}</div>
+                <div className="label tomb-dates">{year} - {year}</div>
+              </div>
+              <div className="tomb-plinth" />
             </div>
           </R>
-        ))}
+        )}
       </div>
-      <div className="grow" />
-      <Tile color={C.lime} style={{ left: -34, bottom: -46, width: 104, height: 104 }} />
+
+      <svg className="grave-ground" viewBox="0 0 390 210" preserveAspectRatio="none" aria-hidden>
+        <path d="M-10 92 Q 95 40 205 78 T 405 62 L 405 220 L -10 220 Z" fill="#1D5C31" stroke="#0B0B0B" strokeWidth="3" />
+        <path d="M-10 132 Q 110 88 230 124 T 405 110 L 405 220 L -10 220 Z" fill="#39D353" stroke="#0B0B0B" strokeWidth="3" />
+        <path
+          d="M42 124l-5-12 7 9 3-13 2 13 6-8-4 11M322 114l-4-11 6 8 4-12 1 12 6-7-4 10"
+          stroke="#0B0B0B"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          fill="none"
+        />
+      </svg>
     </>
   );
 }
@@ -542,7 +605,7 @@ function ErasSlide({ sub }: { sub: SubmissionRecord }) {
             <div className="label" style={{ opacity: 0.78 }}>
               {e.k}
             </div>
-            <div className="display" style={{ fontSize: "6.2cqw", marginTop: 5, lineHeight: 1.05 }}>
+            <div className="display" style={{ fontSize: "5.4cqw", marginTop: 5, lineHeight: 1.12 }}>
               {e.v}
             </div>
           </R>
@@ -1004,9 +1067,6 @@ const DEAL_GAP = 150;
 const DEAL_DEPTH = 4;
 const dealDelay = (i: number) => Math.max(0, DEAL_DEPTH - 1 - i) * DEAL_GAP;
 
-const clampText = (s: string, max: number) =>
-  s.length > max ? s.slice(0, max - 3).replace(/\s+\S*$/, "") + "..." : s;
-
 const DeckCard = memo(function DeckCard({
   item,
   bot,
@@ -1033,8 +1093,8 @@ const DeckCard = memo(function DeckCard({
       <PromptBubble
         who="You"
         badge="U"
-        text={clampText(item.prompt, 148)}
-        note={item.reply ? clampText(item.reply, 68) : undefined}
+        text={item.prompt}
+        note={item.reply || undefined}
         noteWho={bot}
         time={item.meta || undefined}
         accent={C.ink}
@@ -1533,7 +1593,12 @@ export function buildSlides(sub: SubmissionRecord): Slide[] {
   }
 
   if (d.topics.graveyard.length > 0) {
-    out.push({ id: "graveyard", bg: C.paper, duration: 10000, render: () => <GraveyardSlide items={d.topics.graveyard} /> });
+    out.push({
+      id: "graveyard",
+      bg: C.ink,
+      duration: 10500,
+      render: () => <GraveyardSlide items={d.topics.graveyard} year={d.year} />,
+    });
   }
 
   const realEras = [d.topics.eras.q1, d.topics.eras.q2, d.topics.eras.q3_q4].filter(isRealEra);
