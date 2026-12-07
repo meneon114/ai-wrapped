@@ -1,36 +1,30 @@
 import {
   CURRENT_YEAR,
+  RECEIPT_TAG_LABEL,
   SCHEMA_VERSION,
-  type ActiveDaysTier,
-  type ApologyFreq,
-  type ArgueFreq,
   type Cadence,
   type ChatbotId,
-  type ChatsTier,
-  type Confidence,
-  type CountEstimate,
   type Coverage,
-  type Freq5,
-  type Freq5Alt,
-  type LifeDecisions,
-  type LowMedHigh,
   type PeakTime,
   type PlanTier,
-  type PlatformType,
-  type PromptCategory,
-  type PromptHighlight,
-  type RelationshipRole,
+  type PleaseFreq,
+  type PromptReceipt,
+  type ReceiptTag,
+  type ResearchSignals,
   type SessionDepth,
-  type SwearingTier,
+  type SimpleFreq,
+  type SwearingLevel,
   type TopicItem,
-  type WeekdaySplit,
-  type WrappedAward,
+  type WrappedBadge,
   type WrappedPayload,
 } from "./schema";
 
 export type ParseResult =
   | { ok: true; data: WrappedPayload; warnings: string[]; limitedHistory: boolean }
   | { ok: false; error: string };
+
+const MONTH_RANGE_RE =
+  /\b(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s*[\u2013\u2014]\s*(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\b/gi;
 
 export function scrubPii(input: string): string {
   return input
@@ -41,24 +35,36 @@ export function scrubPii(input: string): string {
     .trim();
 }
 
-const str = (v: unknown, fallback = "", max = 320): string => {
-  if (typeof v !== "string") return fallback;
-  const cleaned = scrubPii(v).replace(/\s+/g, " ");
-  if (!cleaned) return fallback;
-  return cleaned.length > max ? cleaned.slice(0, max - 1).trimEnd() + "…" : cleaned;
-};
+/**
+ * Strip PII, eliminate em/en dashes cleanly (preserving numeric/month ranges),
+ * normalize curly quotes, and enforce crisp copy caps.
+ */
+export function sanitizeHumanText(input: unknown, fallback = "", max = 140): string {
+  if (typeof input !== "string") return fallback;
+  let s = scrubPii(input)
+    .replace(/[\u201C\u201D]/g, '"')
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(MONTH_RANGE_RE, "$1-$2")
+    .replace(/(\d)\s*[\u2013\u2014]\s*(\d)/g, "$1-$2")
+    .replace(/\s*[\u2013\u2014]\s*/g, ", ")
+    .replace(/\s+--\s+/g, ", ")
+    .replace(/([.!?])\s*,\s*/g, "$1 ")
+    .replace(/,\s*,+/g, ",")
+    .replace(/\s+,/g, ",")
+    .replace(/^,\s*/, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  if (!s) return fallback;
+  if (s.length <= max) return s;
+  const sliced = s.slice(0, max - 3).replace(/\s+\S*$/, "").trimEnd();
+  return (sliced || s.slice(0, max - 3).trimEnd()) + "...";
+}
 
 const num = (v: unknown, min: number, max: number): number | null => {
   const n = typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : NaN;
   if (!Number.isFinite(n)) return null;
   return Math.max(min, Math.min(max, Math.round(n)));
-};
-
-const boolOrNull = (v: unknown): boolean | null => {
-  if (typeof v === "boolean") return v;
-  if (v === "true") return true;
-  if (v === "false") return false;
-  return null;
 };
 
 const pick = <T extends string>(v: unknown, allowed: readonly T[], fallback: T): T => {
@@ -71,72 +77,71 @@ const pick = <T extends string>(v: unknown, allowed: readonly T[], fallback: T):
   return fallback;
 };
 
-const CONF_VALS = ["high", "medium", "low", "unknown"] as const satisfies readonly Confidence[];
-const CHATBOT_VALS = ["chatgpt", "claude", "gemini", "deepseek", "perplexity", "copilot", "grok", "other"] as const satisfies readonly ChatbotId[];
+const rec = (v: unknown): Record<string, unknown> =>
+  v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+
+const CHATBOT_VALS = ["chatgpt", "claude", "gemini", "other"] as const satisfies readonly ChatbotId[];
 const PLAN_VALS = ["free", "paid", "team_enterprise", "unknown"] as const satisfies readonly PlanTier[];
-const PLATFORM_VALS = ["web", "mobile_app", "desktop_app", "api_ide", "mixed", "unknown"] as const satisfies readonly PlatformType[];
 const COVERAGE_VALS = ["full_year", "most_of_year", "recent_months", "memory_only", "almost_none"] as const satisfies readonly Coverage[];
-const CHATS_VALS = ["under_20", "20_to_50", "50_to_150", "150_to_400", "400_to_1000", "1000_plus", "unknown"] as const satisfies readonly ChatsTier[];
-const DAYS_VALS = ["under_15", "15_to_50", "50_to_120", "120_to_240", "240_plus", "unknown"] as const satisfies readonly ActiveDaysTier[];
 const CADENCE_VALS = ["multiple_daily", "daily", "few_times_week", "weekly", "occasional", "unknown"] as const satisfies readonly Cadence[];
-const DEPTH_VALS = ["quick_lookup", "short_back_and_forth", "deep_dive", "marathon", "unknown"] as const satisfies readonly SessionDepth[];
+const DEPTH_VALS = ["quick_lookup", "back_and_forth", "deep_dive", "marathon", "unknown"] as const satisfies readonly SessionDepth[];
 const PEAK_VALS = ["early_morning", "morning", "afternoon", "evening", "late_night", "chaotic_2am", "unknown"] as const satisfies readonly PeakTime[];
-const FREQ5_VALS = ["never", "rare", "sometimes", "often", "constant", "unknown"] as const satisfies readonly Freq5[];
-const FREQ5_ALT_VALS = ["never", "rare", "sometimes", "often", "always", "unknown"] as const satisfies readonly Freq5Alt[];
-const APOLOGY_VALS = ["never", "once_or_twice", "sometimes", "often", "constantly", "unknown"] as const satisfies readonly ApologyFreq[];
-const ARGUE_VALS = ["never", "rare", "sometimes", "often", "constantly", "unknown"] as const satisfies readonly ArgueFreq[];
-const WEEK_VALS = ["mostly_weekday", "balanced", "mostly_weekend", "unknown"] as const satisfies readonly WeekdaySplit[];
-const SWEAR_VALS = ["never", "rare_1_to_5", "occasional_6_to_20", "frequent_21_to_50", "sailor_50_plus", "unknown"] as const satisfies readonly SwearingTier[];
-const ROLE_VALS = ["strict_tool", "tutor_mentor", "coding_partner", "brainstorming_buddy", "therapist_confidant", "chaotic_friend", "mixed"] as const satisfies readonly RelationshipRole[];
-const DECISIONS_VALS = ["never", "minor_choices", "big_choices", "frequent_gut_check", "unknown"] as const satisfies readonly LifeDecisions[];
-const LMH_VALS = ["low", "medium", "high", "unknown"] as const satisfies readonly LowMedHigh[];
-const CAT_VALS = ["favorite", "funniest", "smartest", "most_desperate", "most_unhinged"] as const satisfies readonly PromptCategory[];
+const SWEAR_VALS = ["none", "mild", "spicy", "sailor", "unknown"] as const satisfies readonly SwearingLevel[];
+const PLEASE_VALS = ["never", "rare", "sometimes", "often", "always", "unknown"] as const satisfies readonly PleaseFreq[];
+const SIMPLE_FREQ_VALS = ["never", "rarely", "sometimes", "often", "unknown"] as const satisfies readonly SimpleFreq[];
+const TAG_VALS = ["favorite", "funniest", "smartest", "desperate", "late_night"] as const satisfies readonly ReceiptTag[];
 
 function inferChatbotId(selfId: unknown, rawName: unknown, modelNote: unknown): ChatbotId {
   const direct = pick(selfId, CHATBOT_VALS, "other");
   if (direct !== "other") return direct;
-  const hay = `${String(rawName ?? "")} ${String(modelNote ?? "")}`.toLowerCase();
-  if (/chatgpt|openai|gpt-/.test(hay)) return "chatgpt";
+  const hay = `${String(selfId ?? "")} ${String(rawName ?? "")} ${String(modelNote ?? "")}`.toLowerCase();
+  if (/chatgpt|openai|gpt-|\bo1\b|\bo3\b|\bo4\b/.test(hay)) return "chatgpt";
   if (/claude|anthropic|sonnet|opus|haiku/.test(hay)) return "claude";
-  if (/gemini|google/.test(hay)) return "gemini";
-  if (/deepseek/.test(hay)) return "deepseek";
-  if (/perplexity|sonar/.test(hay)) return "perplexity";
-  if (/copilot|microsoft/.test(hay)) return "copilot";
-  if (/grok|xai/.test(hay)) return "grok";
+  if (/gemini|google|bard/.test(hay)) return "gemini";
   return "other";
 }
 
-function parseEstimate(raw: unknown, max: number): CountEstimate {
-  if (typeof raw === "number") return { value: num(raw, 0, max), confidence: "low" };
-  const obj = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
-  const value = num(obj.value, 0, max);
-  const confidence = pick(obj.confidence, CONF_VALS, value === null ? "unknown" : "low");
-  return { value, confidence };
+function normalizeSimpleFreq(raw: unknown): SimpleFreq {
+  if (typeof raw !== "string") return "unknown";
+  const s = raw.trim().toLowerCase();
+  if (s === "never" || s === "none") return "never";
+  if (s === "rarely" || s === "rare" || s === "once_or_twice") return "rarely";
+  if (s === "sometimes" || s === "occasionally") return "sometimes";
+  if (s === "often" || s === "constantly" || s === "always" || s === "constant") return "often";
+  return pick(raw, SIMPLE_FREQ_VALS, "unknown");
 }
 
-function normalizeMix<K extends string>(raw: unknown, keys: readonly K[], fallbackUniform: boolean): Record<K, number> {
-  const obj = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
-  const vals = keys.map((k) => Math.max(0, num(obj[k], 0, 100) ?? 0));
-  const sum = vals.reduce((a, b) => a + b, 0);
-  const out = {} as Record<K, number>;
-  if (sum <= 0) {
-    const each = fallbackUniform ? Math.floor(100 / keys.length) : 0;
-    keys.forEach((k, i) => {
-      out[k] = fallbackUniform && i === 0 ? 100 - each * (keys.length - 1) : each;
-    });
-    return out;
+function normalizeDepth(raw: unknown): SessionDepth {
+  if (typeof raw === "string" && raw.toLowerCase().includes("short_back_and_forth")) {
+    return "back_and_forth";
   }
+  return pick(raw, DEPTH_VALS, "unknown");
+}
+
+function normalizeTopics(raw: unknown): TopicItem[] {
+  const arr = Array.isArray(raw) ? raw : [];
+  const parsed = arr
+    .map((item) => {
+      const t = rec(item);
+      const name = sanitizeHumanText(t.name, "", 28);
+      if (!name) return null;
+      return { name, share_pct: num(t.share_pct, 1, 100) ?? 20 };
+    })
+    .filter((x): x is TopicItem => !!x)
+    .slice(0, 4);
+
+  if (!parsed.length) return [];
+  const total = parsed.reduce((sum, x) => sum + x.share_pct, 0);
+  if (total <= 0) return parsed;
   let running = 0;
-  keys.forEach((k, i) => {
-    if (i === keys.length - 1) {
-      out[k] = Math.max(0, 100 - running);
-    } else {
-      const p = Math.round((vals[i] / sum) * 100);
-      out[k] = p;
-      running += p;
+  return parsed.map((item, i) => {
+    if (i === parsed.length - 1) {
+      return { ...item, share_pct: Math.max(1, 100 - running) };
     }
+    const pct = Math.max(1, Math.round((item.share_pct / total) * 100));
+    running += pct;
+    return { ...item, share_pct: pct };
   });
-  return out;
 }
 
 function extractJsonObject(raw: string): Record<string, unknown> {
@@ -151,39 +156,377 @@ function extractJsonObject(raw: string): Record<string, unknown> {
   const first = s.indexOf("{");
   const last = s.lastIndexOf("}");
   if (first === -1 || last === -1 || last <= first) {
-    throw new Error("Could not find a JSON object in what you pasted. Make sure you copied the chatbot's full reply.");
+    throw new Error("Could not find a JSON object in what you pasted. Copy the full reply from your AI.");
   }
-  let slice = s.slice(first, last + 1);
-  slice = slice.replace(/,\s*([}\]])/g, "$1");
+  const slice = s.slice(first, last + 1).replace(/,\s*([}\]])/g, "$1");
 
   const parsed = JSON.parse(slice);
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-    throw new Error("Expected a JSON object from your chatbot.");
+    throw new Error("Expected a JSON object from your AI.");
   }
   return parsed as Record<string, unknown>;
 }
 
-const rec = (v: unknown): Record<string, unknown> =>
-  v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
-
-/** Silently peek at chatbot & plan from pasted text so the UI auto-selects them immediately. */
-export function peekMetaFromRaw(raw: string): { chatbot: ChatbotId | null; plan: PlanTier | null; planNote: string | null } {
+/** Silently peek at detected AI & plan from pasted JSON so Step 2 shows a live badge. */
+export function peekMetaFromRaw(raw: string): {
+  chatbot: ChatbotId | null;
+  chatbotName: string | null;
+  plan: PlanTier | null;
+  planNote: string | null;
+} {
   try {
     const root = extractJsonObject(raw);
     const metaR = rec(root.meta);
-    if (!Object.keys(metaR).length) return { chatbot: null, plan: null, planNote: null };
-    const chatbot = inferChatbotId(metaR.chatbot_self_id, metaR.chatbot_name_raw, metaR.model_note);
+    if (!Object.keys(metaR).length) return { chatbot: null, chatbotName: null, plan: null, planNote: null };
+    const chatbot = inferChatbotId(
+      metaR.chatbot_id ?? metaR.chatbot_self_id,
+      metaR.chatbot_name ?? metaR.chatbot_name_raw,
+      metaR.model_note,
+    );
+    const chatbotName = sanitizeHumanText(metaR.chatbot_name ?? metaR.chatbot_name_raw, "", 32) || null;
     const plan = pick(metaR.plan_tier, PLAN_VALS, "unknown");
-    const planNote = metaR.plan_note ? str(metaR.plan_note, "", 32) : null;
-    return { chatbot, plan, planNote };
+    const planNote = sanitizeHumanText(metaR.plan_note, "", 28) || null;
+    return { chatbot, chatbotName, plan, planNote };
   } catch {
-    return { chatbot: null, plan: null, planNote: null };
+    return { chatbot: null, chatbotName: null, plan: null, planNote: null };
   }
+}
+
+function mapLegacySwearLevel(tier: unknown, countVal: number | null): SwearingLevel {
+  if (typeof tier === "string") {
+    const s = tier.toLowerCase();
+    if (s === "never" || s === "none") return "none";
+    if (s.includes("rare")) return "mild";
+    if (s.includes("occasional")) return "spicy";
+    if (s.includes("frequent") || s.includes("sailor")) return "sailor";
+  }
+  if (countVal !== null) {
+    if (countVal <= 0) return "none";
+    if (countVal <= 5) return "mild";
+    if (countVal <= 25) return "spicy";
+    return "sailor";
+  }
+  return "unknown";
+}
+
+function mapLegacyTag(raw: unknown, idx: number): ReceiptTag {
+  if (typeof raw === "string") {
+    const s = raw.toLowerCase();
+    if (s.includes("desperate")) return "desperate";
+    if (s.includes("unhinged") || s.includes("late")) return "late_night";
+    if (s.includes("funn")) return "funniest";
+    if (s.includes("smart")) return "smartest";
+    if (s.includes("fav")) return "favorite";
+  }
+  return TAG_VALS[idx % TAG_VALS.length];
+}
+
+function parseResearch(raw: Record<string, unknown>, legacyTopics?: Record<string, unknown>): ResearchSignals {
+  const multiR = rec(raw.multilingual_use);
+  const rawSec = Array.isArray(raw.secondary_languages)
+    ? raw.secondary_languages
+    : Array.isArray(multiR.secondary_languages)
+      ? multiR.secondary_languages
+      : [];
+
+  let primaryUseCase = pick(
+    raw.primary_use_case,
+    ["coding_tech", "studying_learning", "work_productivity", "writing_editing", "life_advice", "creative_fun", "curiosity", "unknown"] as const,
+    "unknown",
+  );
+  if (primaryUseCase === "unknown" && legacyTopics) {
+    const mix = rec(legacyTopics.use_case_mix);
+    const mapKeys: [string, ResearchSignals["primary_use_case"]][] = [
+      ["coding_tech", "coding_tech"],
+      ["studying_learning", "studying_learning"],
+      ["work_productivity", "work_productivity"],
+      ["writing_editing", "writing_editing"],
+      ["life_advice_venting", "life_advice"],
+      ["creative_fun", "creative_fun"],
+      ["random_curiosity", "curiosity"],
+    ];
+    let bestVal = 0;
+    for (const [k, mapped] of mapKeys) {
+      const v = num(mix[k], 0, 100) ?? 0;
+      if (v > bestVal) {
+        bestVal = v;
+        primaryUseCase = mapped;
+      }
+    }
+  }
+
+  const depRaw = String(raw.dependency_style ?? raw.dependency_vs_collaboration ?? "").toLowerCase();
+  const dependency_style: ResearchSignals["dependency_style"] = depRaw.includes("delegate")
+    ? "delegates"
+    : depRaw.includes("mix")
+      ? "mixed"
+      : depRaw.includes("collaborat")
+        ? "collaborates"
+        : depRaw.includes("lookup")
+          ? "lookup"
+          : "unknown";
+
+  const pushRaw = String(raw.pushback_level ?? raw.critical_pushback_level ?? "").toLowerCase();
+  const pushback_level: ResearchSignals["pushback_level"] = pushRaw.includes("blind")
+    ? "blind_trust"
+    : pushRaw.includes("occasional")
+      ? "occasional"
+      : pushRaw.includes("frequent")
+        ? "frequent"
+        : pushRaw.includes("challeng") || pushRaw.includes("skeptic")
+          ? "challenger"
+          : "unknown";
+
+  const styleRaw = String(raw.prompt_style ?? "").toLowerCase();
+  const prompt_style: ResearchSignals["prompt_style"] = styleRaw.includes("one_liner") || styleRaw.includes("short")
+    ? "one_liner"
+    : styleRaw.includes("casual") || styleRaw.includes("conversational")
+      ? "casual"
+      : styleRaw.includes("structured")
+        ? "structured"
+        : styleRaw.includes("iterative")
+          ? "iterative"
+          : styleRaw.includes("mixed")
+            ? "mixed"
+            : "unknown";
+
+  const stageRaw = String(raw.life_stage ?? raw.broad_life_stage_inferred ?? "").toLowerCase();
+  const life_stage: ResearchSignals["life_stage"] = stageRaw.includes("student")
+    ? "student"
+    : stageRaw.includes("early")
+      ? "early_career"
+      : stageRaw.includes("pro") || stageRaw.includes("senior")
+        ? "pro"
+        : stageRaw.includes("builder") || stageRaw.includes("founder")
+          ? "builder"
+          : stageRaw.includes("research") || stageRaw.includes("creative")
+            ? "researcher"
+            : stageRaw.includes("general")
+              ? "general"
+              : "unknown";
+
+  const domRaw = String(raw.domain ?? raw.broad_domain_inferred ?? "").toLowerCase();
+  const domain: ResearchSignals["domain"] = domRaw.includes("tech") || domRaw.includes("software")
+    ? "tech"
+    : domRaw.includes("stem")
+      ? "stem"
+      : domRaw.includes("business") || domRaw.includes("finance")
+        ? "business"
+        : domRaw.includes("creative") || domRaw.includes("arts")
+          ? "creative"
+          : domRaw.includes("health") || domRaw.includes("life")
+            ? "health_life"
+            : domRaw.includes("humanit") || domRaw.includes("law")
+              ? "humanities"
+              : domRaw.includes("general") || domRaw.includes("everyday")
+                ? "general"
+                : "unknown";
+
+  const litRaw = String(raw.ai_literacy ?? raw.ai_literacy_tier ?? "").toLowerCase();
+  const ai_literacy: ResearchSignals["ai_literacy"] = litRaw.includes("begin")
+    ? "beginner"
+    : litRaw.includes("everyday")
+      ? "everyday"
+      : litRaw.includes("power")
+        ? "power_user"
+        : litRaw.includes("builder") || litRaw.includes("dev")
+          ? "builder"
+          : "unknown";
+
+  return {
+    primary_use_case: primaryUseCase,
+    dependency_style,
+    pushback_level,
+    prompt_style,
+    primary_language: sanitizeHumanText(raw.primary_language ?? multiR.primary_language, "Unknown", 24),
+    secondary_languages: rawSec
+      .map((x) => sanitizeHumanText(x, "", 24))
+      .filter(Boolean)
+      .slice(0, 3),
+    code_switching: pick(
+      raw.code_switching ?? multiR.code_switching,
+      ["never", "rare", "sometimes", "often", "unknown"] as const,
+      "unknown",
+    ),
+    life_stage,
+    domain,
+    ai_literacy,
+  };
+}
+
+/** Upgrade a parsed raw object (either v2.0 or legacy v1.2) into a clean WrappedPayload. */
+export function normalizeWrappedObject(root: Record<string, unknown>): {
+  data: WrappedPayload;
+  warnings: string[];
+  limitedHistory: boolean;
+} {
+  const warnings: string[] = [];
+  const metaR = rec(root.meta);
+  const usageR = rec(root.usage ?? root.volume);
+  const topR = rec(root.topics);
+  const mannersR = rec(root.manners ?? root.etiquette_and_conflict);
+  const emoR = rec(root.emotional_and_relationship);
+  const idR = rec(root.identity ?? root.wrapped_identity);
+  const resR = rec(root.research ?? root.research_deep_signals);
+
+  const coverage = pick(metaR.coverage, COVERAGE_VALS, "memory_only");
+  const historyAccess = typeof metaR.history_access === "boolean" ? metaR.history_access : coverage !== "almost_none";
+  const limitedHistory = coverage === "almost_none" || !historyAccess;
+  if (limitedHistory) {
+    warnings.push("Your AI could not see past 2026 chats. Turn on chat history or memory in its settings and try again.");
+  }
+
+  let earliest = num(metaR.earliest_month_seen, 1, 12);
+  let latest = num(metaR.latest_month_seen, 1, 12);
+  if (earliest !== null && latest !== null && latest < earliest) {
+    latest = earliest;
+  }
+
+  const rawMonths = Array.isArray(usageR.monthly_intensity) ? usageR.monthly_intensity : [];
+  const monthly_intensity = Array.from({ length: 12 }, (_, i) => num(rawMonths[i], 0, 10) ?? 0);
+  const maxMonthVal = Math.max(...monthly_intensity);
+  const derivedBusiest = maxMonthVal > 0 ? monthly_intensity.indexOf(maxMonthVal) + 1 : null;
+  const busiest_month = num(usageR.busiest_month, 1, 12) ?? derivedBusiest;
+
+  const erasR = rec(topR.eras ?? topR.year_evolution);
+  const rawReceipts = Array.isArray(root.receipts)
+    ? root.receipts
+    : Array.isArray(root.prompts_hall_of_fame)
+      ? root.prompts_hall_of_fame
+      : [];
+
+  // Never keep fabricated quotes when the chatbot only had memory bullets or no history
+  const allowReceipts = coverage !== "memory_only" && coverage !== "almost_none" && historyAccess;
+  const receipts: PromptReceipt[] = allowReceipts
+    ? rawReceipts
+        .map((item, idx) => {
+          const p = rec(item);
+          const prompt = sanitizeHumanText(p.prompt ?? p.prompt_scrubbed, "", 145);
+          if (!prompt) return null;
+          const tag = mapLegacyTag(p.tag ?? p.category, idx);
+          return {
+            tag,
+            label: sanitizeHumanText(p.label, RECEIPT_TAG_LABEL[tag], 32),
+            prompt,
+            reply: sanitizeHumanText(p.reply ?? p.ai_commentary, "", 60),
+            month: sanitizeHumanText(p.month ?? p.approx_month, "", 20),
+          };
+        })
+        .filter((x): x is PromptReceipt => !!x)
+        .slice(0, 5)
+    : [];
+
+  const legacySwearEst = rec(mannersR.swear_count_estimate);
+  const legacySwearCount = num(legacySwearEst.value, 0, 5000);
+  const swearing_level =
+    typeof mannersR.swearing_level === "string"
+      ? pick(mannersR.swearing_level, SWEAR_VALS, "unknown")
+      : mapLegacySwearLevel(mannersR.swearing_tier, legacySwearCount);
+
+  const observed_swear_hits = num(mannersR.observed_swear_hits, 0, 500) ?? legacySwearCount ?? 0;
+  const swearing_detected =
+    typeof mannersR.swearing_detected === "boolean"
+      ? mannersR.swearing_detected
+      : swearing_level !== "none" && swearing_level !== "unknown";
+
+  const rawPeeves = Array.isArray(mannersR.pet_peeves)
+    ? mannersR.pet_peeves
+    : Array.isArray(mannersR.frustration_triggers)
+      ? mannersR.frustration_triggers
+      : [];
+  const pet_peeves = rawPeeves
+    .map((x) => sanitizeHumanText(x, "", 38))
+    .filter(Boolean)
+    .slice(0, 2);
+
+  const rawBadges = Array.isArray(idR.badges) ? idR.badges : Array.isArray(idR.awards) ? idR.awards : [];
+  const badges: WrappedBadge[] = rawBadges
+    .map((item) => {
+      const b = rec(item);
+      const title = sanitizeHumanText(b.title, "", 26);
+      if (!title) return null;
+      return {
+        title,
+        proof: sanitizeHumanText(b.proof ?? b.stat, "", 28),
+      };
+    })
+    .filter((x): x is WrappedBadge => !!x)
+    .slice(0, 2);
+
+  const contrastR = rec(idR.contrast ?? idR.contrast_pair);
+  const smartest = sanitizeHumanText(contrastR.smartest ?? contrastR.highbrow, "", 38);
+  const wildest = sanitizeHumanText(contrastR.wildest ?? contrastR.unhinged, "", 38);
+
+  const chatbot_id = inferChatbotId(
+    metaR.chatbot_id ?? metaR.chatbot_self_id,
+    metaR.chatbot_name ?? metaR.chatbot_name_raw,
+    metaR.model_note,
+  );
+  const chatbot_name = sanitizeHumanText(metaR.chatbot_name ?? metaR.chatbot_name_raw, "", 32) || null;
+
+  const data: WrappedPayload = {
+    schema_version: SCHEMA_VERSION,
+    year: num(root.year, 2024, 2030) ?? CURRENT_YEAR,
+    meta: {
+      chatbot_id,
+      chatbot_name,
+      plan_tier: pick(metaR.plan_tier, PLAN_VALS, "unknown"),
+      plan_note: sanitizeHumanText(metaR.plan_note, "", 28) || null,
+      model_note: sanitizeHumanText(metaR.model_note, "", 36) || null,
+      history_access: historyAccess,
+      coverage,
+      earliest_month_seen: earliest,
+      latest_month_seen: latest,
+    },
+    usage: {
+      recent_chats_seen: num(usageR.recent_chats_seen, 1, 2000),
+      recent_window_days: num(usageR.recent_window_days, 1, 366),
+      avg_user_prompts_per_chat: num(usageR.avg_user_prompts_per_chat, 1, 100),
+      cadence: pick(usageR.cadence, CADENCE_VALS, "unknown"),
+      session_depth: normalizeDepth(usageR.session_depth ?? usageR.avg_session_depth),
+      peak_time: pick(usageR.peak_time ?? usageR.peak_time_of_day, PEAK_VALS, "unknown"),
+      monthly_intensity,
+      busiest_month,
+      busiest_reason: sanitizeHumanText(usageR.busiest_reason ?? usageR.busiest_era_note, "", 52),
+    },
+    topics: {
+      top_topics: normalizeTopics(topR.top_topics),
+      weirdest_rabbit_hole: sanitizeHumanText(topR.weirdest_rabbit_hole ?? topR.biggest_rabbit_hole, "", 75),
+      eras: {
+        q1: sanitizeHumanText(erasR.q1 ?? erasR.early_2026, "", 34),
+        q2: sanitizeHumanText(erasR.q2 ?? erasR.mid_2026, "", 34),
+        q3_q4: sanitizeHumanText(erasR.q3_q4 ?? erasR.late_2026, "", 34),
+      },
+    },
+    manners: {
+      swearing_detected,
+      swearing_level: swearing_detected ? swearing_level : "none",
+      observed_swear_hits: swearing_detected ? observed_swear_hits : 0,
+      top_swear_word: swearing_detected ? sanitizeHumanText(mannersR.top_swear_word, "", 16) || null : null,
+      pet_peeves,
+      politeness_score: num(mannersR.politeness_score, 0, 100),
+      says_please_thanks: pick(mannersR.says_please_thanks ?? mannersR.please_thanks_frequency, PLEASE_VALS, "unknown"),
+      apologized_to_ai: normalizeSimpleFreq(mannersR.apologized_to_ai),
+      pushed_back: normalizeSimpleFreq(mannersR.pushed_back ?? mannersR.argued_or_corrected),
+    },
+    receipts,
+    identity: {
+      persona: sanitizeHumanText(idR.persona ?? idR.archetype_title, "Curious Regular", 30),
+      emoji: sanitizeHumanText(idR.emoji ?? idR.archetype_emoji, "✨", 8),
+      one_liner: sanitizeHumanText(idR.one_liner ?? idR.archetype_tagline, "A full year of questions, answered.", 78),
+      dynamic: sanitizeHumanText(idR.dynamic ?? emoR.relationship_nickname, "Thinking Partner", 30),
+      contrast: smartest && wildest ? { smartest, wildest } : null,
+      badges,
+    },
+    research: parseResearch(resR, topR),
+  };
+
+  return { data, warnings, limitedHistory };
 }
 
 export function parseWrappedJson(raw: string): ParseResult {
   if (!raw.trim()) {
-    return { ok: false, error: "Paste your chatbot's JSON reply first." };
+    return { ok: false, error: "Paste your AI's JSON reply first." };
   }
 
   let root: Record<string, unknown>;
@@ -193,244 +536,25 @@ export function parseWrappedJson(raw: string): ParseResult {
     const msg = e instanceof Error ? e.message : "Invalid JSON";
     return {
       ok: false,
-      error: `That reply wasn't valid JSON (${msg}). Use the "Copy quick fix prompt" button below and paste it back into your chatbot.`,
+      error: `That reply wasn't valid JSON (${msg}). Copy the quick fix prompt below and paste it back into your AI.`,
     };
   }
 
-  const warnings: string[] = [];
-  const metaR = rec(root.meta);
-  const volR = rec(root.volume);
-  const topR = rec(root.topics);
-  const etqR = rec(root.etiquette_and_conflict);
-  const emoR = rec(root.emotional_and_relationship);
-  const idR = rec(root.wrapped_identity);
-  const resR = rec(root.research_deep_signals);
+  const sectionsPresent = [
+    root.meta,
+    root.usage ?? root.volume,
+    root.topics,
+    root.manners ?? root.etiquette_and_conflict,
+    root.identity ?? root.wrapped_identity,
+  ].filter((x) => x && typeof x === "object" && Object.keys(x as object).length > 0).length;
 
-  const sectionsPresent = [metaR, volR, topR, etqR, emoR, idR].filter((x) => Object.keys(x).length > 0).length;
   if (sectionsPresent < 2) {
     return {
       ok: false,
-      error: "This JSON doesn't match the AI Wrapped format. Copy the prompt from Step 1 and paste it into your chatbot.",
+      error: "This JSON does not match the AI Wrapped format. Copy the prompt from Step 1 and paste it into your AI.",
     };
   }
 
-  const coverage = pick(metaR.coverage, COVERAGE_VALS, "memory_only");
-  const historyAccess = typeof metaR.history_access === "boolean" ? metaR.history_access : coverage !== "almost_none";
-  const limitedHistory = coverage === "almost_none" || !historyAccess;
-  if (limitedHistory) {
-    warnings.push("Your chatbot reported very limited access to past chats — results may be sparse.");
-  }
-
-  const rawMonths = Array.isArray(volR.monthly_intensity) ? volR.monthly_intensity : [];
-  const monthly_intensity = Array.from({ length: 12 }, (_, i) => num(rawMonths[i], 0, 10) ?? 0);
-  const maxMonthVal = Math.max(...monthly_intensity);
-  const derivedBusiest = maxMonthVal > 0 ? monthly_intensity.indexOf(maxMonthVal) + 1 : null;
-  const busiest_month = num(volR.busiest_month, 1, 12) ?? derivedBusiest;
-
-  const use_case_mix = normalizeMix(
-    topR.use_case_mix,
-    ["coding_tech", "studying_learning", "work_productivity", "writing_editing", "life_advice_venting", "creative_fun", "random_curiosity"] as const,
-    false,
-  );
-  const rawTopics = Array.isArray(topR.top_topics) ? topR.top_topics : [];
-  const top_topics: TopicItem[] = rawTopics
-    .map((item) => {
-      const t = rec(item);
-      const name = str(t.name, "", 48);
-      if (!name) return null;
-      return {
-        name,
-        share_pct: num(t.share_pct, 1, 100) ?? 15,
-        era_note: str(t.era_note, "", 80),
-      };
-    })
-    .filter((x): x is TopicItem => !!x)
-    .slice(0, 5);
-
-  const evoR = rec(topR.year_evolution);
-
-  const rawPrompts = Array.isArray(root.prompts_hall_of_fame) ? root.prompts_hall_of_fame : [];
-  const prompts_hall_of_fame: PromptHighlight[] = rawPrompts
-    .map((item, idx) => {
-      const p = rec(item);
-      const prompt_scrubbed = str(p.prompt_scrubbed ?? p.prompt, "", 340);
-      if (!prompt_scrubbed) return null;
-      const category = pick(p.category, CAT_VALS, CAT_VALS[idx % CAT_VALS.length]);
-      const defaultLabel: Record<PromptCategory, string> = {
-        favorite: "Favorite prompt",
-        funniest: "Funniest moment",
-        smartest: "Sharpest question",
-        most_desperate: "Most desperate ask",
-        most_unhinged: "Wildest curveball",
-      };
-      return {
-        category,
-        label: str(p.label, defaultLabel[category], 44),
-        prompt_scrubbed,
-        ai_commentary: str(p.ai_commentary, "Unforgettable 2026 moment.", 240),
-        approx_month: str(p.approx_month, `${CURRENT_YEAR}`, 32),
-      };
-    })
-    .filter((x): x is PromptHighlight => !!x)
-    .slice(0, 6);
-
-  const rawAwards = Array.isArray(idR.awards) ? idR.awards : [];
-  const awards: WrappedAward[] = rawAwards
-    .map((item) => {
-      const a = rec(item);
-      const title = str(a.title, "", 52);
-      if (!title) return null;
-      return {
-        title,
-        stat: str(a.stat, "Verified pattern", 52),
-        reason: str(a.reason, "", 220),
-      };
-    })
-    .filter((x): x is WrappedAward => !!x)
-    .slice(0, 4);
-
-  const triggers = (Array.isArray(etqR.frustration_triggers) ? etqR.frustration_triggers : [])
-    .map((x) => str(x, "", 140))
-    .filter(Boolean)
-    .slice(0, 5);
-
-  const multiR = rec(resR.multilingual_use);
-  const secondaryLangs = (Array.isArray(multiR.secondary_languages) ? multiR.secondary_languages : [])
-    .map((x) => str(x, "", 32))
-    .filter(Boolean)
-    .slice(0, 5);
-
-  const chatbot_self_id = inferChatbotId(metaR.chatbot_self_id, metaR.chatbot_name_raw, metaR.model_note);
-
-  const data: WrappedPayload = {
-    schema_version: str(root.schema_version, SCHEMA_VERSION, 12),
-    year: num(root.year, 2024, 2030) ?? CURRENT_YEAR,
-    meta: {
-      chatbot_self_id,
-      chatbot_name_raw: metaR.chatbot_name_raw ? str(metaR.chatbot_name_raw, "", 40) : null,
-      plan_tier: pick(metaR.plan_tier, PLAN_VALS, "unknown"),
-      plan_note: metaR.plan_note ? str(metaR.plan_note, "", 36) : null,
-      model_note: metaR.model_note ? str(metaR.model_note, "", 48) : null,
-      primary_platform: pick(metaR.primary_platform, PLATFORM_VALS, "unknown"),
-      memory_enabled: boolOrNull(metaR.memory_enabled),
-      custom_instructions_detected: boolOrNull(metaR.custom_instructions_detected),
-      history_access: historyAccess,
-      coverage,
-      earliest_month_seen: num(metaR.earliest_month_seen, 1, 12),
-      latest_month_seen: num(metaR.latest_month_seen, 1, 12),
-      honesty_note: str(metaR.honesty_note, "Generated from available chat history and memory.", 420),
-    },
-    volume: {
-      chats_tier: pick(volR.chats_tier, CHATS_VALS, "unknown"),
-      chats_estimate: parseEstimate(volR.chats_estimate, 100000),
-      active_days_tier: pick(volR.active_days_tier, DAYS_VALS, "unknown"),
-      active_days_estimate: parseEstimate(volR.active_days_estimate, 366),
-      cadence: pick(volR.cadence, CADENCE_VALS, "unknown"),
-      avg_session_depth: pick(volR.avg_session_depth, DEPTH_VALS, "unknown"),
-      peak_time_of_day: pick(volR.peak_time_of_day, PEAK_VALS, "unknown"),
-      late_night_frequency: pick(volR.late_night_frequency, FREQ5_VALS, "unknown"),
-      weekday_vs_weekend: pick(volR.weekday_vs_weekend, WEEK_VALS, "unknown"),
-      monthly_intensity,
-      monthly_confidence: pick(volR.monthly_confidence, CONF_VALS, "unknown"),
-      busiest_month,
-      busiest_era_note: str(volR.busiest_era_note, "Your chats hit peak momentum here.", 320),
-    },
-    topics: {
-      use_case_mix,
-      top_topics,
-      biggest_rabbit_hole: str(topR.biggest_rabbit_hole, "Too many side quests to pick just one.", 340),
-      year_evolution: {
-        early_2026: str(evoR.early_2026, "Finding your rhythm", 72),
-        mid_2026: str(evoR.mid_2026, "Pushing deeper", 72),
-        late_2026: str(evoR.late_2026, "Full momentum", 72),
-        shift_summary: str(evoR.shift_summary, "Your prompts evolved from quick lookups to real collaboration.", 320),
-      },
-    },
-    etiquette_and_conflict: {
-      swearing_tier: pick(etqR.swearing_tier, SWEAR_VALS, "unknown"),
-      swear_count_estimate: parseEstimate(etqR.swear_count_estimate, 50000),
-      politeness_score: num(etqR.politeness_score, 0, 100),
-      please_thanks_frequency: pick(etqR.please_thanks_frequency, FREQ5_ALT_VALS, "unknown"),
-      apologized_to_ai: pick(etqR.apologized_to_ai, APOLOGY_VALS, "unknown"),
-      argued_or_corrected: pick(etqR.argued_or_corrected, ARGUE_VALS, "unknown"),
-      frustration_triggers: triggers,
-      etiquette_verdict: str(etqR.etiquette_verdict, "Firm when it mattered, polite when it counted.", 320),
-    },
-    emotional_and_relationship: {
-      relationship_role: pick(emoR.relationship_role, ROLE_VALS, "mixed"),
-      relationship_nickname: emoR.relationship_nickname ? str(emoR.relationship_nickname, "", 48) : null,
-      emotional_venting_frequency: pick(emoR.emotional_venting_frequency, FREQ5_VALS, "unknown"),
-      life_decisions_delegated: pick(emoR.life_decisions_delegated, DECISIONS_VALS, "unknown"),
-      anthropomorphism_score: num(emoR.anthropomorphism_score, 0, 100),
-      validation_seeking: pick(emoR.validation_seeking, ["low", "moderate", "high", "unknown"] as const, "unknown"),
-      vibe_split: normalizeMix(emoR.vibe_split, ["curious", "chaotic", "polite", "existential"] as const, true),
-      relationship_summary: str(emoR.relationship_summary, "Equal parts co-pilot and sounding board.", 320),
-    },
-    prompts_hall_of_fame,
-    wrapped_identity: {
-      archetype_title: str(idR.archetype_title, "The Prompt Explorer", 56),
-      archetype_emoji: str(idR.archetype_emoji, "✨", 8),
-      archetype_tagline: str(idR.archetype_tagline, "One whole year of prompts, zero filter.", 200),
-      contrast_pair: (() => {
-        const cp = rec(idR.contrast_pair);
-        const h = str(cp.highbrow, "", 96);
-        const u = str(cp.unhinged, "", 96);
-        return h && u ? { highbrow: h, unhinged: u } : null;
-      })(),
-      awards,
-      final_verdict_letter: str(
-        idR.final_verdict_letter,
-        "You brought curiosity, urgency, and plenty of late-night questions to 2026. Here's to even sharper prompts next year.",
-        520,
-      ),
-    },
-    research_deep_signals: {
-      dependency_vs_collaboration: pick(
-        resR.dependency_vs_collaboration,
-        ["mostly_delegates_full_work", "mixes_delegation_and_learning", "mostly_collaborates_and_learns", "pure_reference_lookup", "unknown"] as const,
-        "unknown",
-      ),
-      critical_pushback_level: pick(
-        resR.critical_pushback_level,
-        ["blind_trust", "occasional_check", "frequent_fact_check", "skeptical_challenger", "unknown"] as const,
-        "unknown",
-      ),
-      abandonment_or_rage_quit_rate: pick(resR.abandonment_or_rage_quit_rate, LMH_VALS, "unknown"),
-      prompt_style: pick(
-        resR.prompt_style,
-        ["ultra_short_lazy", "conversational_casual", "structured_detailed", "iterative_engineer", "mixed", "unknown"] as const,
-        "unknown",
-      ),
-      avg_prompt_length_tier: pick(
-        resR.avg_prompt_length_tier,
-        ["one_liner", "short_paragraph", "detailed_brief", "wall_of_text", "unknown"] as const,
-        "unknown",
-      ),
-      roleplay_or_persona_use: pick(resR.roleplay_or_persona_use, ["never", "rare", "sometimes", "often", "unknown"] as const, "unknown"),
-      multilingual_use: {
-        primary_language: str(multiR.primary_language, "Unknown", 32),
-        secondary_languages: secondaryLangs,
-        code_switching: pick(multiR.code_switching, ["never", "rare", "sometimes", "often", "unknown"] as const, "unknown"),
-      },
-      self_correction_loops: pick(resR.self_correction_loops, LMH_VALS, "unknown"),
-      broad_life_stage_inferred: pick(
-        resR.broad_life_stage_inferred,
-        ["student", "early_career", "mid_senior_pro", "founder_builder", "creative_researcher", "general_mixed", "unknown"] as const,
-        "unknown",
-      ),
-      broad_domain_inferred: pick(
-        resR.broad_domain_inferred,
-        ["software_tech", "stem_other", "business_finance", "arts_media_writing", "health_life", "humanities_law", "everyday_general", "unknown"] as const,
-        "unknown",
-      ),
-      ai_literacy_tier: pick(
-        resR.ai_literacy_tier,
-        ["beginner", "everyday_user", "power_user", "builder_developer", "unknown"] as const,
-        "unknown",
-      ),
-      trust_calibration_note: str(resR.trust_calibration_note, "", 220),
-    },
-  };
-
+  const { data, warnings, limitedHistory } = normalizeWrappedObject(root);
   return { ok: true, data, warnings, limitedHistory };
 }

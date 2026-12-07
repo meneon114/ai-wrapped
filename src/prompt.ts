@@ -1,164 +1,121 @@
 import { CURRENT_YEAR, SCHEMA_VERSION } from "./schema";
 
-export const WRAPPED_PROMPT = `You are generating my "${CURRENT_YEAR} AI Wrapped" behavioral report covering 1 January ${CURRENT_YEAR} to today.
+export const WRAPPED_PROMPT = `Generate my "${CURRENT_YEAR} AI Wrapped" JSON covering January 1, ${CURRENT_YEAR} to today.
 
-CRITICAL INSTRUCTIONS — READ EVERY RULE BEFORE RESPONDING:
-1. SELF-IDENTIFY HONESTLY (CHATBOT, PLAN, PLATFORM):
-   - Report WHICH chatbot you are ("chatbot_self_id" & "chatbot_name_raw"), what model you are ("model_note"), and what subscription/plan tier I appear to be using ("plan_tier" & "plan_note" like "Free", "Plus", "Pro", "Max", "Google AI Pro", "Team").
-   - ONLY choose "free", "paid", or "team_enterprise" for "plan_tier" if you can tell from your active model, features, or my context; otherwise set "plan_tier": "unknown" and "plan_note": null.
-   - Note whether memory and custom instructions appear active ("memory_enabled", "custom_instructions_detected") and which platform I mostly seem to use ("primary_platform").
+RULES:
+1. SEARCH YOUR HISTORY FIRST:
+   - Inspect all saved memories / saved info AND your past ${CURRENT_YEAR} chat history across early, mid, and late ${CURRENT_YEAR}.
+   - If you have past-chat or recent-chat search tools, run 2 to 3 quick lookups covering early and recent ${CURRENT_YEAR}, my recurring projects, and any frustrated or swearing moments.
+   - Be honest in "meta.coverage" and "meta.history_access". If you cannot see past chats or memories, set "history_access": false and "coverage": "almost_none".
 
-2. FULL-YEAR SCAN (JAN 1 – DEC ${CURRENT_YEAR}):
-   - Actively inspect ALL saved memories AND run multiple searches across past conversations (early ${CURRENT_YEAR} Jan–Apr, mid ${CURRENT_YEAR} May–Aug, and late ${CURRENT_YEAR} Sep–Dec) instead of stopping after one quick recent-chats glance.
-   - If your account tier limits history to recent months, lean deeply on Saved Memories + all visible chats, and set unseen eras ("early_2026" / "mid_2026") to "" rather than writing robotic text like "Insufficient historical evidence".
+2. OBSERVABLE FACTS ONLY (NEVER FAKE COUNTS OR QUOTES):
+   - Always self-identify truthfully in "meta.chatbot_id" ("chatgpt", "claude", "gemini", or "other") and "meta.chatbot_name".
+   - In "usage", report ONLY small facts you can observe: how many recent threads you inspected ("recent_chats_seen"), how many calendar days they cover ("recent_window_days"), and typical USER messages per chat ("avg_user_prompts_per_chat", count ONLY my messages, NOT your replies). Set null if you cannot see them.
+   - For "peak_time", only pick a time of day if you know my timezone or I mentioned late-night/morning habits. Otherwise set "unknown" (do NOT guess from raw UTC timestamps).
+   - For "manners.swearing_detected", only set true if you saw real frustration/swearing. For "top_swear_word", mild or masked forms like "wtf" or "f-bomb" are fine, or null if none.
+   - For "receipts", ONLY include real prompts (or close paraphrases) from inspected threads. If coverage is "memory_only" or "almost_none", return "receipts": [] instead of inventing quotes.
+   - Leave unseen eras ("q1", "q2", "q3_q4") as "" instead of writing "No data" or "Insufficient evidence".
 
-3. ZERO HALLUCINATION — WITHOUT BEING TIMID:
-   - EXACT NUMBERS ("chats_estimate.value", "active_days_estimate.value", "swear_count_estimate.value"): NEVER invent a fake precise count. If you cannot verify a count, set "value": null and "confidence": "unknown".
-   - COARSE TIERS & OBSERVED HABITS ("chats_tier", "active_days_tier", "swearing_tier", "please_thanks_frequency", "apologized_to_ai", "argued_or_corrected", "cadence", "peak_time_of_day"): DO classify these from the real chats you actually inspected! For example, if you saw zero swearing in the chats you retrieved, pick "never" (NOT "unknown"); if you saw dozens of chats across months, pick the closest realistic tier rather than hiding behind "unknown". Reserve "unknown" strictly for fields where you have ZERO signal.
-   - In "meta.coverage", be brutally honest: if you have NO access to past chats or memory, set "history_access": false and "coverage": "almost_none".
-   - For "monthly_intensity" (12 integers 0–10 for Jan..Dec), put 0 for months with no visible chats, and set "monthly_confidence" honestly.
+3. ZERO PERSONAL INFO:
+   - Never include real names, emails, phone numbers, exact addresses/cities, school/company names, usernames, or private details. Replace proper nouns with [project], [company], [school], [city], or [friend].
 
-4. ZERO PERSONAL INFORMATION (STRICT PRIVACY):
-   - NEVER include real names of any person, email addresses, phone numbers, exact addresses/cities, specific university/school/company names, usernames/handles, passwords, or private medical/financial identifiers ANYWHERE in the JSON.
-   - In "prompts_hall_of_fame", scrub any proper nouns into generic brackets like [project], [company], [university], [city], [friend] while preserving the humor and exact flavor of the real prompt.
+4. HUMAN VOICE, TINY COPY (CRITICAL):
+   - Write like a sharp friend texting me, not an essay or marketing copy. Keep every string short and concrete.
+   - ZERO em dashes, ZERO en dashes, ZERO clichés ("chaotic neutral", "midnight philosopher", "existential spiral", "zero filter", "unforgettable", "delve", "testament", "not just X, it's Y").
+   - Reference real topics, tools, or habits you actually noticed.
 
-5. VOICE, SPECIFICITY & PUNCHY COPY (MAKE IT UNFORGETTABLE!):
-   - Avoid generic corporate filler ("You had a productive year"). Reference SPECIFIC recurring obsessions, quirks, running jokes, pet peeves, and hilarious tonal whiplash you actually observed!
-   - Keep strings punchy so they shine on mobile story slides:
-     * "archetype_title": 2–4 iconic words (max 32 chars).
-     * "relationship_nickname": 2–4 punchy words (e.g. "Co-Founder & Meme Lab", "2 AM Therapy Desk").
-     * "prompt_scrubbed": crisp 1–2 sentences (max 150 chars).
-     * "ai_commentary": 1 sharp witty line (max 110 chars).
-     * "shift_summary": 1 tight sentence (max 140 chars).
-   - Keep "research_deep_signals" objective and analytical.
-
-6. OUTPUT FORMAT:
-   - Return ONLY one valid JSON object inside a single \`\`\`json ... \`\`\` code block.
-   - No intro text, no outro text, no comments, no trailing commas. Follow the EXACT keys and enum values below:
+5. OUTPUT FORMAT:
+   - Reply with ONLY one valid JSON object inside a single \`\`\`json ... \`\`\` block. No intro text, no outro text, no trailing commas. Replace every pipe list with ONE exact enum value:
 
 \`\`\`json
 {
   "schema_version": "${SCHEMA_VERSION}",
   "year": ${CURRENT_YEAR},
   "meta": {
-    "chatbot_self_id": "chatgpt | claude | gemini | deepseek | perplexity | copilot | grok | other",
-    "chatbot_name_raw": "Exact chatbot brand name, e.g. ChatGPT or Gemini",
+    "chatbot_id": "chatgpt | claude | gemini | other",
+    "chatbot_name": "ChatGPT",
     "plan_tier": "free | paid | team_enterprise | unknown",
-    "plan_note": "Specific plan if visible (e.g. Plus, Pro, Google AI Pro, Free) or null",
-    "model_note": "Primary model name if known or null",
-    "primary_platform": "web | mobile_app | desktop_app | api_ide | mixed | unknown",
-    "memory_enabled": true,
-    "custom_instructions_detected": false,
+    "plan_note": "Plus, Pro, Free, or null",
+    "model_note": "Primary model name or null",
     "history_access": true,
     "coverage": "full_year | most_of_year | recent_months | memory_only | almost_none",
     "earliest_month_seen": 1,
-    "latest_month_seen": 12,
-    "honesty_note": "1 short honest sentence on how much of ${CURRENT_YEAR} you could actually inspect"
+    "latest_month_seen": 12
   },
-  "volume": {
-    "chats_tier": "under_20 | 20_to_50 | 50_to_150 | 150_to_400 | 400_to_1000 | 1000_plus | unknown",
-    "chats_estimate": { "value": null, "confidence": "high | medium | low | unknown" },
-    "active_days_tier": "under_15 | 15_to_50 | 50_to_120 | 120_to_240 | 240_plus | unknown",
-    "active_days_estimate": { "value": null, "confidence": "high | medium | low | unknown" },
+  "usage": {
+    "recent_chats_seen": 15,
+    "recent_window_days": 14,
+    "avg_user_prompts_per_chat": 6,
     "cadence": "multiple_daily | daily | few_times_week | weekly | occasional | unknown",
-    "avg_session_depth": "quick_lookup | short_back_and_forth | deep_dive | marathon | unknown",
-    "peak_time_of_day": "early_morning | morning | afternoon | evening | late_night | chaotic_2am | unknown",
-    "late_night_frequency": "never | rare | sometimes | often | constant | unknown",
-    "weekday_vs_weekend": "mostly_weekday | balanced | mostly_weekend | unknown",
+    "session_depth": "quick_lookup | back_and_forth | deep_dive | marathon | unknown",
+    "peak_time": "early_morning | morning | afternoon | evening | late_night | chaotic_2am | unknown",
     "monthly_intensity": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-    "monthly_confidence": "high | medium | low | unknown",
-    "busiest_month": 1,
-    "busiest_era_note": "1 punchy sentence on why that month peaked (max 130 chars, no personal info)"
+    "busiest_month": 10,
+    "busiest_reason": "Short concrete reason (max 48 chars)"
   },
   "topics": {
-    "use_case_mix": {
-      "coding_tech": 0,
-      "studying_learning": 0,
-      "work_productivity": 0,
-      "writing_editing": 0,
-      "life_advice_venting": 0,
-      "creative_fun": 0,
-      "random_curiosity": 0
-    },
     "top_topics": [
-      { "name": "Topic name (max 4 words)", "share_pct": 35, "era_note": "short punchy note (max 60 chars)" }
+      { "name": "Topic (max 3 words)", "share_pct": 40 }
     ],
-    "biggest_rabbit_hole": "1 fun specific anonymized sentence about the wildest recurring obsession (max 160 chars)",
-    "year_evolution": {
-      "early_2026": "3–5 word theme for Jan–Apr",
-      "mid_2026": "3–5 word theme for May–Aug",
-      "late_2026": "3–5 word theme for Sep–Dec",
-      "shift_summary": "1 crisp reflective & witty sentence on how usage evolved (max 140 chars)"
+    "weirdest_rabbit_hole": "One specific funny side quest (max 72 chars)",
+    "eras": {
+      "q1": "3 to 4 word Jan-Apr theme or empty string",
+      "q2": "3 to 4 word May-Aug theme or empty string",
+      "q3_q4": "3 to 4 word Sep-Dec theme or empty string"
     }
   },
-  "etiquette_and_conflict": {
-    "swearing_tier": "never | rare_1_to_5 | occasional_6_to_20 | frequent_21_to_50 | sailor_50_plus | unknown",
-    "swear_count_estimate": { "value": null, "confidence": "high | medium | low | unknown" },
-    "politeness_score": 0,
-    "please_thanks_frequency": "never | rare | sometimes | often | always | unknown",
-    "apologized_to_ai": "never | once_or_twice | sometimes | often | constantly | unknown",
-    "argued_or_corrected": "never | rare | sometimes | often | constantly | unknown",
-    "frustration_triggers": ["specific pet peeve 1 (max 45 chars)", "specific pet peeve 2", "specific pet peeve 3"],
-    "etiquette_verdict": "1 sharp playful sentence summarizing how they treat the AI (max 140 chars)"
+  "manners": {
+    "swearing_detected": false,
+    "swearing_level": "none | mild | spicy | sailor | unknown",
+    "observed_swear_hits": 0,
+    "top_swear_word": null,
+    "pet_peeves": ["Short pet peeve 1 (max 36 chars)", "Short pet peeve 2 (max 36 chars)"],
+    "politeness_score": 78,
+    "says_please_thanks": "never | rare | sometimes | often | always | unknown",
+    "apologized_to_ai": "never | rarely | sometimes | often | unknown",
+    "pushed_back": "never | rarely | sometimes | often | unknown"
   },
-  "emotional_and_relationship": {
-    "relationship_role": "strict_tool | tutor_mentor | coding_partner | brainstorming_buddy | therapist_confidant | chaotic_friend | mixed",
-    "relationship_nickname": "2–4 punchy words capturing your dynamic (e.g. Co-Founder & Meme Lab)",
-    "emotional_venting_frequency": "never | rare | sometimes | often | constant | unknown",
-    "life_decisions_delegated": "never | minor_choices | big_choices | frequent_gut_check | unknown",
-    "anthropomorphism_score": 0,
-    "validation_seeking": "low | moderate | high | unknown",
-    "vibe_split": { "curious": 25, "chaotic": 25, "polite": 25, "existential": 25 },
-    "relationship_summary": "1 warm-yet-witty sentence describing the human-AI dynamic (max 140 chars)"
-  },
-  "prompts_hall_of_fame": [
+  "receipts": [
     {
-      "category": "favorite | funniest | smartest | most_desperate | most_unhinged",
-      "label": "Favorite prompt",
-      "prompt_scrubbed": "Real representative prompt from ${CURRENT_YEAR}, strictly scrubbed of PII (max 150 chars)",
-      "ai_commentary": "1 short witty or warm remark (max 110 chars)",
-      "approx_month": "Month ${CURRENT_YEAR} or Unknown"
+      "tag": "favorite | funniest | smartest | desperate | late_night",
+      "prompt": "Real scrubbed prompt from ${CURRENT_YEAR} (max 140 chars)",
+      "reply": "Short deadpan friend-style reaction (max 56 chars)",
+      "month": "Oct ${CURRENT_YEAR}"
     }
   ],
-  "wrapped_identity": {
-    "archetype_title": "Short iconic title (2–4 words, max 32 chars)",
-    "archetype_emoji": "single emoji",
-    "archetype_tagline": "1 punchy memorable tagline (max 110 chars)",
-    "contrast_pair": {
-      "highbrow": "Smartest / deepest thing they asked (max 55 chars)",
-      "unhinged": "Funniest / wildest thing they asked (max 55 chars)"
+  "identity": {
+    "persona": "2 to 3 word title (max 26 chars)",
+    "emoji": "single emoji",
+    "one_liner": "One sharp specific line about my year (max 72 chars)",
+    "dynamic": "2 to 3 words (e.g. Debug Partner)",
+    "contrast": {
+      "smartest": "Smartest thing I asked (max 36 chars)",
+      "wildest": "Wildest thing I asked (max 36 chars)"
     },
-    "awards": [
-      { "title": "Award name (max 30 chars)", "stat": "short proof (max 30 chars)", "reason": "1 cheeky sentence (max 110 chars)" }
-    ],
-    "final_verdict_letter": "2–3 witty, warm, genuinely specific sentences summing up our ${CURRENT_YEAR} together (max 280 chars, zero personal info)"
+    "badges": [
+      { "title": "Short badge (max 22 chars)", "proof": "Tiny proof (max 24 chars)" }
+    ]
   },
-  "research_deep_signals": {
-    "dependency_vs_collaboration": "mostly_delegates_full_work | mixes_delegation_and_learning | mostly_collaborates_and_learns | pure_reference_lookup | unknown",
-    "critical_pushback_level": "blind_trust | occasional_check | frequent_fact_check | skeptical_challenger | unknown",
-    "abandonment_or_rage_quit_rate": "low | medium | high | unknown",
-    "prompt_style": "ultra_short_lazy | conversational_casual | structured_detailed | iterative_engineer | mixed | unknown",
-    "avg_prompt_length_tier": "one_liner | short_paragraph | detailed_brief | wall_of_text | unknown",
-    "roleplay_or_persona_use": "never | rare | sometimes | often | unknown",
-    "multilingual_use": {
-      "primary_language": "English",
-      "secondary_languages": [],
-      "code_switching": "never | rare | sometimes | often | unknown"
-    },
-    "self_correction_loops": "low | medium | high | unknown",
-    "broad_life_stage_inferred": "student | early_career | mid_senior_pro | founder_builder | creative_researcher | general_mixed | unknown",
-    "broad_domain_inferred": "software_tech | stem_other | business_finance | arts_media_writing | health_life | humanities_law | everyday_general | unknown",
-    "ai_literacy_tier": "beginner | everyday_user | power_user | builder_developer | unknown",
-    "trust_calibration_note": "1 neutral analytical sentence on how critically or emotionally the user relies on AI"
+  "research": {
+    "primary_use_case": "coding_tech | studying_learning | work_productivity | writing_editing | life_advice | creative_fun | curiosity | unknown",
+    "dependency_style": "delegates | mixed | collaborates | lookup | unknown",
+    "pushback_level": "blind_trust | occasional | frequent | challenger | unknown",
+    "prompt_style": "one_liner | casual | structured | iterative | mixed | unknown",
+    "primary_language": "English",
+    "secondary_languages": [],
+    "code_switching": "never | rare | sometimes | often | unknown",
+    "life_stage": "student | early_career | pro | builder | researcher | general | unknown",
+    "domain": "tech | stem | business | creative | health_life | humanities | general | unknown",
+    "ai_literacy": "beginner | everyday | power_user | builder | unknown"
   }
 }
 \`\`\`
 
-Rules for arrays & scores:
-- "use_case_mix" values must be integers summing to 100.
-- "vibe_split" values must be integers summing to 100.
-- "politeness_score" and "anthropomorphism_score" are integers 0–100 (or null if unknown).
-- Include 3–5 entries in "top_topics", 4–5 entries in "prompts_hall_of_fame" (distinct categories), and 3 entries in "awards".
-- Replace ALL pipe-separated enum lists with ONE exact string value from the list.`;
+Array rules:
+- "top_topics": 3 to 4 items summing to 100.
+- "monthly_intensity": 12 integers (0 to 10, put 0 for unseen months).
+- "receipts": 3 to 5 items with distinct tags (or [] if memory_only / almost_none).
+- "badges": exactly 2 items.
+- "pet_peeves": 1 to 2 items.`;
 
-export const REPAIR_PROMPT = `Your previous JSON response was incomplete or had a formatting error. Please output ONLY the complete, strictly valid JSON object inside a single \`\`\`json ... \`\`\` code block with no commentary before or after, no trailing commas, and exact keys matching the schema.`;
+export const REPAIR_PROMPT = `Your previous JSON reply was incomplete or had a syntax error. Reply with ONLY the complete, strictly valid JSON object inside a single \`\`\`json ... \`\`\` block, with no commentary before or after and no trailing commas.`;

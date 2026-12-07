@@ -4,13 +4,10 @@ import { parseWrappedJson, peekMetaFromRaw } from "./parser";
 import { REPAIR_PROMPT, WRAPPED_PROMPT } from "./prompt";
 import { recordSubmission } from "./research";
 import {
-  CHATBOTS,
   CURRENT_YEAR,
   PLAN_LABELS,
+  PRIMARY_CHATBOTS,
   chatbotLabel,
-  sampleForBot,
-  type ChatbotId,
-  type PlanTier,
   type SubmissionRecord,
 } from "./schema";
 import { Arrow, CheckIcon, CopyIcon } from "./ui";
@@ -48,20 +45,18 @@ function YearHeat() {
   );
 }
 
-const ARCHETYPES = [
-  "THE 2 AM CODE HOSTAGE",
-  "CHIEF APOLOGIZER",
-  "POLITE OVERTHINKER",
-  "RABBIT HOLE ARCHITECT",
-  "DEBUGGING BESTIE",
-  "MIDNIGHT PHILOSOPHER",
-  "CTRL+C CONFIDANT",
-  "FACT-CHECK MENACE",
-  "CHAOTIC NEUTRAL PROMPTER",
-  "EXISTENTIAL SPEEDRUNNER",
+const HABIT_TAGS = [
+  "FIX THIS ERROR",
+  "MAKE IT SHORTER",
+  "SORRY MY BAD",
+  "EXPLAIN LIKE I'M 5",
+  "ARE YOU SURE?",
+  "WAIT TRY AGAIN",
+  "DON'T APOLOGIZE JUST FIX IT",
+  "ONE MORE QUESTION",
+  "SUMMARIZE THIS",
+  "WHY DOES THIS BREAK",
 ];
-
-const THEME_PREVIEW_BOTS: ChatbotId[] = ["chatgpt", "claude", "gemini", "deepseek", "perplexity", "copilot", "grok"];
 
 export function Landing({
   saved,
@@ -74,16 +69,11 @@ export function Landing({
   const [copied, setCopied] = useState(false);
   const [showPrompt, setShowPrompt] = useState(false);
   const [rawJson, setRawJson] = useState("");
-  const [chatbotOverride, setChatbotOverride] = useState<ChatbotId | null>(null);
-  const [planOverride, setPlanOverride] = useState<PlanTier | null>(null);
-  const [showAdjust, setShowAdjust] = useState(false);
   const [err, setErr] = useState("");
   const [repairCopied, setRepairCopied] = useState(false);
   const [limitedPrompt, setLimitedPrompt] = useState<SubmissionRecord | null>(null);
 
   const detected = useMemo(() => peekMetaFromRaw(rawJson), [rawJson]);
-  const effectiveBot: ChatbotId = chatbotOverride ?? detected.chatbot ?? "chatgpt";
-  const effectivePlan: PlanTier = planOverride ?? detected.plan ?? "unknown";
   const hasDetected = detected.chatbot !== null;
 
   const scrollToStudio = () => {
@@ -119,9 +109,7 @@ export function Landing({
       setErr(res.error);
       return;
     }
-    const finalBot = chatbotOverride ?? res.data.meta.chatbot_self_id;
-    const finalPlan = planOverride ?? res.data.meta.plan_tier;
-    const rec = recordSubmission(res.data, finalBot, finalPlan);
+    const rec = recordSubmission(res.data);
     if (res.limitedHistory) {
       setLimitedPrompt(rec);
       return;
@@ -129,19 +117,11 @@ export function Landing({
     onUnwrap(rec);
   };
 
-  const fillSample = (bot: ChatbotId) => {
-    setRawJson(JSON.stringify(sampleForBot(bot).data, null, 2));
-    setChatbotOverride(null);
-    setPlanOverride(null);
-    setErr("");
-    setLimitedPrompt(null);
-  };
-
-  const cards = [
-    { bg: "var(--cobalt)", fg: "var(--paper)", k: "Archetype", v: "🦉", s: "your 2026 AI persona" },
-    { bg: "var(--tangerine)", fg: "var(--ink)", k: "Swears", v: "19", s: "and 43 apologies" },
-    { bg: "var(--ink)", fg: "var(--lime)", k: "Peak hour", v: "2AM", s: "when the spirals hit" },
-    { bg: "var(--pink)", fg: "var(--ink)", k: "Chats", v: "~614", s: "one year, zero filter" },
+  const teaserCards = [
+    { bg: "#141413", fg: "#FAF9F5", k: "Claude", v: "~140h", s: "hours together" },
+    { bg: "#1E5ED8", fg: "#F4F7FF", k: "Gemini", v: "2 AM", s: "peak hour" },
+    { bg: "#D97757", fg: "#141413", k: "Manners", v: "0", s: "swears found" },
+    { bg: "#0B7A5E", fg: "#F7F7F5", k: "ChatGPT", v: "~1.9k", s: "prompts in 2026" },
   ];
 
   return (
@@ -152,46 +132,63 @@ export function Landing({
           <a href="#/about" className="nav-text label">
             About
           </a>
-          <a href="#/sample/chatgpt" className="navcta label">
-            Sample <Arrow size={14} />
-          </a>
+          {saved ? (
+            <a href="#/story" className="navcta label">
+              My Wrapped <Arrow size={14} />
+            </a>
+          ) : (
+            <button type="button" className="navcta label" onClick={scrollToStudio}>
+              Start <Arrow size={14} />
+            </button>
+          )}
         </div>
       </div>
 
       <main className="wrap lhero">
         <div className="lcopy">
-          <div className="label kicker">
-            1 JAN – DEC {CURRENT_YEAR} · CHATGPT, CLAUDE, GEMINI, GROK &amp; MORE
-          </div>
+          <div className="label kicker">CHATGPT · CLAUDE · GEMINI · {CURRENT_YEAR}</div>
           <h1 className="display">
-            One year.
+            Your year
             <br />
-            Zero filter.
+            with AI.
           </h1>
           <p className="lead">
-            Every 2 AM panic prompt, apology to a robot, coding rabbit hole, and favorite obsession from{" "}
-            <b>{CURRENT_YEAR}</b> — unpacked into a custom-themed story for your AI. Copy one prompt, paste the reply,
-            done.
+            Hours spent, prompts sent, swear count, pet peeves, and the real questions you asked in{" "}
+            <b>{CURRENT_YEAR}</b>. Copy one universal prompt, paste the reply, and unwrap your story.
           </p>
           <div className="lctas">
             <button type="button" className="btn big" onClick={scrollToStudio}>
               Unwrap {CURRENT_YEAR} <Arrow />
             </button>
-            {saved ? (
+            {saved && (
               <a href="#/story" className="btn ghost big2">
                 Open my Wrapped
               </a>
-            ) : (
-              <a href="#/sample/chatgpt" className="btn ghost big2">
-                Preview sample
-              </a>
             )}
           </div>
-          <div className="label hint">Takes 15 seconds · auto-detects your AI &amp; plan · zero personal info</div>
+          <div className="bot-strip" aria-label="Supported chatbots">
+            {PRIMARY_CHATBOTS.map((b) => {
+              const theme = BRAND_THEMES[b.id];
+              const BrandLogo = theme.Logo;
+              return (
+                <span key={b.id} className="bot-badge">
+                  <span className="bot-badge-ico" style={{ background: theme.bgDark, color: theme.accentOnDark }}>
+                    <BrandLogo size={14} />
+                  </span>
+                  <span>{theme.name}</span>
+                </span>
+              );
+            })}
+          </div>
         </div>
 
-        <a href="#/sample/chatgpt" className="fan" aria-label="Preview a sample AI Wrapped story">
-          {cards.map((c, i) => (
+        <button
+          type="button"
+          className="fan"
+          onClick={scrollToStudio}
+          aria-label="Scroll to unwrap your 2026 AI story"
+        >
+          {teaserCards.map((c, i) => (
             <div key={c.k} className={`mini m${i}`} style={{ background: c.bg, color: c.fg }}>
               <div className="bars">
                 <i />
@@ -205,56 +202,28 @@ export function Landing({
             </div>
           ))}
           <span className="play" aria-hidden>
-            <span className="playlab">Preview sample</span>
+            <span className="playlab">Unwrap {CURRENT_YEAR}</span>
             <Arrow size={26} />
           </span>
-        </a>
+        </button>
       </main>
 
-      {/* Per-AI intro theme showcase strip */}
-      <section className="wrap theme-strip" aria-label="Preview intro themes by AI">
-        <div className="label" style={{ opacity: 0.7 }}>
-          CUSTOM INTRO THEME PER AI — TAP TO PREVIEW
-        </div>
-        <div className="theme-pills">
-          {THEME_PREVIEW_BOTS.map((id) => {
-            const theme = BRAND_THEMES[id];
-            const BrandLogo = theme.Logo;
-            return (
-              <a
-                key={id}
-                href={`#/sample/${id}`}
-                className="theme-pill"
-                style={{ "--t-accent": theme.accent, "--t-bg": theme.introBgColor } as React.CSSProperties}
-              >
-                <span className="theme-dot">
-                  <BrandLogo size={16} />
-                </span>
-                <span>{theme.name}</span>
-              </a>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* Frictionless 2-step studio */}
       <section ref={studioRef} id="unwrap" className="wrap studio-section" aria-labelledby="unwrap-heading">
         <div className="unwrap-grid">
           <div className="step-card step-one">
-            <div className="label step-tag">STEP 01 · COPY THE PROMPT</div>
+            <div className="label step-tag">STEP 01 · COPY ONE PROMPT</div>
             <h2 id="unwrap-heading" className="display step-h">
               Ask your AI for the receipts.
             </h2>
             <p className="step-copy">
-              Paste this prompt into <b>ChatGPT, Claude, Gemini, DeepSeek, Perplexity, Copilot, or Grok</b>. It scans
-              back to 1 January, detects your AI &amp; plan automatically, refuses to fake counts, and scrubs all
-              personal info.
+              Paste this into <b>ChatGPT, Claude, or Gemini</b> (or any AI with chat history). One prompt works
+              everywhere, scrubs personal info, and builds your theme automatically.
             </p>
             <div className="step-actions">
               <button type="button" className="btn lime copy-btn" onClick={copyPrompt}>
                 {copied ? (
                   <>
-                    <CheckIcon /> Copied! Paste in your chatbot
+                    <CheckIcon /> Copied! Paste in your AI
                   </>
                 ) : (
                   <>
@@ -271,7 +240,9 @@ export function Landing({
                 {showPrompt ? "Hide prompt" : "View prompt"}
               </button>
             </div>
-            <div className="label step-tip">Tip: Make sure chat history / memory is turned on in your chatbot settings.</div>
+            <div className="label step-tip">
+              Tip: Keep chat history or memory turned on in your AI's settings before pasting.
+            </div>
             {showPrompt && (
               <pre className="prompt-preview" tabIndex={0}>
                 {WRAPPED_PROMPT}
@@ -284,99 +255,30 @@ export function Landing({
             <h2 className="display step-h">Drop the reply here.</h2>
 
             <label className="paste-wrap">
-              <div className="paste-head">
-                <span className="label">AI JSON reply</span>
-                <div style={{ display: "flex", gap: 10 }}>
-                  <button type="button" className="label paste-sample" onClick={() => fillSample("chatgpt")}>
-                    Sample ChatGPT
-                  </button>
-                  <button type="button" className="label paste-sample" onClick={() => fillSample("claude")}>
-                    Sample Claude
-                  </button>
-                  <button type="button" className="label paste-sample" onClick={() => fillSample("gemini")}>
-                    Sample Gemini
-                  </button>
-                </div>
-              </div>
+              <span className="label">AI JSON reply</span>
               <textarea
                 className="paste-area"
-                rows={7}
-                placeholder='Paste everything your chatbot returned (```json { ... } ```) — your AI, plan, and intro theme are detected automatically.'
+                rows={8}
+                placeholder='Paste the entire reply from your AI (```json { ... } ```). We detect your chatbot and theme automatically.'
                 value={rawJson}
                 onChange={(e) => {
                   setRawJson(e.target.value);
-                  setChatbotOverride(null);
-                  setPlanOverride(null);
                   setErr("");
                   setLimitedPrompt(null);
                 }}
               />
             </label>
 
-            {/* Auto-detected badge + optional 1-click override if AI couldn't tell its plan */}
-            <div className="detect-bar">
-              <div className="detect-info">
-                <span className="label" style={{ opacity: 0.7 }}>
-                  {hasDetected ? "Detected from JSON" : "Auto-detects AI & plan from JSON"}
+            {hasDetected && (
+              <div className="detect-bar">
+                <span className="label" style={{ opacity: 0.72 }}>
+                  Detected
                 </span>
-                {hasDetected && (
-                  <div className="detect-vals">
-                    <span className="dchip">{chatbotLabel(effectiveBot)}</span>
-                    <span className="dchip">
-                      {detected.planNote && !planOverride ? detected.planNote : PLAN_LABELS[effectivePlan]}
-                    </span>
-                  </div>
-                )}
-              </div>
-              <button
-                type="button"
-                className="label paste-sample"
-                onClick={() => setShowAdjust((v) => !v)}
-              >
-                {showAdjust ? "Hide override" : hasDetected ? "Adjust" : "Pick manually"}
-              </button>
-            </div>
-
-            {(showAdjust || (hasDetected && effectivePlan === "unknown")) && (
-              <div className="quick-taps">
-                <div className="tap-group">
-                  <span className="label">Chatbot (auto-filled from JSON)</span>
-                  <div className="tap-pills" role="radiogroup" aria-label="Chatbot used">
-                    {CHATBOTS.map((b) => (
-                      <button
-                        key={b.id}
-                        type="button"
-                        role="radio"
-                        aria-checked={effectiveBot === b.id}
-                        className={`tpill${effectiveBot === b.id ? " on" : ""}`}
-                        onClick={() => setChatbotOverride(b.id)}
-                      >
-                        {b.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="tap-group">
-                  <span className="label">
-                    {hasDetected && effectivePlan === "unknown"
-                      ? "Your AI couldn't see your plan — tap one (optional)"
-                      : "Plan (auto-filled from JSON)"}
-                  </span>
-                  <div className="tap-pills" role="radiogroup" aria-label="Account plan">
-                    {(["free", "paid", "team_enterprise", "unknown"] as const).map((tier) => (
-                      <button
-                        key={tier}
-                        type="button"
-                        role="radio"
-                        aria-checked={effectivePlan === tier}
-                        className={`tpill${effectivePlan === tier ? " on" : ""}`}
-                        onClick={() => setPlanOverride(tier)}
-                      >
-                        {tier === "unknown" ? "Skip" : PLAN_LABELS[tier]}
-                      </button>
-                    ))}
-                  </div>
+                <div className="detect-vals">
+                  <span className="dchip">{chatbotLabel(detected.chatbot!, detected.chatbotName)}</span>
+                  {(detected.planNote || (detected.plan && PLAN_LABELS[detected.plan])) && (
+                    <span className="dchip">{detected.planNote || PLAN_LABELS[detected.plan!]}</span>
+                  )}
                 </div>
               </div>
             )}
@@ -385,7 +287,7 @@ export function Landing({
               <div className="err-box" role="alert">
                 <div>{err}</div>
                 <button type="button" className="btn ghost small-btn" onClick={copyRepair}>
-                  {repairCopied ? "Fix prompt copied ✓" : "Copy quick fix prompt"}
+                  {repairCopied ? "Fix prompt copied" : "Copy quick fix prompt"}
                 </button>
               </div>
             )}
@@ -393,18 +295,16 @@ export function Landing({
             {limitedPrompt && (
               <div className="warn-box" role="status">
                 <div className="body" style={{ fontSize: 16 }}>
-                  Your chatbot said it couldn't see your past {CURRENT_YEAR} chats (memory or history may be turned off).
+                  Your AI said it could not see past {CURRENT_YEAR} chats.
                 </div>
-                <p style={{ margin: "6px 0 12px", fontSize: 14 }}>
-                  Turn on Chat History / Memory in your chatbot settings and try again for a full Wrapped — or continue anyway.
+                <p style={{ margin: "6px 0 12px", fontSize: 14, lineHeight: 1.45 }}>
+                  Check your settings (ChatGPT: Personalization &gt; Reference chat history; Claude: Capabilities &gt;
+                  Search past chats; Gemini: Gemini Apps Activity) and run the prompt again, or view what it found.
                 </p>
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
                   <button type="button" className="btn small-btn" onClick={() => onUnwrap(limitedPrompt)}>
                     Show it anyway <Arrow size={15} />
                   </button>
-                  <a href="#/sample/chatgpt" className="btn ghost small-btn">
-                    Preview sample
-                  </a>
                 </div>
               </div>
             )}
@@ -420,16 +320,16 @@ export function Landing({
 
       <section className="lstats wrap">
         <div>
-          <b className="display">15s</b>
-          <span>copy one prompt, paste the reply, unwrap</span>
+          <b className="display">20s</b>
+          <span>copy one prompt, paste the reply, unwrap on phone or desktop</span>
         </div>
         <div>
-          <b className="display">8 AIs</b>
-          <span>custom logo &amp; grainy sphere intro theme per chatbot</span>
+          <b className="display">3 themes</b>
+          <span>logo-inspired themes for ChatGPT, Claude, and Gemini</span>
         </div>
         <div>
-          <b className="display">0 PII</b>
-          <span>no names, no emails, no private chat uploads</span>
+          <b className="display">0 exports</b>
+          <span>no waiting on zip downloads, no logins, zero personal info</span>
         </div>
       </section>
 
@@ -438,21 +338,20 @@ export function Landing({
           <div className="label" style={{ color: "var(--lime)" }}>
             Every day of {CURRENT_YEAR}
           </div>
-          <p className="sub">From January quick lookups to December 2 AM spirals — see how you actually used AI.</p>
+          <p className="sub">From January quick lookups to December debugging, see how you actually used AI.</p>
           <YearHeat />
         </div>
         <div className="names" aria-hidden>
-          {[...ARCHETYPES, ...ARCHETYPES].map((n, i) => (
+          {[...HABIT_TAGS, ...HABIT_TAGS].map((n, i) => (
             <span key={i}>{n}</span>
           ))}
         </div>
       </section>
 
       <footer className="wrap footer footer-flex">
-        <span>AI Wrapped {CURRENT_YEAR} · Works with ChatGPT, Claude, Gemini, DeepSeek, Perplexity, Copilot &amp; Grok.</span>
+        <span>AI Wrapped {CURRENT_YEAR} · ChatGPT, Claude, and Gemini.</span>
         <span className="footer-links">
           <a href="#/about">About &amp; Privacy</a>
-          <a href="#/sample/chatgpt">Sample Wrapped</a>
           <a href="#/research">Research Vault</a>
         </span>
       </footer>

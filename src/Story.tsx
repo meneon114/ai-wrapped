@@ -6,18 +6,9 @@ import { Arrow, SlideIntercept } from "./ui";
 
 const NEXT_AFTER = 3500;
 
-const fgFor = (hex: string) => {
-  const n = hex.replace("#", "");
-  const l =
-    0.299 * parseInt(n.slice(0, 2), 16) +
-    0.587 * parseInt(n.slice(2, 4), 16) +
-    0.114 * parseInt(n.slice(4, 6), 16);
-  return l < 140 ? "#F6F4EE" : "#0B0B0B";
-};
-
 export function Story({ sub, initialSlide }: { sub: SubmissionRecord; initialSlide: string | null }) {
   const slides = useMemo(() => buildSlides(sub), [sub]);
-  const brand = getBrandTheme(sub.selected_chatbot);
+  const brand = getBrandTheme(sub.detected_chatbot);
   const [idx, setIdx] = useState(() => Math.max(0, slides.findIndex((x) => x.id === initialSlide)));
   const [prev, setPrev] = useState<number | null>(null);
   const [userPaused, setUserPaused] = useState(false);
@@ -50,7 +41,6 @@ export function Story({ sub, initialSlide }: { sub: SubmissionRecord; initialSli
   }, [next]);
   const back = useCallback(() => go(idxRef.current - 1), [go]);
 
-  // Sync direct hash navigation (e.g. #/story/topics -> #/story/evolution) cleanly
   useEffect(() => {
     if (!initialSlide) return;
     const target = slides.findIndex((x) => x.id === initialSlide);
@@ -118,9 +108,8 @@ export function Story({ sub, initialSlide }: { sub: SubmissionRecord; initialSli
 
   useEffect(() => {
     const id = slides[idx]?.id;
-    const prefix = sub.is_sample ? `#/sample/${sub.selected_chatbot}` : "#/story";
-    if (id) history.replaceState(null, "", `${prefix}/${id}`);
-  }, [idx, slides, sub.is_sample, sub.selected_chatbot]);
+    if (id) history.replaceState(null, "", `#/story/${id}`);
+  }, [idx, slides]);
 
   const paused = userPaused || slideHold || pressHold || hidden;
 
@@ -178,7 +167,7 @@ export function Story({ sub, initialSlide }: { sub: SubmissionRecord; initialSli
       el.style.transition = "transform .32s var(--ease)";
       el.style.transform = "";
     }
-    if (frameRef.current) frameRef.current.style.background = slide.bg;
+    if (frameRef.current) frameRef.current.style.background = slide.theme.bg;
   };
   const onDown = (e: React.PointerEvent) => {
     const el = e.target as Element;
@@ -213,7 +202,7 @@ export function Story({ sub, initialSlide }: { sub: SubmissionRecord; initialSli
       el.style.transform = `translateX(${d.dx}px)`;
     }
     const peek = slides[idxRef.current + (dx < 0 ? 1 : -1)];
-    if (frameRef.current && peek && !edge) frameRef.current.style.background = peek.bg;
+    if (frameRef.current && peek && !edge) frameRef.current.style.background = peek.theme.bg;
   };
   const onUp = (e: React.PointerEvent) => {
     const d = down.current;
@@ -247,7 +236,7 @@ export function Story({ sub, initialSlide }: { sub: SubmissionRecord; initialSli
     else advance();
   };
 
-  const fg = fgFor(slide.bg);
+  const fg = slide.theme.fg;
   const prevSlide = prev !== null ? slides[prev] : null;
 
   return (
@@ -264,7 +253,7 @@ export function Story({ sub, initialSlide }: { sub: SubmissionRecord; initialSli
       <div
         ref={frameRef}
         className="frame"
-        style={{ background: slide.bg, color: fg }}
+        style={{ background: slide.theme.bg, color: fg }}
         onPointerDown={onDown}
         onPointerMove={onMove}
         onPointerUp={onUp}
@@ -286,7 +275,14 @@ export function Story({ sub, initialSlide }: { sub: SubmissionRecord; initialSli
             key={keyOf(prevSlide.id)}
             className={`slide leave ${move.dir > 0 ? "to-left" : "to-right"}`}
             aria-hidden
-            style={{ background: prevSlide.bg, color: fgFor(prevSlide.bg), "--from": `${move.from}px` } as CSSProperties}
+            style={
+              {
+                ...prevSlide.theme.vars,
+                background: prevSlide.theme.bg,
+                color: prevSlide.theme.fg,
+                "--from": `${move.from}px`,
+              } as CSSProperties
+            }
           >
             <SlideIntercept.Provider value={ctxFor(keyOf(prevSlide.id)).intercept}>
               {prevSlide.render(ctxFor(keyOf(prevSlide.id)))}
@@ -297,7 +293,14 @@ export function Story({ sub, initialSlide }: { sub: SubmissionRecord; initialSli
           key={keyOf(slide.id)}
           ref={curRef}
           className={`slide${prev !== null ? ` enter ${move.dir > 0 ? "from-right" : "from-left"}` : ""}`}
-          style={{ background: slide.bg, color: fg, "--from": `${move.from}px` } as CSSProperties}
+          style={
+            {
+              ...slide.theme.vars,
+              background: slide.theme.bg,
+              color: fg,
+              "--from": `${move.from}px`,
+            } as CSSProperties
+          }
         >
           <SlideIntercept.Provider value={ctxFor(keyOf(slide.id)).intercept}>
             {slide.render(ctxFor(keyOf(slide.id)))}
@@ -307,7 +310,7 @@ export function Story({ sub, initialSlide }: { sub: SubmissionRecord; initialSli
           <button
             key={slide.id}
             className="nextkick"
-            style={{ background: fg, color: slide.bg }}
+            style={{ background: fg, color: slide.theme.bg }}
             onClick={next}
             data-no-nav
           >
@@ -330,7 +333,7 @@ export function Story({ sub, initialSlide }: { sub: SubmissionRecord; initialSli
         <div className="topbar" style={{ color: fg }}>
           <a href="#/" className="brand label" style={{ color: fg, textDecoration: "none" }} title="Home" data-no-nav>
             <Arrow dir="left" size={14} />
-            {sub.is_sample ? `SAMPLE · ${brand.wordmark}` : brand.wordmark}
+            {brand.wordmark}
           </a>
           <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
             {isFinite(slide.duration) ? (
@@ -340,7 +343,7 @@ export function Story({ sub, initialSlide }: { sub: SubmissionRecord; initialSli
                 aria-pressed={userPaused}
                 data-no-nav
               >
-                {userPaused ? "▶ Play" : "❚❚ Pause"}
+                {userPaused ? "Play" : "Pause"}
               </button>
             ) : (
               <span className="pill label" style={{ opacity: 0.8 }}>

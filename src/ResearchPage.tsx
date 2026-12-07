@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { calibrateWrapped } from "./calibrate";
 import { Logo } from "./Landing";
 import {
   clearResearchVault,
@@ -10,7 +11,7 @@ import {
 } from "./research";
 import {
   CURRENT_YEAR,
-  ROLE_LABEL,
+  DEPENDENCY_LABEL,
   chatbotLabel,
   titleize,
   type SubmissionRecord,
@@ -29,30 +30,32 @@ export function ResearchPage() {
   const stats = useMemo(() => {
     const n = records.length;
     if (!n) return null;
-    const bots = tally(records.map((r) => chatbotLabel(r.selected_chatbot)));
+    const calibrated = records.map((r) => calibrateWrapped(r.data, r.submitted_at));
+    const bots = tally(records.map((r) => chatbotLabel(r.detected_chatbot, r.data.meta.chatbot_name)));
     const plans = tally(records.map((r) => titleize(r.plan_tier)));
-    const roles = tally(records.map((r) => ROLE_LABEL[r.data.emotional_and_relationship.relationship_role]));
     const coverage = tally(records.map((r) => titleize(r.data.meta.coverage)));
-    const swears = tally(records.map((r) => titleize(r.data.etiquette_and_conflict.swearing_tier)));
-    const dep = tally(records.map((r) => titleize(r.data.research_deep_signals.dependency_vs_collaboration)));
+    const swears = tally(records.map((r) => titleize(r.data.manners.swearing_level)));
+    const dep = tally(
+      records.map((r) => DEPENDENCY_LABEL[r.data.research.dependency_style] || "Unknown"),
+    );
     const politenessVals = records
-      .map((r) => r.data.etiquette_and_conflict.politeness_score)
+      .map((r) => r.data.manners.politeness_score)
       .filter((v): v is number => v !== null);
     const avgPoliteness = politenessVals.length
       ? Math.round(politenessVals.reduce((a, b) => a + b, 0) / politenessVals.length)
       : null;
-    const anthroVals = records
-      .map((r) => r.data.emotional_and_relationship.anthropomorphism_score)
-      .filter((v): v is number => v !== null);
-    const avgAnthro = anthroVals.length ? Math.round(anthroVals.reduce((a, b) => a + b, 0) / anthroVals.length) : null;
+    const hoursVals = calibrated.map((c) => c.estHours).filter((v): v is number => v !== null);
+    const avgHours = hoursVals.length
+      ? Math.round(hoursVals.reduce((a, b) => a + b, 0) / hoursVals.length)
+      : null;
     const prompts = records.flatMap((r) =>
-      r.data.prompts_hall_of_fame.map((p) => ({
-        bot: chatbotLabel(r.selected_chatbot),
+      r.data.receipts.map((p) => ({
+        bot: chatbotLabel(r.detected_chatbot, r.data.meta.chatbot_name),
         label: p.label,
-        text: p.prompt_scrubbed,
+        text: p.prompt,
       })),
     );
-    return { n, bots, plans, roles, coverage, swears, dep, avgPoliteness, avgAnthro, prompts };
+    return { n, bots, plans, coverage, swears, dep, avgPoliteness, avgHours, prompts };
   }, [records]);
 
   return (
@@ -66,15 +69,15 @@ export function ResearchPage() {
 
       <main className="wrap about-main">
         <div className="label" style={{ opacity: 0.7 }}>
-          RESEARCHER VAULT · ANONYMOUS DATASET ({CURRENT_YEAR})
+          RESEARCH VAULT · ANONYMOUS DATASET ({CURRENT_YEAR})
         </div>
         <h1 className="display about-h1">Collected Research Data</h1>
         <p style={{ fontSize: 17, maxWidth: "44em", lineHeight: 1.5, margin: "12px 0 24px" }}>
-          Every unwrapped submission (excluding empty-history and sample previews) is logged anonymously here with all
-          research-only signals included.{" "}
+          Every unwrapped submission (excluding empty-history replies) is logged anonymously here with calibrated stats
+          and behavioral signals.{" "}
           {isRemoteCollectorConfigured()
             ? "Live remote collector endpoint is active."
-            : "Running in local vault mode — connect the included Google Sheets or Node collector in collector/ when you publish online."}
+            : "Running in local vault mode. Connect collector/google-sheets-script.js when you publish online."}
         </p>
 
         <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginBottom: 32 }}>
@@ -121,8 +124,8 @@ export function ResearchPage() {
             <div className="label">NO SUBMISSIONS IN THIS BROWSER YET</div>
             <h2 className="display">Ready to collect.</h2>
             <p>
-              Go to the homepage, paste an AI reply (or click "Fill with sample JSON" and unwrap), and it will appear
-              right here ready to explore and export to CSV or JSONL.
+              Go to the homepage, paste an AI reply, and unwrap it. It will appear right here ready to export to CSV or
+              JSONL.
             </p>
           </div>
         ) : (
@@ -133,8 +136,8 @@ export function ResearchPage() {
                 {stats.n}
               </div>
               <div className="label" style={{ marginTop: 10 }}>
-                Avg politeness: {stats.avgPoliteness !== null ? `${stats.avgPoliteness}/100` : "—"} · Avg human-ness:{" "}
-                {stats.avgAnthro !== null ? `${stats.avgAnthro}/100` : "—"}
+                Avg est. hours: {stats.avgHours !== null ? `~${stats.avgHours}h` : "N/A"} · Avg politeness:{" "}
+                {stats.avgPoliteness !== null ? `${stats.avgPoliteness}/100` : "N/A"}
               </div>
             </div>
 
@@ -162,9 +165,9 @@ export function ResearchPage() {
             </div>
 
             <div className="about-card">
-              <div className="label">RELATIONSHIP ROLES</div>
+              <div className="label">SWEARING LEVELS</div>
               <ul className="rv-list">
-                {stats.roles.map(([k, v]) => (
+                {stats.swears.map(([k, v]) => (
                   <li key={k}>
                     <span>{k}</span>
                     <b>{v}</b>
@@ -174,7 +177,7 @@ export function ResearchPage() {
             </div>
 
             <div className="about-card">
-              <div className="label">DEPENDENCY VS. COLLABORATION (RESEARCH SIGNAL)</div>
+              <div className="label">COLLABORATION STYLE</div>
               <ul className="rv-list">
                 {stats.dep.map(([k, v]) => (
                   <li key={k}>
@@ -198,14 +201,14 @@ export function ResearchPage() {
 
             {stats.prompts.length > 0 && (
               <div className="about-card" style={{ gridColumn: "1 / -1" }}>
-                <div className="label">SCRUBBED PROMPT HIGHLIGHTS ({stats.prompts.length})</div>
+                <div className="label">SCRUBBED PROMPT RECEIPTS ({stats.prompts.length})</div>
                 <div className="rv-prompts">
                   {stats.prompts.slice(0, 12).map((p, i) => (
                     <div key={i} className="rv-prompt">
                       <div className="label" style={{ opacity: 0.7 }}>
                         {p.bot} · {p.label}
                       </div>
-                      <p>“{p.text}”</p>
+                      <p>"{p.text}"</p>
                     </div>
                   ))}
                 </div>

@@ -1,6 +1,8 @@
-import { forwardRef, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { forwardRef, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { createPortal } from "react-dom";
+import { fgFor, getBrandTheme, type BrandTheme } from "./brands";
+import { calibrateWrapped } from "./calibrate";
 import {
   CADENCE_LABEL,
   CURRENT_YEAR,
@@ -8,14 +10,13 @@ import {
   MONTHS,
   MONTHS_LONG,
   PEAK_TIME_LABEL,
-  SWEAR_TIER_LABEL,
-  activeMonthsCount,
+  SWEAR_LEVEL_LABEL,
   activeSpanLabel,
   chatbotLabel,
+  fmt,
   isKnown,
   pickTopCardMetrics,
   planShortLabel,
-  smartRoleTitle,
   type SubmissionRecord,
 } from "./schema";
 import { Arrow, CloseIcon, FitText, GROW } from "./ui";
@@ -23,56 +24,118 @@ import { Arrow, CloseIcon, FitText, GROW } from "./ui";
 export type Format = { id: "story"; label: string; w: number; h: number };
 export const STORY_FORMAT: Format = { id: "story", label: "Story", w: 360, h: 640 };
 
-type Theme = { name: string; bg: string; fg: string; accent: string; tiles: string[] };
-const INK = "#0B0B0B",
-  PAPER = "#F6F4EE",
-  LIME = "#D4FF3F",
-  PINK = "#FF4FB0",
-  COBALT = "#2E3BFF",
-  TANG = "#FF6A1F",
-  GREEN = "#39D353",
-  LILAC = "#C9B3FF";
+type CardTheme = {
+  name: string;
+  bg: string;
+  fg: string;
+  badgeBg: string;
+  badgeFg: string;
+  tiles: string[];
+};
 
-type CardProps = { sub: SubmissionRecord; f: Format; t: Theme };
-type Style = { id: string; label: string; themes: Theme[]; Card: (x: CardProps) => ReactNode };
+type CardProps = { sub: SubmissionRecord; brand: BrandTheme; t: CardTheme };
+type StyleDef = { id: "poster" | "bento"; label: string; themes: CardTheme[]; Card: (x: CardProps) => ReactNode };
 
-function Poster({ sub, t }: CardProps) {
+function buildCardStyles(brand: BrandTheme): StyleDef[] {
+  const [p0, p1, p2] = brand.posterNames;
+  const [b0, b1, b2] = brand.bentoNames;
+
+  const posterThemes: CardTheme[] = [
+    {
+      name: p0,
+      bg: brand.primary,
+      fg: fgFor(brand.primary, brand.ink, brand.paper),
+      badgeBg: brand.bgDark,
+      badgeFg: brand.accentOnDark,
+      tiles: [brand.soft, brand.pop],
+    },
+    {
+      name: p1,
+      bg: brand.bgDark,
+      fg: brand.paper,
+      badgeBg: brand.bgLight,
+      badgeFg: brand.ink,
+      tiles: [brand.primary, brand.pop],
+    },
+    {
+      name: p2,
+      bg: brand.bgLight,
+      fg: brand.ink,
+      badgeBg: brand.bgDark,
+      badgeFg: brand.accentOnDark,
+      tiles: [brand.primary, brand.soft],
+    },
+  ];
+
+  const bentoThemes: CardTheme[] = [
+    {
+      name: b0,
+      bg: brand.bgDark,
+      fg: brand.paper,
+      badgeBg: brand.bgDark,
+      badgeFg: brand.accentOnDark,
+      tiles: [brand.primary, brand.soft, brand.bgLight, brand.pop, brand.soft, brand.primary],
+    },
+    {
+      name: b1,
+      bg: brand.bgLight,
+      fg: brand.ink,
+      badgeBg: brand.bgDark,
+      badgeFg: brand.accentOnDark,
+      tiles: [brand.bgDark, brand.primary, brand.soft, brand.pop, brand.bgDark, brand.soft],
+    },
+    {
+      name: b2,
+      bg: brand.soft,
+      fg: brand.ink,
+      badgeBg: brand.bgDark,
+      badgeFg: brand.accentOnDark,
+      tiles: [brand.bgDark, brand.bgLight, brand.primary, brand.pop, brand.bgLight, brand.bgDark],
+    },
+  ];
+
+  return [
+    { id: "poster", label: "Poster", themes: posterThemes, Card: Poster },
+    { id: "bento", label: "Bento", themes: bentoThemes, Card: Bento },
+  ];
+}
+
+function Poster({ sub, brand, t }: CardProps) {
   const d = sub.data;
-  const bot = chatbotLabel(sub.selected_chatbot).toUpperCase();
+  const stats = useMemo(() => calibrateWrapped(d, sub.submitted_at), [d, sub.submitted_at]);
+  const bot = chatbotLabel(sub.detected_chatbot, d.meta.chatbot_name).toUpperCase();
   const plan = planShortLabel(sub.plan_tier, d.meta.plan_note).toUpperCase();
-  const metrics = pickTopCardMetrics(sub);
-  const awards = d.wrapped_identity.awards.slice(0, 3);
-  const lift = awards.length > 1 ? 34 : 0;
+  const metrics = pickTopCardMetrics(d, stats);
+  const badges = d.identity.badges.slice(0, 2);
+  const Logo = brand.Logo;
 
-  const subSticker = isKnown(d.volume.peak_time_of_day)
-    ? `PEAK: ${PEAK_TIME_LABEL[d.volume.peak_time_of_day].toUpperCase()}`
-    : d.volume.busiest_month
-      ? `PEAK MONTH: ${MONTHS_LONG[d.volume.busiest_month - 1].toUpperCase()}`
-      : DEPTH_LABEL[d.volume.avg_session_depth].toUpperCase();
+  const subSticker = isKnown(d.usage.peak_time)
+    ? `PEAK: ${PEAK_TIME_LABEL[d.usage.peak_time].toUpperCase()}`
+    : d.usage.busiest_month
+      ? `PEAK MONTH: ${MONTHS_LONG[d.usage.busiest_month - 1].toUpperCase()}`
+      : DEPTH_LABEL[d.usage.session_depth].toUpperCase();
 
   return (
     <div className="cv poster story" style={{ background: t.bg, color: t.fg }}>
-      <i className="deco" style={{ background: t.tiles[0], right: -34, top: 205 - lift, rotate: "-10deg" }} />
-      {awards.length < 3 && (
-        <i
-          className="deco"
-          style={{ background: t.tiles[1], right: 40, top: 295 - lift, width: 54, height: 54, rotate: "12deg" }}
-        />
-      )}
+      <i className="deco" style={{ background: t.tiles[0], right: -34, top: 190, rotate: "-10deg" }} />
       <div className="row label">
-        <span>AI WRAPPED · {d.year}</span>
-        <span>
-          {bot} · {plan}
+        <span className="cv-brand">
+          <Logo size={16} monochrome={t.bg !== brand.bgDark && brand.id === "claude"} />
+          <span>
+            {bot}
+            {plan ? ` · ${plan}` : ""}
+          </span>
         </span>
+        <span>WRAPPED {d.year}</span>
       </div>
-      <FitText className="display nm" size="48px" lines={2} style={{ marginTop: 22 }}>
-        {d.wrapped_identity.archetype_title}
+      <FitText className="display nm" size="46px" lines={2} style={{ marginTop: 22 }}>
+        {d.identity.persona}
       </FitText>
-      <div className="stk label" style={{ background: INK, color: t.accent }}>
-        {smartRoleTitle(d)}
-        <small>{subSticker}</small>
+      <div className="stk label" style={{ background: t.badgeBg, color: t.badgeFg }}>
+        {d.identity.dynamic}
+        <small style={{ color: t.badgeFg, opacity: 0.78 }}>{subSticker}</small>
       </div>
-      <div className="sub">{d.wrapped_identity.archetype_tagline}</div>
+      <div className="sub">{d.identity.one_liner}</div>
       <div className="grow" />
       <div className="big3">
         {metrics.map((m) => (
@@ -82,94 +145,130 @@ function Poster({ sub, t }: CardProps) {
           </div>
         ))}
       </div>
-      {awards.length > 0 && (
+      {badges.length > 0 && (
         <div className="aws">
-          {awards.slice(0, 2).map((a) => (
-            <span key={a.title} style={{ background: INK, color: t.accent }}>
-              ★ {a.title}
+          {badges.map((b) => (
+            <span key={b.title} style={{ background: t.badgeBg, color: t.badgeFg }}>
+              {b.title}
             </span>
           ))}
         </div>
       )}
       <div className="row label foot">
         <span>AI WRAPPED · {CURRENT_YEAR}</span>
-        <span className="sig">{d.wrapped_identity.archetype_emoji}</span>
+        <span className="sig">{d.identity.emoji}</span>
       </div>
     </div>
   );
 }
 
-function Bento({ sub, t }: CardProps) {
+function Bento({ sub, brand, t }: CardProps) {
   const d = sub.data;
-  const bot = chatbotLabel(sub.selected_chatbot).toUpperCase();
+  const stats = useMemo(() => calibrateWrapped(d, sub.submitted_at), [d, sub.submitted_at]);
+  const bot = chatbotLabel(sub.detected_chatbot, d.meta.chatbot_name).toUpperCase();
   const plan = planShortLabel(sub.plan_tier, d.meta.plan_note).toUpperCase();
-  const metrics = pickTopCardMetrics(sub);
-  const primary = metrics[0] ?? { big: `${activeMonthsCount(d) || 1}`, label: "active months", sub: activeSpanLabel(d) };
-  const topTopic = d.topics.top_topics[0]?.name ?? "Everything";
-  const bestMonth = d.volume.busiest_month ? MONTHS_LONG[d.volume.busiest_month - 1] : activeSpanLabel(d);
-  const eq = d.etiquette_and_conflict;
-  const politeSub = isKnown(eq.swearing_tier)
-    ? `swears: ${SWEAR_TIER_LABEL[eq.swearing_tier]}`
-    : isKnown(eq.argued_or_corrected)
-      ? `pushes back: ${eq.argued_or_corrected}`
-      : "etiquette";
+  const topTopic = d.topics.top_topics[0];
+  const bestMonth = d.usage.busiest_month ? MONTHS_LONG[d.usage.busiest_month - 1] : activeSpanLabel(d);
+  const Logo = brand.Logo;
 
-  const fourthTile = isKnown(d.volume.peak_time_of_day)
-    ? { k: "Peak hour", v: PEAK_TIME_LABEL[d.volume.peak_time_of_day], s: bestMonth }
-    : d.volume.busiest_month
-      ? { k: "Loudest", v: MONTHS[d.volume.busiest_month - 1].toUpperCase(), s: CADENCE_LABEL[d.volume.cadence] }
-      : { k: "Cadence", v: CADENCE_LABEL[d.volume.cadence], s: DEPTH_LABEL[d.volume.avg_session_depth] };
+  const primaryTile =
+    stats.hasMetrics && stats.estHours !== null
+      ? {
+          k: "Time spent",
+          v: `~${fmt(stats.estHours)}h`,
+          s: stats.estPrompts ? `~${fmt(stats.estPrompts)} prompts` : activeSpanLabel(d),
+        }
+      : {
+          k: "Cadence",
+          v: CADENCE_LABEL[d.usage.cadence].split(" ")[0],
+          s: activeSpanLabel(d),
+        };
 
-  const tile = (i: number): CSSProperties => ({
-    background: t.tiles[i % t.tiles.length],
-    color: [INK, COBALT, "#006D32", "#0E4429"].includes(t.tiles[i % t.tiles.length]) ? PAPER : INK,
-  });
+  const mannersTile =
+    stats.estSwears !== null && stats.estSwears > 0
+      ? {
+          k: "Swears",
+          v: `~${fmt(stats.estSwears)}`,
+          s: d.manners.top_swear_word ? `top: "${d.manners.top_swear_word}"` : SWEAR_LEVEL_LABEL[d.manners.swearing_level],
+        }
+      : d.manners.politeness_score !== null
+        ? {
+            k: "Politeness",
+            v: `${d.manners.politeness_score}%`,
+            s: stats.estSwears === 0 ? "0 swears found" : "overall tone",
+          }
+        : {
+            k: "Manners",
+            v: stats.estSwears === 0 ? "0 swears" : "Civil",
+            s: "2026 tone",
+          };
+
+  const fourthTile = isKnown(d.usage.peak_time)
+    ? { k: "Peak hour", v: PEAK_TIME_LABEL[d.usage.peak_time], s: bestMonth }
+    : d.usage.busiest_month
+      ? { k: "Peak month", v: MONTHS[d.usage.busiest_month - 1].toUpperCase(), s: CADENCE_LABEL[d.usage.cadence] }
+      : { k: "Sessions", v: DEPTH_LABEL[d.usage.session_depth], s: activeSpanLabel(d) };
+
+  const tile = (i: number): CSSProperties => {
+    const bg = t.tiles[i % t.tiles.length];
+    return {
+      background: bg,
+      color: fgFor(bg, brand.ink, brand.paper),
+    };
+  };
 
   return (
     <div className="cv bento story" style={{ background: t.bg, color: t.fg }}>
       <div className="row label" style={{ padding: "0 4px" }}>
-        <span>AI WRAPPED · {d.year}</span>
-        <span>
-          {bot} · {plan}
+        <span className="cv-brand">
+          <Logo size={15} monochrome={t.bg !== brand.bgDark && brand.id === "claude"} />
+          <span>
+            {bot}
+            {plan ? ` · ${plan}` : ""}
+          </span>
         </span>
+        <span>{d.year}</span>
       </div>
       <div className="bg">
         <div className="tl span2" style={tile(0)}>
-          <FitText className="display nm" size="32px" lines={2}>
-            {d.wrapped_identity.archetype_title}
+          <FitText className="display nm" size="30px" lines={2}>
+            {d.identity.persona}
           </FitText>
           <div className="label" style={{ marginTop: 4, opacity: 0.85 }}>
-            {smartRoleTitle(d)}
+            {d.identity.dynamic}
           </div>
         </div>
         <div className="tl" style={tile(1)}>
-          <span className="label">{primary.label.split(" · ")[0]}</span>
-          <b>{primary.big}</b>
-          <small>{primary.sub ?? activeSpanLabel(d)}</small>
+          <span className="label">{primaryTile.k}</span>
+          <b>{primaryTile.v}</b>
+          <small>{primaryTile.s}</small>
         </div>
         <div className="tl emo" style={tile(2)}>
           <span className="label">Vibe</span>
-          <b>{d.wrapped_identity.archetype_emoji}</b>
+          <b>{d.identity.emoji}</b>
         </div>
         <div className="tl" style={tile(3)}>
-          <span className="label">Politeness</span>
-          <b>{eq.politeness_score !== null ? `${eq.politeness_score}%` : "Sharp"}</b>
-          <small>{politeSub}</small>
+          <span className="label">{mannersTile.k}</span>
+          <b style={{ fontSize: 24 }}>{mannersTile.v}</b>
+          <small>{mannersTile.s}</small>
         </div>
         <div className="tl" style={tile(4)}>
           <span className="label">{fourthTile.k}</span>
-          <b style={{ fontSize: 21 }}>{fourthTile.v}</b>
+          <b style={{ fontSize: 20 }}>{fourthTile.v}</b>
           <small>{fourthTile.s}</small>
         </div>
         <div className="tl span2" style={tile(5)}>
-          <span className="label">#1 Obsession</span>
-          <b style={{ fontSize: 21 }}>{topTopic}</b>
-          <small>{d.topics.top_topics[0]?.share_pct ? `${d.topics.top_topics[0].share_pct}% of your year` : "Top topic"}</small>
+          <span className="label">#1 Topic</span>
+          <b style={{ fontSize: 21 }}>{topTopic?.name ?? "A bit of everything"}</b>
+          <small>{topTopic ? `${topTopic.share_pct}% of your year` : "Top focus"}</small>
         </div>
-        <div className="tl span2" style={tile(0)}>
-          <span className="label">Top award</span>
-          <b style={{ fontSize: 21 }}>{d.wrapped_identity.awards[0]?.title ?? d.wrapped_identity.archetype_title}</b>
-        </div>
+        {d.identity.badges[0] && (
+          <div className="tl span2" style={tile(0)}>
+            <span className="label">Top badge</span>
+            <b style={{ fontSize: 20 }}>{d.identity.badges[0].title}</b>
+            {d.identity.badges[0].proof && <small>{d.identity.badges[0].proof}</small>}
+          </div>
+        )}
       </div>
       <div className="row label" style={{ padding: "0 4px", opacity: 0.72 }}>
         <span>AI WRAPPED · {CURRENT_YEAR}</span>
@@ -178,36 +277,15 @@ function Bento({ sub, t }: CardProps) {
   );
 }
 
-export const STYLES: Style[] = [
-  {
-    id: "poster",
-    label: "Poster",
-    Card: Poster,
-    themes: [
-      { name: "Lime", bg: LIME, fg: INK, accent: LIME, tiles: [PINK, COBALT] },
-      { name: "Hot pink", bg: PINK, fg: INK, accent: PINK, tiles: [LIME, COBALT] },
-      { name: "Cobalt", bg: COBALT, fg: PAPER, accent: LIME, tiles: [LIME, PINK] },
-    ],
-  },
-  {
-    id: "bento",
-    label: "Bento",
-    Card: Bento,
-    themes: [
-      { name: "Festival on ink", bg: INK, fg: PAPER, accent: LIME, tiles: [LIME, PINK, PAPER, TANG, LILAC, COBALT] },
-      { name: "Festival on paper", bg: PAPER, fg: INK, accent: INK, tiles: [COBALT, LIME, PINK, GREEN, TANG, LILAC] },
-      { name: "Terminal greens", bg: "#0E1A12", fg: PAPER, accent: GREEN, tiles: [GREEN, "#9BE9A8", PAPER, "#26A641", "#40C463", "#006D32"] },
-    ],
-  },
-];
-
 export const ShareCard = forwardRef<HTMLDivElement, { sub: SubmissionRecord; style: number; theme: number; format: Format }>(
   function ShareCard({ sub, style, theme, format }, ref) {
-    const st = STYLES[style];
+    const brand = getBrandTheme(sub.detected_chatbot);
+    const styles = useMemo(() => buildCardStyles(brand), [brand]);
+    const st = styles[style % styles.length];
     const Card = st.Card;
     return (
       <div ref={ref} className="cv-root" style={{ width: format.w, height: format.h }}>
-        <Card sub={sub} f={format} t={st.themes[theme % st.themes.length]} />
+        <Card sub={sub} brand={brand} t={st.themes[theme % st.themes.length]} />
       </div>
     );
   },
@@ -371,6 +449,8 @@ export function CardStudio({
   compact?: boolean;
   extra?: ReactNode;
 }) {
+  const brand = getBrandTheme(sub.detected_chatbot);
+  const styles = useMemo(() => buildCardStyles(brand), [brand]);
   const [style, setStyle] = useState(0);
   const [theme, setTheme] = useState(0);
   const [busy, setBusy] = useState<"" | "share" | "save">("");
@@ -378,7 +458,7 @@ export function CardStudio({
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const format = STORY_FORMAT;
-  const st = STYLES[style];
+  const st = styles[style % styles.length];
   const th = st.themes[theme % st.themes.length];
 
   useEffect(() => {
@@ -401,7 +481,7 @@ export function CardStudio({
     return () => clearTimeout(t);
   }, [msg]);
 
-  const fileName = `ai-wrapped-${sub.data.year}-${sub.selected_chatbot}-${st.id}.png`;
+  const fileName = `ai-wrapped-${sub.data.year}-${sub.detected_chatbot}-${st.id}.png`;
 
   const save = async () => {
     const el = ref.current;
@@ -433,7 +513,7 @@ export function CardStudio({
       const blob = await renderPng(el);
       await navigator.share({
         files: [new File([blob], fileName, { type: "image/png" })],
-        text: `My AI Wrapped ${sub.data.year}: ${sub.data.wrapped_identity.archetype_title}`,
+        text: `My AI Wrapped ${sub.data.year}: ${sub.data.identity.persona}`,
       });
     } catch (e) {
       if ((e as Error)?.name !== "AbortError") setMsg("Sharing did not work. Use Save instead.");
@@ -442,7 +522,7 @@ export function CardStudio({
     }
   };
 
-  const swatch = (x: Theme) => `linear-gradient(135deg, ${x.bg} 50%, ${x.tiles[0] ?? x.accent} 50%)`;
+  const swatch = (x: CardTheme) => `linear-gradient(135deg, ${x.bg} 50%, ${x.tiles[0] ?? x.badgeFg} 50%)`;
 
   if (compact) {
     return (
@@ -466,7 +546,7 @@ export function CardStudio({
           <button
             className="rbtn"
             onClick={() => {
-              setStyle((style + 1) % STYLES.length);
+              setStyle((style + 1) % styles.length);
               setTheme(0);
             }}
             aria-label={`Card style: ${st.label}. Tap for next style`}
@@ -477,17 +557,17 @@ export function CardStudio({
           <button
             className="rbtn"
             onClick={() => setTheme((theme + 1) % st.themes.length)}
-            aria-label={`Colours: ${th.name}. Tap for next colours`}
+            aria-label={`Theme: ${th.name}. Tap for next colours`}
           >
             <span className="rico swatch" style={{ background: swatch(th) }} />
-            <span className="rlab">Colour</span>
+            <span className="rlab">Theme</span>
           </button>
           {canShare && (
             <button className="rbtn" onClick={share} disabled={!!busy} aria-label="Share card">
               <span className="rico">
                 <ShareIcon />
               </span>
-              <span className="rlab">{busy === "share" ? "…" : "Share"}</span>
+              <span className="rlab">{busy === "share" ? "..." : "Share"}</span>
             </button>
           )}
           <button className="rbtn" onClick={save} disabled={!!busy} aria-label="Save image">
@@ -509,7 +589,7 @@ export function CardStudio({
       </Fit>
       <div className="ctl">
         <div className="seg" role="tablist" aria-label="Card style">
-          {STYLES.map((s, i) => (
+          {styles.map((s, i) => (
             <button
               key={s.id}
               role="tab"
@@ -524,7 +604,7 @@ export function CardStudio({
             </button>
           ))}
         </div>
-        <div className="swatches" role="radiogroup" aria-label="Card colours">
+        <div className="swatches" role="radiogroup" aria-label="Card themes">
           {st.themes.map((t, i) => (
             <button
               key={t.name}
@@ -542,13 +622,13 @@ export function CardStudio({
       </div>
       <div className="acts">
         {canShare && (
-          <button className="btn lime" onClick={share} disabled={!!busy}>
-            {busy === "share" ? "Preparing…" : "Share card"}
+          <button className="btn accent-btn" onClick={share} disabled={!!busy}>
+            {busy === "share" ? "Preparing..." : "Share card"}
           </button>
         )}
-        <button className={`btn ${canShare ? "ghost" : "lime"}`} onClick={save} disabled={!!busy}>
+        <button className={`btn ${canShare ? "ghost" : "accent-btn"}`} onClick={save} disabled={!!busy}>
           {busy === "save" ? (
-            "Saving…"
+            "Saving..."
           ) : (
             <>
               Save image <Arrow dir="down" />

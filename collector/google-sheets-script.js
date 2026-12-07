@@ -6,111 +6,98 @@
  * 3. Click Deploy -> New deployment -> Web app -> Execute as: Me -> Who has access: Anyone -> Deploy.
  * 4. Copy the Web App URL and set it as PUBLIC_COLLECT_URL when building/deploying AI Wrapped.
  *
- * Every anonymous Wrapped submission will automatically append as a new row with zero personal info.
+ * Supports both v2.0 payloads and legacy v1.2 fallback fields.
  */
 function doPost(e) {
   try {
     var record = JSON.parse(e.postData.contents);
     var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
     var d = record.data || {};
+    var cal = record.calibrated || {};
     var m = d.meta || {};
-    var v = d.volume || {};
+    var u = d.usage || d.volume || {};
     var t = d.topics || {};
-    var mix = t.use_case_mix || {};
-    var eq = d.etiquette_and_conflict || {};
-    var em = d.emotional_and_relationship || {};
-    var id = d.wrapped_identity || {};
-    var r = d.research_deep_signals || {};
+    var mn = d.manners || d.etiquette_and_conflict || {};
+    var id = d.identity || d.wrapped_identity || {};
+    var r = d.research || d.research_deep_signals || {};
 
     if (sheet.getLastRow() === 0) {
       sheet.appendRow([
         "id",
         "submitted_at",
-        "selected_chatbot",
-        "chatbot_self_id",
+        "detected_chatbot",
+        "chatbot_name",
         "plan_tier",
         "plan_note",
         "model_note",
-        "primary_platform",
-        "memory_enabled",
-        "custom_instructions_detected",
         "coverage",
         "history_access",
-        "chats_tier",
-        "chats_estimate",
-        "chats_confidence",
-        "active_days_tier",
         "cadence",
-        "peak_time_of_day",
+        "session_depth",
+        "peak_time",
         "busiest_month",
-        "mix_coding",
-        "mix_studying",
-        "mix_work",
-        "mix_writing",
-        "mix_life_venting",
-        "mix_creative",
-        "mix_curiosity",
-        "swearing_tier",
-        "swear_estimate",
+        "est_hours",
+        "est_prompts",
+        "est_chats",
+        "est_active_days",
+        "est_swears",
+        "top_topic_1",
+        "swearing_level",
         "politeness_score",
         "apologized_to_ai",
-        "relationship_role",
-        "anthropomorphism_score",
-        "dependency_vs_collaboration",
-        "critical_pushback_level",
+        "pushed_back",
+        "persona",
+        "dynamic",
+        "primary_use_case",
+        "dependency_style",
+        "pushback_level",
         "prompt_style",
         "primary_language",
         "code_switching",
-        "broad_life_stage",
-        "broad_domain",
+        "life_stage",
+        "domain",
         "ai_literacy",
-        "archetype_title",
         "raw_anonymous_json"
       ]);
     }
 
+    var topTopic = t.top_topics && t.top_topics.length ? t.top_topics[0].name : "";
+
     sheet.appendRow([
       record.id || "",
       record.submitted_at || new Date().toISOString(),
-      record.selected_chatbot || "",
-      m.chatbot_self_id || "",
-      record.plan_tier || "",
+      record.detected_chatbot || record.selected_chatbot || m.chatbot_id || m.chatbot_self_id || "",
+      m.chatbot_name || m.chatbot_name_raw || "",
+      record.plan_tier || m.plan_tier || "",
       m.plan_note || "",
       m.model_note || "",
-      m.primary_platform || "",
-      m.memory_enabled,
-      m.custom_instructions_detected,
       m.coverage || "",
       m.history_access,
-      v.chats_tier || "",
-      v.chats_estimate ? v.chats_estimate.value : "",
-      v.chats_estimate ? v.chats_estimate.confidence : "",
-      v.active_days_tier || "",
-      v.cadence || "",
-      v.peak_time_of_day || "",
-      v.busiest_month || "",
-      mix.coding_tech || 0,
-      mix.studying_learning || 0,
-      mix.work_productivity || 0,
-      mix.writing_editing || 0,
-      mix.life_advice_venting || 0,
-      mix.creative_fun || 0,
-      mix.random_curiosity || 0,
-      eq.swearing_tier || "",
-      eq.swear_count_estimate ? eq.swear_count_estimate.value : "",
-      eq.politeness_score !== undefined ? eq.politeness_score : "",
-      eq.apologized_to_ai || "",
-      em.relationship_role || "",
-      em.anthropomorphism_score !== undefined ? em.anthropomorphism_score : "",
-      r.dependency_vs_collaboration || "",
-      r.critical_pushback_level || "",
+      u.cadence || "",
+      u.session_depth || u.avg_session_depth || "",
+      u.peak_time || u.peak_time_of_day || "",
+      u.busiest_month || "",
+      cal.estHours !== undefined && cal.estHours !== null ? cal.estHours : "",
+      cal.estPrompts !== undefined && cal.estPrompts !== null ? cal.estPrompts : "",
+      cal.estChats !== undefined && cal.estChats !== null ? cal.estChats : "",
+      cal.estActiveDays !== undefined && cal.estActiveDays !== null ? cal.estActiveDays : "",
+      cal.estSwears !== undefined && cal.estSwears !== null ? cal.estSwears : "",
+      topTopic,
+      mn.swearing_level || mn.swearing_tier || "",
+      mn.politeness_score !== undefined && mn.politeness_score !== null ? mn.politeness_score : "",
+      mn.apologized_to_ai || "",
+      mn.pushed_back || mn.argued_or_corrected || "",
+      id.persona || id.archetype_title || "",
+      id.dynamic || "",
+      r.primary_use_case || "",
+      r.dependency_style || r.dependency_vs_collaboration || "",
+      r.pushback_level || r.critical_pushback_level || "",
       r.prompt_style || "",
-      r.multilingual_use ? r.multilingual_use.primary_language : "",
-      r.multilingual_use ? r.multilingual_use.code_switching : "",
-      r.broad_life_stage_inferred || "",
-      r.broad_domain_inferred || "",
-      r.ai_literacy_tier || "",
-      id.archetype_title || "",
+      r.primary_language || (r.multilingual_use ? r.multilingual_use.primary_language : ""),
+      r.code_switching || (r.multilingual_use ? r.multilingual_use.code_switching : ""),
+      r.life_stage || r.broad_life_stage_inferred || "",
+      r.domain || r.broad_domain_inferred || "",
+      r.ai_literacy || r.ai_literacy_tier || "",
       JSON.stringify(record)
     ]);
 

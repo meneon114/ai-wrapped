@@ -1,14 +1,14 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import { MotionConfig, motion, useInView, type Variants } from "motion/react";
+import { brandMeVars, getBrandTheme } from "./brands";
+import { calibrateWrapped } from "./calibrate";
 import { CardStudio } from "./Card";
 import { Logo } from "./Landing";
 import { nav } from "./research";
 import {
   CADENCE_LABEL,
-  CHATS_TIER_LABEL,
-  CONFIDENCE_LABEL,
   COVERAGE_LABEL,
-  DAYS_TIER_LABEL,
+  DEPENDENCY_LABEL,
   DEPTH_LABEL,
   LITERACY_LABEL,
   MONTHS,
@@ -16,16 +16,15 @@ import {
   PEAK_TIME_LABEL,
   PROMPT_STYLE_LABEL,
   PUSHBACK_LABEL,
-  SWEAR_TIER_LABEL,
-  USE_CASE_LABELS,
+  SWEAR_LEVEL_LABEL,
   activeMonthsCount,
   activeSpanLabel,
   chatbotLabel,
+  fmt,
   isKnown,
   isRealEra,
   languagesList,
   planShortLabel,
-  smartRoleTitle,
   titleize,
   type SubmissionRecord,
 } from "./schema";
@@ -155,7 +154,9 @@ export function MePage({ sub }: { sub: SubmissionRecord | null }) {
 
   useChapterProgress(sections, dashes, sub?.id ?? "none");
 
-  if (!sub) {
+  const stats = useMemo(() => (sub ? calibrateWrapped(sub.data, sub.submitted_at) : null), [sub]);
+
+  if (!sub || !stats) {
     return (
       <div className="page">
         <div className="wrap nav">
@@ -166,7 +167,7 @@ export function MePage({ sub }: { sub: SubmissionRecord | null }) {
             Nothing unwrapped yet.
           </h1>
           <p style={{ fontSize: 18, margin: "16px 0 28px" }}>
-            Copy the prompt on the homepage and paste your chatbot's reply to generate your 2026 deep-dive.
+            Copy the prompt on the homepage and paste your AI's reply to generate your 2026 breakdown.
           </p>
           <a className="btn" href="#/">
             Back to home <Arrow />
@@ -177,19 +178,19 @@ export function MePage({ sub }: { sub: SubmissionRecord | null }) {
   }
 
   const d = sub.data;
-  const bot = chatbotLabel(sub.selected_chatbot);
+  const brand = getBrandTheme(sub.detected_chatbot);
+  const bot = chatbotLabel(sub.detected_chatbot, d.meta.chatbot_name);
   const plan = planShortLabel(sub.plan_tier, d.meta.plan_note);
-  const storyHref = sub.is_sample ? `#/sample/${sub.selected_chatbot}` : "#/story";
   const pad2 = (n: number) => String(n).padStart(2, "0");
 
   const chapters: Chapter[] = [
     { id: "you", name: "You" },
-    { id: "numbers", name: "Your 2026 footprint" },
+    { id: "numbers", name: "Time & prompts" },
     { id: "when", name: "When you talked" },
-    { id: "topics", name: "What you talked about" },
-    { id: "etiquette", name: "Politeness & pet peeves" },
-    { id: "dynamic", name: "Your AI dynamic" },
-    ...(d.prompts_hall_of_fame.length ? [{ id: "prompts", name: "Prompt Hall of Fame" }] : []),
+    { id: "topics", name: "Top topics" },
+    { id: "manners", name: "Swears & manners" },
+    { id: "habits", name: "How you prompt" },
+    ...(d.receipts.length ? [{ id: "receipts", name: "Prompt receipts" }] : []),
     { id: "card", name: "Your share card" },
   ];
   const total = chapters.length;
@@ -201,119 +202,103 @@ export function MePage({ sub }: { sub: SubmissionRecord | null }) {
   const jump = (i: number) => sections.current[i]?.scrollIntoView({ behavior: smooth() });
   const toCard = () => cardRef.current?.scrollIntoView({ behavior: smooth() });
 
-  const v = d.volume;
-  const r = d.research_deep_signals;
+  const v = d.usage;
+  const r = d.research;
+  const m = d.manners;
   const langs = languagesList(d);
   const months = activeMonthsCount(d);
-  const hasChatsNum = v.chats_estimate.value !== null && v.chats_estimate.confidence !== "unknown";
-  const hasChatsTier = isKnown(v.chats_tier);
   const maxM = Math.max(1, ...v.monthly_intensity);
   const hasGoodMonthChart = months >= 4;
   const topM = v.busiest_month ? v.busiest_month - 1 : v.monthly_intensity.indexOf(Math.max(...v.monthly_intensity));
 
-  // Build Band 02 rows strictly from KNOWN stats (never "Unverified" / "Unknown")
   const footprintRows: { k: string; v: ReactNode; s: string }[] = [];
-  if (v.active_days_estimate.value !== null && v.active_days_estimate.confidence !== "unknown") {
+  if (stats.hasMetrics && stats.estPrompts !== null) {
+    footprintRows.push({
+      k: "Est. prompts",
+      v: (
+        <>
+          ~<Num to={stats.estPrompts} />
+        </>
+      ),
+      s: stats.estChats ? `across ~${fmt(stats.estChats)} chats` : CADENCE_LABEL[v.cadence],
+    });
+  }
+  if (stats.hasMetrics && stats.estActiveDays !== null) {
     footprintRows.push({
       k: "Active days",
       v: (
         <>
-          {v.active_days_estimate.confidence !== "high" && "~"}
-          <Num to={v.active_days_estimate.value} />
+          ~<Num to={stats.estActiveDays} />
         </>
       ),
-      s: CONFIDENCE_LABEL[v.active_days_estimate.confidence],
-    });
-  } else if (isKnown(v.active_days_tier)) {
-    footprintRows.push({ k: "Active days", v: DAYS_TIER_LABEL[v.active_days_tier], s: activeSpanLabel(d) });
-  }
-  footprintRows.push({ k: "Session style", v: DEPTH_LABEL[v.avg_session_depth], s: CADENCE_LABEL[v.cadence] });
-  if (isKnown(v.peak_time_of_day)) {
-    footprintRows.push({
-      k: "Peak hour",
-      v: PEAK_TIME_LABEL[v.peak_time_of_day],
-      s: isKnown(v.late_night_frequency) ? `late-night: ${titleize(v.late_night_frequency)}` : activeSpanLabel(d),
+      s: activeSpanLabel(d),
     });
   }
-  if (LITERACY_LABEL[r.ai_literacy_tier]) {
-    footprintRows.push({
-      k: "AI mode",
-      v: LITERACY_LABEL[r.ai_literacy_tier],
-      s: PROMPT_STYLE_LABEL[r.prompt_style] || "observed prompt style",
-    });
-  }
-  if (langs.length) {
+  footprintRows.push({ k: "Sessions", v: DEPTH_LABEL[v.session_depth], s: CADENCE_LABEL[v.cadence] });
+  if (isKnown(v.peak_time)) {
+    footprintRows.push({ k: "Peak hour", v: PEAK_TIME_LABEL[v.peak_time], s: COVERAGE_LABEL[d.meta.coverage] });
+  } else if (langs.length) {
     footprintRows.push({
       k: "Languages",
       v: langs.join(" · "),
-      s: isKnown(r.multilingual_use.code_switching) ? `code-switching: ${r.multilingual_use.code_switching}` : "detected languages",
+      s: isKnown(r.code_switching) ? `code-switching: ${r.code_switching}` : "detected languages",
     });
-  }
-  if (isKnown(d.meta.primary_platform) && footprintRows.length < 4) {
-    footprintRows.push({ k: "Platform", v: titleize(d.meta.primary_platform), s: COVERAGE_LABEL[d.meta.coverage] });
   }
 
   const realEras = [
-    { k: "Jan – Apr", v: d.topics.year_evolution.early_2026 },
-    { k: "May – Aug", v: d.topics.year_evolution.mid_2026 },
-    { k: "Sep – Dec", v: d.topics.year_evolution.late_2026 },
+    { k: "Jan - Apr", v: d.topics.eras.q1 },
+    { k: "May - Aug", v: d.topics.eras.q2 },
+    { k: "Sep - Dec", v: d.topics.eras.q3_q4 },
   ].filter((e) => isRealEra(e.v));
 
-  const useCases = USE_CASE_LABELS.map(([k, label]) => [label, d.topics.use_case_mix[k]] as [string, number])
-    .filter(([, val]) => val > 0)
-    .sort((a, b) => b[1] - a[1]);
-
-  const eq = d.etiquette_and_conflict;
-  const hasSwearNum = eq.swear_count_estimate.value !== null && eq.swear_count_estimate.confidence !== "unknown";
-
-  // Build Band 05 2x2 grid strictly from KNOWN etiquette signals
-  const eqCells: { k: string; v: ReactNode; s: string; small?: boolean }[] = [];
-  if (eq.politeness_score !== null) {
-    eqCells.push({
+  const mannersCells: { k: string; v: ReactNode; s: string; small?: boolean }[] = [];
+  if (stats.estSwears !== null && stats.estSwears > 0) {
+    mannersCells.push({
+      k: "Est. swears",
+      v: (
+        <>
+          ~<Num to={stats.estSwears} />
+        </>
+      ),
+      s: m.top_swear_word ? `go-to: "${m.top_swear_word}"` : SWEAR_LEVEL_LABEL[m.swearing_level],
+    });
+  } else if (stats.estSwears === 0 && stats.canClaimZeroSwears) {
+    mannersCells.push({ k: "Swears found", v: "0", s: "too polite for the robot uprising" });
+  }
+  if (m.politeness_score !== null) {
+    mannersCells.push({
       k: "Politeness",
       v: (
         <>
-          <Num to={eq.politeness_score} />%
+          <Num to={m.politeness_score} />%
         </>
       ),
-      s: isKnown(eq.please_thanks_frequency) ? `please & thanks: ${eq.please_thanks_frequency}` : "overall tone score",
+      s: isKnown(m.says_please_thanks) ? `please & thanks: ${m.says_please_thanks}` : "overall tone",
     });
   }
-  if (hasSwearNum) {
-    eqCells.push({ k: "Swears", v: <Num to={eq.swear_count_estimate.value!} />, s: CONFIDENCE_LABEL[eq.swear_count_estimate.confidence] });
-  } else if (isKnown(eq.swearing_tier)) {
-    eqCells.push({ k: "Swears", v: SWEAR_TIER_LABEL[eq.swearing_tier], s: "observed swearing tier" });
+  if (isKnown(m.pushed_back)) {
+    mannersCells.push({ k: "Pushed back", v: titleize(m.pushed_back), s: "corrected or argued with AI", small: true });
   }
-  if (isKnown(eq.argued_or_corrected)) {
-    eqCells.push({ k: "Pushed back", v: titleize(eq.argued_or_corrected), s: "argued or corrected it", small: true });
-  }
-  if (isKnown(eq.apologized_to_ai)) {
-    eqCells.push({ k: "Apologized", v: titleize(eq.apologized_to_ai), s: "said sorry to software", small: true });
-  }
-  if (eqCells.length < 4 && PUSHBACK_LABEL[r.critical_pushback_level]) {
-    eqCells.push({ k: "Critique style", v: PUSHBACK_LABEL[r.critical_pushback_level], s: "how you verify AI", small: true });
-  }
-  if (eqCells.length < 4 && isKnown(d.emotional_and_relationship.validation_seeking)) {
-    eqCells.push({ k: "Validation", v: titleize(d.emotional_and_relationship.validation_seeking), s: "validation seeking", small: true });
+  if (isKnown(m.apologized_to_ai)) {
+    mannersCells.push({ k: "Said sorry", v: titleize(m.apologized_to_ai), s: "apologized to software", small: true });
   }
 
-  const em = d.emotional_and_relationship;
-  const vibes: [string, number][] = [
-    ["Curious", em.vibe_split.curious],
-    ["Chaotic", em.vibe_split.chaotic],
-    ["Polite", em.vibe_split.polite],
-    ["Existential", em.vibe_split.existential],
-  ];
+  const habitRows: { k: string; v: string }[] = [];
+  if (PROMPT_STYLE_LABEL[r.prompt_style]) habitRows.push({ k: "Prompt style", v: PROMPT_STYLE_LABEL[r.prompt_style] });
+  if (DEPENDENCY_LABEL[r.dependency_style]) habitRows.push({ k: "Collaboration", v: DEPENDENCY_LABEL[r.dependency_style] });
+  if (PUSHBACK_LABEL[r.pushback_level]) habitRows.push({ k: "Fact-checking", v: PUSHBACK_LABEL[r.pushback_level] });
+  if (LITERACY_LABEL[r.ai_literacy]) habitRows.push({ k: "AI level", v: LITERACY_LABEL[r.ai_literacy] });
+  if (langs.length) habitRows.push({ k: "Languages", v: langs.join(" · ") });
 
-  const stickerSub = isKnown(v.peak_time_of_day)
-    ? `Peak: ${PEAK_TIME_LABEL[v.peak_time_of_day]}`
+  const stickerSub = isKnown(v.peak_time)
+    ? `Peak: ${PEAK_TIME_LABEL[v.peak_time]}`
     : v.busiest_month
       ? `Peak month: ${MONTHS_LONG[v.busiest_month - 1]}`
-      : DEPTH_LABEL[v.avg_session_depth];
+      : DEPTH_LABEL[v.session_depth];
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="page me-page">
+      <div className="page me-page" style={brandMeVars(brand)}>
         <div className="me-top">
           <div className="me-bar">
             <a
@@ -330,9 +315,9 @@ export function MePage({ sub }: { sub: SubmissionRecord | null }) {
               <span>{nav.moved ? "Back" : "Home"}</span>
             </a>
             <span className="label me-title">
-              {sub.is_sample ? "SAMPLE · " : ""}AI WRAPPED · {bot.toUpperCase()} {d.year}
+              AI WRAPPED · {bot.toUpperCase()} {d.year}
             </span>
-            <a href={storyHref} className="label me-link">
+            <a href="#/story" className="label me-link">
               <span>Replay story</span>
               <Arrow dir="up" size={14} />
             </a>
@@ -352,15 +337,13 @@ export function MePage({ sub }: { sub: SubmissionRecord | null }) {
 
         <main>
           {/* 01 · You */}
-          <section ref={reg(0)} className="me-band me-intro t-ink" aria-label={d.wrapped_identity.archetype_title}>
-            <div className="me-tile a" aria-hidden />
-            <div className="me-tile b" aria-hidden />
+          <section ref={reg(0)} className="me-band me-intro t-dark" aria-label={d.identity.persona}>
             <div className="me-in me-hero-in">
               <div className="me-hero-text">
                 <motion.div className="me-pills" {...rise}>
                   <span className="label me-pill">01 / {pad2(total)}</span>
-                  <span className="label me-pill lime">{bot}</span>
-                  <span className="label me-pill pink">{plan}</span>
+                  <span className="label me-pill accent">{bot}</span>
+                  {plan && <span className="label me-pill">{plan}</span>}
                   {d.meta.model_note && <span className="label me-pill">{d.meta.model_note}</span>}
                   <span className="label me-pill">{COVERAGE_LABEL[d.meta.coverage]}</span>
                 </motion.div>
@@ -371,8 +354,8 @@ export function MePage({ sub }: { sub: SubmissionRecord | null }) {
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.8, ease: EASE }}
                 >
-                  <FitText size="clamp(44px, 10vw, 96px)" lines={2}>
-                    {d.wrapped_identity.archetype_title}
+                  <FitText size="clamp(44px, 10vw, 92px)" lines={2}>
+                    {d.identity.persona}
                   </FitText>
                 </motion.h1>
                 <motion.div
@@ -381,97 +364,77 @@ export function MePage({ sub }: { sub: SubmissionRecord | null }) {
                   animate={{ opacity: 1, rotate: -3, scale: 1 }}
                   transition={{ type: "spring", stiffness: 260, damping: 18, delay: 0.25 }}
                 >
-                  <div className="display">{smartRoleTitle(d)}</div>
+                  <div className="display">{d.identity.dynamic}</div>
                   <div className="label">{stickerSub}</div>
                 </motion.div>
                 <motion.p className="me-line" {...rise}>
-                  {d.wrapped_identity.archetype_tagline}
+                  {d.identity.one_liner}
                 </motion.p>
                 <motion.div className="me-cta" {...rise}>
-                  <button className="btn lime" onClick={toCard}>
-                    Get your share card <Arrow dir="down" />
+                  <button className="btn accent-btn" onClick={toCard}>
+                    Get share card <Arrow dir="down" />
                   </button>
-                  <a className="btn ghost" href={storyHref}>
+                  <a className="btn ghost" href="#/story">
                     Replay story <Arrow />
                   </a>
                 </motion.div>
               </div>
 
-              <div className={`me-hero-side${d.wrapped_identity.awards.length > 0 ? " with-sig" : ""}`}>
-                {d.wrapped_identity.awards.length > 0 && (
+              <div className={`me-hero-side${d.identity.badges.length > 0 ? " with-sig" : ""}`}>
+                {d.identity.badges.length > 0 && (
                   <div className="me-awards">
                     <motion.div className="label me-sub" {...rise}>
-                      Your {d.year} awards
+                      Your {d.year} badges
                     </motion.div>
-                    {d.wrapped_identity.awards.map((a, idx) => (
-                      <motion.div key={a.title} className="me-award" {...rise}>
+                    {d.identity.badges.map((b, idx) => (
+                      <motion.div key={b.title} className="me-award" {...rise}>
                         <span className={`me-medal p${idx + 1}`}>#{idx + 1}</span>
                         <div className="me-award-t">
-                          <div className="display">{a.title}</div>
-                          {a.reason && <div className="me-award-l">{a.reason}</div>}
+                          <div className="display">{b.title}</div>
                         </div>
-                        <div className="label me-award-s">{a.stat}</div>
+                        {b.proof && <div className="label me-award-s">{b.proof}</div>}
                       </motion.div>
                     ))}
                   </div>
                 )}
                 <motion.div
-                  className={`me-sig${d.wrapped_identity.awards.length ? " extra" : ""}`}
+                  className={`me-sig${d.identity.badges.length ? " extra" : ""}`}
                   initial={{ opacity: 0, rotate: 0, scale: 0.9 }}
                   animate={{ opacity: 1, rotate: -6, scale: 1 }}
                   transition={{ type: "spring", stiffness: 200, damping: 16, delay: 0.35 }}
                 >
                   <div className="label">Your {d.year} vibe</div>
-                  <div className="emo">{d.wrapped_identity.archetype_emoji}</div>
-                  <div className="label">
-                    {bot} · {plan}
-                  </div>
+                  <div className="emo">{d.identity.emoji}</div>
+                  <div className="label">{plan ? `${bot} · ${plan}` : bot}</div>
                 </motion.div>
               </div>
             </div>
           </section>
 
-          {/* 02 · Footprint (zero Unverified ever!) */}
+          {/* 02 · Time & Prompts */}
           <Band
             ch={chapters[1]}
             n={2}
             total={total}
-            tone="lime"
-            kicker="Your 2026 footprint"
+            tone="primary"
+            kicker="Time & prompts"
             title={CADENCE_LABEL[v.cadence] + "."}
             refCb={reg(1)}
           >
             <motion.div className="me-hero-num" {...rise} style={{ containerType: "inline-size" }}>
-              <FitText className="display me-big" size="clamp(68px, 24cqw, 168px)" lines={1}>
-                {hasChatsNum ? (
+              <FitText className="display me-big" size="clamp(64px, 22cqw, 152px)" lines={1}>
+                {stats.hasMetrics && stats.estHours !== null ? (
                   <>
-                    {v.chats_estimate.confidence !== "high" && "~"}
-                    <Num to={v.chats_estimate.value!} />
+                    ~<Num to={stats.estHours} />h
                   </>
-                ) : hasChatsTier ? (
-                  CHATS_TIER_LABEL[v.chats_tier]
-                ) : months >= 4 ? (
-                  <>
-                    <Num to={months} />/12
-                  </>
-                ) : v.cadence === "multiple_daily" ? (
-                  "Daily+"
-                ) : v.cadence === "daily" ? (
-                  "Daily"
                 ) : (
-                  <>
-                    <Num to={Math.max(1, months)} /> mos
-                  </>
+                  activeSpanLabel(d)
                 )}
               </FitText>
               <div className="label">
-                {hasChatsNum
-                  ? `chats in ${d.year} · ${CONFIDENCE_LABEL[v.chats_estimate.confidence]}`
-                  : hasChatsTier
-                    ? `chats tier in ${d.year}`
-                    : months >= 4
-                      ? `active months tracked (${activeSpanLabel(d)})`
-                      : `${CADENCE_LABEL[v.cadence]} · ${activeSpanLabel(d)}`}
+                {stats.hasMetrics
+                  ? `estimated time spent in ${d.year} (${activeSpanLabel(d)})`
+                  : "limited history available for annual totals"}
               </div>
             </motion.div>
 
@@ -480,13 +443,6 @@ export function MePage({ sub }: { sub: SubmissionRecord | null }) {
                 <Row key={row.k} stack k={row.k} v={row.v} s={row.s} />
               ))}
             </div>
-
-            <motion.div className="me-also" {...rise} style={{ marginTop: 0 }}>
-              <span className="label">Honesty &amp; coverage check</span>
-              <span style={{ gridColumn: "1 / -1", fontSize: 15, lineHeight: 1.45 }}>
-                {d.meta.honesty_note}
-              </span>
-            </motion.div>
           </Band>
 
           {/* 03 · When */}
@@ -494,9 +450,9 @@ export function MePage({ sub }: { sub: SubmissionRecord | null }) {
             ch={chapters[2]}
             n={3}
             total={total}
-            tone="cobalt"
+            tone="soft"
             kicker="When you talked"
-            title={v.busiest_month ? `${MONTHS_LONG[v.busiest_month - 1]} was your peak.` : "Steady momentum."}
+            title={v.busiest_month ? `${MONTHS_LONG[v.busiest_month - 1]} was peak.` : "Steady all year."}
             refCb={reg(2)}
           >
             {hasGoodMonthChart ? (
@@ -522,28 +478,19 @@ export function MePage({ sub }: { sub: SubmissionRecord | null }) {
                   </div>
                 ))}
               </motion.div>
-            ) : (
+            ) : v.busiest_reason ? (
               <motion.p className="me-empty" {...rise}>
-                {v.busiest_era_note}
+                {v.busiest_reason}
               </motion.p>
-            )}
+            ) : null}
 
             <div className="me-rows">
-              {hasGoodMonthChart && (
-                <Row stack k="Why it peaked" v={v.busiest_month ? MONTHS_LONG[v.busiest_month - 1] : "Year-round"} s={v.busiest_era_note} />
+              {hasGoodMonthChart && v.busiest_reason && (
+                <Row stack k="Why it peaked" v={v.busiest_month ? MONTHS_LONG[v.busiest_month - 1] : "Peak"} s={v.busiest_reason} />
               )}
-              {realEras.map((e, idx) => (
-                <Row
-                  key={e.k}
-                  stack
-                  k={e.k}
-                  v={e.v}
-                  s={idx === realEras.length - 1 ? d.topics.year_evolution.shift_summary : undefined}
-                />
+              {realEras.map((e) => (
+                <Row key={e.k} stack k={e.k} v={e.v} />
               ))}
-              {realEras.length === 0 && (
-                <Row stack k="Observed shift" v={activeSpanLabel(d)} s={d.topics.year_evolution.shift_summary} />
-              )}
             </div>
           </Band>
 
@@ -552,146 +499,135 @@ export function MePage({ sub }: { sub: SubmissionRecord | null }) {
             ch={chapters[3]}
             n={4}
             total={total}
-            tone="pink"
-            kicker="What you talked about"
+            tone="light"
+            kicker="Top topics"
             title={d.topics.top_topics[0]?.name ? `Mostly ${d.topics.top_topics[0].name}.` : "A bit of everything."}
             refCb={reg(3)}
           >
             <motion.div className="me-vibes" {...chart}>
-              {(d.topics.top_topics.length >= 3
-                ? d.topics.top_topics.map((x) => [x.name, x.share_pct] as [string, number])
-                : useCases
-              ).map(([label, pct], i) => (
-                <div className={`me-vibe${i === 0 ? " top" : ""}`} key={label}>
-                  <div className="display k">{label}</div>
-                  <div className="display pct">{pct}%</div>
+              {d.topics.top_topics.map((topic, i) => (
+                <div className={`me-vibe${i === 0 ? " top" : ""}`} key={topic.name}>
+                  <div className="display k">{topic.name}</div>
+                  <div className="display pct">{topic.share_pct}%</div>
                   <div className="track">
-                    <motion.i custom={i} variants={growX} style={{ width: `${pct}%` }} />
+                    <motion.i custom={i} variants={growX} style={{ width: `${topic.share_pct}%` }} />
                   </div>
                 </div>
               ))}
             </motion.div>
 
-            <motion.div className="me-rows" {...rise}>
-              <Row stack k="Biggest rabbit hole" v="Down the spiral." s={d.topics.biggest_rabbit_hole} />
-            </motion.div>
+            {d.topics.weirdest_rabbit_hole && (
+              <motion.div className="me-rows" {...rise}>
+                <Row stack k="Weirdest side quest" v={d.topics.weirdest_rabbit_hole} />
+              </motion.div>
+            )}
           </Band>
 
-          {/* 05 · Etiquette & Pet Peeves */}
+          {/* 05 · Swears & Manners */}
           <Band
             ch={chapters[4]}
             n={5}
             total={total}
-            tone="tangerine"
-            kicker="Politeness & pet peeves"
-            title={eq.politeness_score !== null && eq.politeness_score >= 70 ? "Sharp & civil." : "Zero tolerance for fluff."}
+            tone="pop"
+            kicker="Swears & manners"
+            title={
+              stats.estSwears !== null && stats.estSwears > 0
+                ? "Unfiltered when stuck."
+                : stats.estSwears === 0 && stats.canClaimZeroSwears
+                  ? "Certified saint."
+                  : "Polite & direct."
+            }
             refCb={reg(4)}
           >
-            <div className="me-hid">
-              {eqCells.slice(0, 4).map((cell) => (
-                <motion.div className="cell" key={cell.k} {...rise}>
-                  <div className="label">{cell.k}</div>
-                  <div className="display v" style={cell.small ? { fontSize: "min(40px, 14cqw)" } : undefined}>
-                    {cell.v}
-                  </div>
-                  <div className="s">{cell.s}</div>
-                </motion.div>
-              ))}
-            </div>
+            {mannersCells.length > 0 && (
+              <div className="me-hid">
+                {mannersCells.slice(0, 4).map((cell) => (
+                  <motion.div className="cell" key={cell.k} {...rise}>
+                    <div className="label">{cell.k}</div>
+                    <div className="display v" style={cell.small ? { fontSize: "min(40px, 14cqw)" } : undefined}>
+                      {cell.v}
+                    </div>
+                    <div className="s">{cell.s}</div>
+                  </motion.div>
+                ))}
+              </div>
+            )}
 
-            <motion.div {...rise}>
-              <p className="me-empty" style={{ borderTop: 0 }}>
-                {eq.etiquette_verdict}
-              </p>
-              {eq.frustration_triggers.length > 0 && (
-                <div style={{ marginTop: 16 }}>
-                  <div className="label">What annoyed you fastest</div>
-                  <div className="chips" style={{ marginTop: 10 }}>
-                    {eq.frustration_triggers.map((tr) => (
-                      <span key={tr} className="chip">
-                        {tr}
-                      </span>
-                    ))}
-                  </div>
+            {m.pet_peeves.length > 0 && (
+              <motion.div {...rise}>
+                <div className="label">Fastest way to annoy you</div>
+                <div className="chips" style={{ marginTop: 10 }}>
+                  {m.pet_peeves.map((tr) => (
+                    <span key={tr} className="chip">
+                      {tr}
+                    </span>
+                  ))}
                 </div>
-              )}
-            </motion.div>
+              </motion.div>
+            )}
           </Band>
 
-          {/* 06 · Dynamic */}
+          {/* 06 · How You Prompt */}
           <Band
             ch={chapters[5]}
             n={6}
             total={total}
-            tone="paper"
-            kicker="Your AI dynamic"
-            title={smartRoleTitle(d) + "."}
+            tone="light"
+            kicker="How you prompt"
+            title={d.identity.dynamic + "."}
             refCb={reg(5)}
           >
-            <motion.div className="me-vs" {...rise}>
-              <div className="side twin">
-                <div className="label">Human-ness score</div>
-                <div className="display pct">{em.anthropomorphism_score !== null ? `${em.anthropomorphism_score}%` : "—"}</div>
-                <div className="s">how much you talked to AI like a person</div>
-              </div>
-              <div className="side opp">
-                <div className="label">
-                  {isKnown(em.emotional_venting_frequency) ? "Venting & life calls" : "Decision gut-checks"}
-                </div>
-                <div className="display pct" style={{ fontSize: "min(38px, 12cqw)" }}>
-                  {isKnown(em.emotional_venting_frequency)
-                    ? titleize(em.emotional_venting_frequency)
-                    : isKnown(em.life_decisions_delegated)
-                      ? titleize(em.life_decisions_delegated)
-                      : "Selective"}
-                </div>
-                <div className="s">
-                  {isKnown(em.life_decisions_delegated)
-                    ? `decisions: ${titleize(em.life_decisions_delegated)}`
-                    : "how often you asked for life advice"}
-                </div>
-              </div>
-            </motion.div>
-
-            <motion.div className="me-vibes" {...chart}>
-              {vibes.map(([label, pct], i) => (
-                <div className="me-vibe" key={label}>
-                  <div className="display k">{label}</div>
-                  <div className="display pct">{pct}%</div>
-                  <div className="track">
-                    <motion.i custom={i} variants={growX} style={{ width: `${pct}%` }} />
+            {d.identity.contrast && (
+              <motion.div className="me-vs" {...rise}>
+                <div className="side twin">
+                  <div className="label">Smartest ask</div>
+                  <div className="display pct" style={{ fontSize: "min(34px, 9cqw)", lineHeight: 1.08 }}>
+                    {d.identity.contrast.smartest}
                   </div>
                 </div>
-              ))}
-            </motion.div>
+                <div className="side opp">
+                  <div className="label">Wildest ask</div>
+                  <div className="display pct" style={{ fontSize: "min(34px, 9cqw)", lineHeight: 1.08 }}>
+                    {d.identity.contrast.wildest}
+                  </div>
+                </div>
+              </motion.div>
+            )}
 
-            <motion.div {...rise}>
-              <PromptBubble who={`${bot}'s Final Verdict`} badge="AI" accent="#D4FF3F" text={d.wrapped_identity.final_verdict_letter} />
-            </motion.div>
+            {habitRows.length > 0 && (
+              <div className="me-rows two">
+                {habitRows.slice(0, 4).map((hr) => (
+                  <Row key={hr.k} stack k={hr.k} v={hr.v} />
+                ))}
+              </div>
+            )}
           </Band>
 
-          {/* 07 · Prompt Hall of Fame */}
-          {d.prompts_hall_of_fame.length > 0 && (
+          {/* 07 · Prompt Receipts (conditional) */}
+          {d.receipts.length > 0 && (
             <Band
               ch={chapters[6]}
               n={7}
               total={total}
-              tone="lilac"
-              kicker="Prompt Hall of Fame"
-              title="The receipts that survived."
+              tone="soft"
+              kicker="Prompt receipts"
+              title="What you actually typed."
               refCb={reg(6)}
             >
               <ol className="me-bangers">
-                {d.prompts_hall_of_fame.map((item, i) => (
-                  <motion.li key={`${item.category}-${i}`} {...rise}>
+                {d.receipts.map((item, i) => (
+                  <motion.li key={`${item.tag}-${i}`} {...rise}>
                     <span className="display rank">{i + 1}</span>
                     <PromptBubble
                       who={item.label}
                       hideAvatar
-                      text={item.prompt_scrubbed}
-                      note={item.ai_commentary}
+                      text={item.prompt}
+                      note={item.reply || undefined}
                       noteWho={bot}
-                      time={item.approx_month}
+                      time={item.month || undefined}
+                      accent={brand.bgDark}
+                      noteAccent={brand.primary}
+                      replyBg={brand.bgDark}
                     />
                   </motion.li>
                 ))}
@@ -699,8 +635,8 @@ export function MePage({ sub }: { sub: SubmissionRecord | null }) {
             </Band>
           )}
 
-          {/* 08 · Share Card */}
-          <section ref={reg(cardAt)} className="me-band me-outro t-ink" aria-labelledby="me-h-card">
+          {/* Last · Share Card */}
+          <section ref={reg(cardAt)} className="me-band me-outro t-dark" aria-labelledby="me-h-card">
             <div className="me-in me-outro-in">
               <motion.div className="me-outro-head" {...rise}>
                 <div className="label">
@@ -708,11 +644,11 @@ export function MePage({ sub }: { sub: SubmissionRecord | null }) {
                 </div>
                 <h2 id="me-h-card" className="display">
                   That was your {d.year},
-                  <FitText size="clamp(36px, 7vw, 76px)" lines={2}>
-                    {d.wrapped_identity.archetype_title}.
+                  <FitText size="clamp(36px, 7vw, 72px)" lines={2}>
+                    {d.identity.persona}.
                   </FitText>
                 </h2>
-                <p className="me-line">Pick a style and a colour, then save it at 1080px and post it.</p>
+                <p className="me-line">Pick a style and theme, then save it at 1080px.</p>
               </motion.div>
               <motion.div
                 ref={cardRef}
@@ -726,7 +662,7 @@ export function MePage({ sub }: { sub: SubmissionRecord | null }) {
               </motion.div>
               <motion.div className="me-outro-end" {...rise}>
                 <div className="acts">
-                  <a className="btn ghost" href={storyHref}>
+                  <a className="btn ghost" href="#/story">
                     Replay story <Arrow />
                   </a>
                   <a className="btn ghost" href="#/">

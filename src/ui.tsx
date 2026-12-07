@@ -8,6 +8,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
+import { fgFor } from "./brands";
 import { fmt } from "./schema";
 
 const reduced = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -124,7 +125,7 @@ export function Swap({
 
 export const SlideIntercept = createContext<((fn: (() => boolean) | null) => void) | null>(null);
 
-export function useReveal(delay = 2400) {
+export function useReveal(delay = 2200) {
   const [on, setOn] = useState(reduced());
   const intercept = useContext(SlideIntercept);
   useEffect(() => {
@@ -148,7 +149,7 @@ export function useReveal(delay = 2400) {
 export function CountUp({
   to,
   start = true,
-  ms = 1200,
+  ms = 1100,
   decimals = 0,
 }: {
   to: number;
@@ -191,7 +192,7 @@ export const R = ({
   </div>
 );
 
-/** Crisp chat receipt bubble: user prompt row + optional separate AI commentary row with AI avatar. */
+/** Crisp chat receipt bubble: user prompt row + optional AI reaction row. */
 export function PromptBubble({
   who,
   badge,
@@ -200,7 +201,8 @@ export function PromptBubble({
   noteWho = "AI",
   time,
   accent = "#0B0B0B",
-  noteAccent = "#D4FF3F",
+  noteAccent = "#0B0B0B",
+  replyBg = "#0B0B0B",
   compact,
   hideAvatar,
   style,
@@ -213,6 +215,7 @@ export function PromptBubble({
   time?: string;
   accent?: string;
   noteAccent?: string;
+  replyBg?: string;
   compact?: boolean;
   hideAvatar?: boolean;
   style?: CSSProperties;
@@ -223,7 +226,7 @@ export function PromptBubble({
     height: avSize,
     fontSize: compact ? 10.5 : 12,
     background: bg,
-    color: bg === "#0B0B0B" || bg === "#2E3BFF" ? "#F6F4EE" : "#0B0B0B",
+    color: fgFor(bg, "#0B0B0B", "#FAF9F5"),
   });
   return (
     <div className={`msg${compact ? " compact" : ""}`} style={style}>
@@ -237,7 +240,7 @@ export function PromptBubble({
         <div className="mcol" style={hideAvatar ? { maxWidth: "100%" } : undefined}>
           <div className="mhead">{who}</div>
           <div className="mb">
-            <div className="mtxt">“{text}”</div>
+            <div className="mtxt">"{text}"</div>
           </div>
         </div>
       </div>
@@ -248,7 +251,7 @@ export function PromptBubble({
           </span>
           <div className="mcol">
             <div className="mhead">{noteWho}</div>
-            <div className="mb mb-reply">
+            <div className="mb mb-reply" style={{ background: replyBg, color: fgFor(replyBg, "#0B0B0B", "#FAF9F5") }}>
               <div className="mtxt">{note}</div>
             </div>
           </div>
