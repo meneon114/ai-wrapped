@@ -192,26 +192,37 @@ export const R = ({
   </div>
 );
 
-/** Crisp chat receipt bubble: user prompt row + optional AI reaction row. */
+export function UserIcon({ size = 14 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden style={{ display: "block" }}>
+      <circle cx="12" cy="8.5" r="4" fill="currentColor" />
+      <path d="M4.5 20c.8-3.8 3.7-6 7.5-6s6.7 2.2 7.5 6" fill="currentColor" />
+    </svg>
+  );
+}
+
+/** Crisp chat receipt bubble: right-aligned user prompt + left-aligned AI reply with official logo. */
 export function PromptBubble({
   who,
   badge,
   text,
   note,
   noteWho = "AI",
+  noteIcon,
   time,
   accent = "#0B0B0B",
-  noteAccent = "#0B0B0B",
+  noteAccent = "#FFFFFF",
   replyBg = "#0B0B0B",
   compact,
   hideAvatar,
   style,
 }: {
   who: string;
-  badge?: string;
+  badge?: ReactNode;
   text: string;
   note?: string;
   noteWho?: string;
+  noteIcon?: ReactNode;
   time?: string;
   accent?: string;
   noteAccent?: string;
@@ -220,7 +231,7 @@ export function PromptBubble({
   hideAvatar?: boolean;
   style?: CSSProperties;
 }) {
-  const avSize = compact ? 24 : 28;
+  const avSize = compact ? 26 : 30;
   const avStyle = (bg: string): CSSProperties => ({
     width: avSize,
     height: avSize,
@@ -231,10 +242,10 @@ export function PromptBubble({
   return (
     <div className={`msg${compact ? " compact" : ""}`} style={style}>
       {time && <div className="mts">{time.toUpperCase()}</div>}
-      <div className="mrow">
+      <div className={`mrow${hideAvatar ? "" : " mrow-user"}`}>
         {!hideAvatar && (
           <span className="av" style={avStyle(accent)} aria-hidden>
-            {badge ?? who.slice(0, 1)}
+            {badge ?? <UserIcon size={compact ? 14 : 16} />}
           </span>
         )}
         <div className="mcol" style={hideAvatar ? { maxWidth: "100%" } : undefined}>
@@ -246,8 +257,8 @@ export function PromptBubble({
       </div>
       {note && (
         <div className="mrow mrow-reply">
-          <span className="av" style={avStyle(noteAccent)} aria-hidden>
-            AI
+          <span className="av av-brand" style={avStyle(noteAccent)} aria-hidden>
+            {noteIcon ?? "AI"}
           </span>
           <div className="mcol">
             <div className="mhead">{noteWho}</div>

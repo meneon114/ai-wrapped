@@ -15,7 +15,6 @@ import {
   fmt,
   isKnown,
   pickTopCardMetrics,
-  planShortLabel,
   type SubmissionRecord,
 } from "./schema";
 import { Arrow, CloseIcon, FitText, GROW } from "./ui";
@@ -42,10 +41,9 @@ function Poster({ sub, t }: CardProps) {
   const brand = getBrandTheme(sub.detected_chatbot);
   const Logo = brand.Logo;
   const bot = chatbotLabel(sub.detected_chatbot, d.meta.chatbot_name).toUpperCase();
-  const plan = planShortLabel(sub.plan_tier, d.meta.plan_note).toUpperCase();
   const metrics = pickTopCardMetrics(d, stats);
   const awards = d.identity.awards.slice(0, 2);
-  const lift = awards.length > 1 ? 30 : 0;
+  const lift = awards.length > 1 ? 26 : 0;
 
   const subSticker = isKnown(d.usage.peak_time)
     ? `PEAK: ${PEAK_TIME_LABEL[d.usage.peak_time].toUpperCase()}`
@@ -55,18 +53,16 @@ function Poster({ sub, t }: CardProps) {
 
   return (
     <div className="cv poster story" style={{ background: t.bg, color: t.fg }}>
-      <i className="deco" style={{ background: t.tiles[0], right: -34, top: 205 - lift, rotate: "-10deg" }} />
-      {awards.length < 2 && (
-        <i
-          className="deco"
-          style={{ background: t.tiles[1], right: 40, top: 295 - lift, width: 54, height: 54, rotate: "12deg" }}
-        />
-      )}
+      <i className="deco" style={{ background: t.tiles[0], right: -34, top: 210 - lift, rotate: "-10deg" }} />
+      <i
+        className="deco"
+        style={{ background: t.tiles[1], right: 44, top: 292 - lift, width: 54, height: 54, rotate: "12deg" }}
+      />
       <div className="row label">
         <span>AI WRAPPED · {d.year}</span>
         <span className="cv-brand">
           <Logo size={14} monochrome />
-          <span>{plan ? `${bot} · ${plan}` : bot}</span>
+          <span>{bot}</span>
         </span>
       </div>
       <FitText className="display nm" size="46px" lines={2} style={{ marginTop: 22 }}>
@@ -109,7 +105,6 @@ function Bento({ sub, t }: CardProps) {
   const brand = getBrandTheme(sub.detected_chatbot);
   const Logo = brand.Logo;
   const bot = chatbotLabel(sub.detected_chatbot, d.meta.chatbot_name).toUpperCase();
-  const plan = planShortLabel(sub.plan_tier, d.meta.plan_note).toUpperCase();
   const topTopic = d.topics.top_topics[0];
   const uprising = stats.robotUprising;
 
@@ -157,7 +152,7 @@ function Bento({ sub, t }: CardProps) {
         <span>AI WRAPPED · {d.year}</span>
         <span className="cv-brand">
           <Logo size={14} monochrome />
-          <span>{plan ? `${bot} · ${plan}` : bot}</span>
+          <span>{bot}</span>
         </span>
       </div>
       <div className="bg">
@@ -403,10 +398,38 @@ export function CardStudio({
   const [busy, setBusy] = useState<"" | "share" | "save">("");
   const [msg, setMsg] = useState("");
   const [open, setOpen] = useState(false);
+  const [dragY, setDragY] = useState(0);
+  const [dragging, setDragging] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const stripRef = useRef<HTMLDivElement>(null);
+  const wheelLock = useRef(0);
+  const dragStart = useRef<{ id: number; x: number; y: number; axis: "" | "y" } | null>(null);
   const format = STORY_FORMAT;
   const st = STYLES[style];
-  const th = st.themes[theme % st.themes.length];
+  const nThemes = st.themes.length;
+  const curThemeIdx = ((theme % nThemes) + nThemes) % nThemes;
+  const prevThemeIdx = (curThemeIdx - 1 + nThemes) % nThemes;
+  const nextThemeIdx = (curThemeIdx + 1) % nThemes;
+  const th = st.themes[curThemeIdx];
+
+  const [cardBox, setCardBox] = useState({ w: 256, h: 455 });
+  useLayoutEffect(() => {
+    if (!compact) return;
+    const el = stripRef.current;
+    if (!el) return;
+    const measure = () => {
+      const w = el.clientWidth;
+      const h = el.clientHeight;
+      if (!w || !h) return;
+      const RAIL_ROOM = 28;
+      const cardH = Math.min((w - RAIL_ROOM * 2) * (format.h / format.w), h * 0.78);
+      setCardBox({ w: cardH * (format.w / format.h), h: cardH });
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [compact, format.w, format.h]);
 
   useEffect(() => {
     loadSnapdom().catch(() => {});
@@ -472,16 +495,112 @@ export function CardStudio({
   const swatch = (x: Theme) => `linear-gradient(135deg, ${x.bg} 50%, ${x.tiles[0] ?? x.accent} 50%)`;
 
   if (compact) {
+    const scale = cardBox.w / format.w;
+    const stepH = cardBox.h + 10;
+    const peekScale = 0.9;
+
+    const onReelDown = (e: React.PointerEvent) => {
+      if (!e.isPrimary || (e.pointerType === "mouse" && e.button !== 0)) return;
+      dragStart.current = { id: e.pointerId, x: e.clientX, y: e.clientY, axis: "" };
+    };
+    const onReelMove = (e: React.PointerEvent) => {
+      const ds = dragStart.current;
+      if (!ds || e.pointerId !== ds.id) return;
+      const dx = e.clientX - ds.x;
+      const dy = e.clientY - ds.y;
+      if (!ds.axis) {
+        if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+          dragStart.current = null;
+          setDragging(false);
+          setDragY(0);
+          return;
+        }
+        if (Math.abs(dy) > 10) {
+          ds.axis = "y";
+          setDragging(true);
+          try {
+            e.currentTarget.setPointerCapture(e.pointerId);
+          } catch {}
+        }
+      }
+      if (ds.axis === "y") {
+        setDragY(Math.max(-stepH * 0.75, Math.min(stepH * 0.75, dy)));
+      }
+    };
+    const onReelUp = (e: React.PointerEvent) => {
+      const ds = dragStart.current;
+      if (!ds || e.pointerId !== ds.id) return;
+      dragStart.current = null;
+      const moved = ds.axis === "y";
+      if (moved) {
+        try {
+          e.currentTarget.releasePointerCapture(e.pointerId);
+        } catch {}
+        if (dragY < -52) setTheme((t) => (t + 1) % nThemes);
+        else if (dragY > 52) setTheme((t) => (t - 1 + nThemes) % nThemes);
+      }
+      setDragging(false);
+      setDragY(0);
+    };
+    const onReelWheel = (e: React.WheelEvent) => {
+      const now = performance.now();
+      if (now < wheelLock.current || Math.abs(e.deltaY) < 12) return;
+      wheelLock.current = now + 300;
+      setTheme((t) => (e.deltaY > 0 ? (t + 1) % nThemes : (t - 1 + nThemes) % nThemes));
+    };
+
+    const renderSlot = (tIdx: number, slot: -1 | 0 | 1) => {
+      const isCenter = slot === 0;
+      const yOffset = slot * stepH + dragY;
+      const s = isCenter ? 1 : peekScale;
+      const origin = slot < 0 ? "50% 100%" : slot > 0 ? "50% 0%" : "50% 50%";
+      return (
+        <div
+          key={`${style}-${slot}-${tIdx}`}
+          className={`creel-slot${isCenter ? " active" : " peek"}`}
+          style={{
+            transform: `translate3d(0, ${yOffset}px, 0) scale(${s})`,
+            transformOrigin: origin,
+            transition: dragging ? "none" : "transform 0.36s cubic-bezier(0.16, 1, 0.3, 1)",
+          }}
+          onClick={() => {
+            if (dragging) return;
+            if (isCenter) setOpen(true);
+            else setTheme(tIdx);
+          }}
+        >
+          <CardBox w={format.w} h={format.h} s={scale} layoutId={isCenter ? "ai-card-main" : undefined} hidden={isCenter && open}>
+            <ShareCard ref={isCenter ? ref : undefined} sub={sub} style={style} theme={tIdx} format={format} />
+          </CardBox>
+        </div>
+      );
+    };
+
     return (
-      <div className="studio compact compact-row" data-no-nav data-swipe-x>
-        <div className="cstrip csingle">
-          <Fit w={format.w} h={format.h} layoutId="ai-card-main" hidden={open} onClick={() => setOpen(true)}>
-            <ShareCard ref={ref} sub={sub} style={style} theme={theme} format={format} />
-          </Fit>
+      <div
+        className="studio compact"
+        data-no-nav
+        data-swipe-x
+        style={{ "--cw": `${cardBox.w}px`, "--ch": `${cardBox.h}px` } as CSSProperties}
+      >
+        <div
+          className="cstrip"
+          ref={stripRef}
+          onPointerDown={onReelDown}
+          onPointerMove={onReelMove}
+          onPointerUp={onReelUp}
+          onPointerCancel={onReelUp}
+          onWheel={onReelWheel}
+        >
+          <div className="creel">
+            {renderSlot(prevThemeIdx, -1)}
+            {renderSlot(curThemeIdx, 0)}
+            {renderSlot(nextThemeIdx, 1)}
+          </div>
           <AnimatePresence>
             {open && (
               <CardViewer id="ai-card-main" w={format.w} h={format.h} onClose={() => setOpen(false)}>
-                <ShareCard sub={sub} style={style} theme={theme} format={format} />
+                <ShareCard sub={sub} style={style} theme={curThemeIdx} format={format} />
               </CardViewer>
             )}
           </AnimatePresence>
@@ -489,7 +608,7 @@ export function CardStudio({
             {msg}
           </div>
         </div>
-        <div className="rail rail-side">
+        <div className="rail">
           <button
             className="rbtn"
             onClick={() => {
@@ -503,7 +622,7 @@ export function CardStudio({
           </button>
           <button
             className="rbtn"
-            onClick={() => setTheme((theme + 1) % st.themes.length)}
+            onClick={() => setTheme((t) => (t + 1) % nThemes)}
             aria-label={`Colours: ${th.name}. Tap for next colours`}
           >
             <span className="rico swatch" style={{ background: swatch(th) }} />

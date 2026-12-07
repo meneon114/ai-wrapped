@@ -26,7 +26,7 @@ import {
   type SubmissionRecord,
   type WrappedAward,
 } from "./schema";
-import { Arrow, CountUp, FitText, PromptBubble, R, Swap, Tile, useReveal } from "./ui";
+import { Arrow, CountUp, FitText, PromptBubble, R, Swap, Tile, UserIcon, useReveal } from "./ui";
 
 export type Ctx = {
   next: () => void;
@@ -489,38 +489,209 @@ function RomanEmpireSlide({ empire, year }: { empire: RomanEmpire; year: number 
 
 /* ----------------------------------------- 08 Unfinished Ideas Graveyard */
 
-function GraveCross() {
+type GraveKind = "gothic" | "shouldered" | "plaque" | "monument";
+
+function pickGraveKind(text: string, idx: number, wideContext: boolean): GraveKind {
+  const len = text.trim().length;
+  const maxWord = Math.max(0, ...text.split(/\s+/).map((w) => w.length));
+  if (len > 54) return "monument";
+  if (len > 36 || maxWord > 15 || (wideContext && len > 26)) return "plaque";
+  if (len <= 22 && maxWord <= 11) return "gothic";
+  // Alternate between gothic and shouldered for medium-length paired stones so neighbors look distinct
+  return idx % 2 === 0 ? "shouldered" : "gothic";
+}
+
+function GraveShell({ kind }: { kind: GraveKind }) {
+  if (kind === "gothic") {
+    // Classic tall pointed Gothic arch headstone with inner carved border + tiny chip
+    return (
+      <svg className="grave-svg" viewBox="0 0 180 210" preserveAspectRatio="none" aria-hidden>
+        {/* Hard offset neo-brutalist shadow */}
+        <path
+          d="M22 192 L22 72 Q22 24 90 8 Q158 24 158 72 L158 192 Z"
+          transform="translate(6 6)"
+          fill="#0B0B0B"
+        />
+        <rect x="12" y="190" width="156" height="14" rx="3" transform="translate(6 6)" fill="#0B0B0B" />
+        {/* Stone body */}
+        <path
+          d="M22 192 L22 72 Q22 24 90 8 Q158 24 158 72 L158 118 L150 124 L158 130 L158 192 Z"
+          fill="#E5E1D6"
+          stroke="#0B0B0B"
+          strokeWidth="3.5"
+          strokeLinejoin="round"
+        />
+        {/* Inner engraved arch line */}
+        <path
+          d="M32 182 L32 76 Q32 36 90 21 Q148 36 148 76 L148 182 Z"
+          fill="none"
+          stroke="#0B0B0B"
+          strokeWidth="1.5"
+          strokeOpacity="0.26"
+        />
+        {/* Carved cross at crown */}
+        <path d="M90 32 V50 M83 39 H97" stroke="#0B0B0B" strokeWidth="2.6" strokeLinecap="round" />
+        {/* Stepped base */}
+        <rect x="12" y="189" width="156" height="14" rx="3" fill="#B5AFA0" stroke="#0B0B0B" strokeWidth="3.5" />
+      </svg>
+    );
+  }
+
+  if (kind === "shouldered") {
+    // Classic Victorian shouldered pediment headstone (flat shoulders + central arch crown)
+    return (
+      <svg className="grave-svg" viewBox="0 0 190 210" preserveAspectRatio="none" aria-hidden>
+        <path
+          d="M16 192 L16 58 L46 58 Q46 14 95 14 Q144 14 144 58 L174 58 L174 192 Z"
+          transform="translate(6 6)"
+          fill="#0B0B0B"
+        />
+        <rect x="8" y="190" width="174" height="14" rx="3" transform="translate(6 6)" fill="#0B0B0B" />
+        <path
+          d="M16 192 L16 58 L46 58 Q46 14 95 14 Q144 14 144 58 L174 58 L174 192 Z"
+          fill="#EFECE4"
+          stroke="#0B0B0B"
+          strokeWidth="3.5"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M26 182 L26 68 L54 68 Q54 27 95 27 Q136 27 136 68 L164 68 L164 182 Z"
+          fill="none"
+          stroke="#0B0B0B"
+          strokeWidth="1.5"
+          strokeOpacity="0.24"
+        />
+        <path d="M95 34 V50 M88 40 H102" stroke="#0B0B0B" strokeWidth="2.6" strokeLinecap="round" />
+        <rect x="8" y="189" width="174" height="14" rx="3" fill="#B5AFA0" stroke="#0B0B0B" strokeWidth="3.5" />
+      </svg>
+    );
+  }
+
+  if (kind === "plaque") {
+    // Wide chamfered cemetery tablet (horizontal memorial slab with notched corners)
+    return (
+      <svg className="grave-svg" viewBox="0 0 320 172" preserveAspectRatio="none" aria-hidden>
+        <path
+          d="M28 10 L292 10 L306 24 L306 154 L14 154 L14 24 Z"
+          transform="translate(6 6)"
+          fill="#0B0B0B"
+        />
+        <rect x="6" y="152" width="308" height="14" rx="3" transform="translate(6 6)" fill="#0B0B0B" />
+        <path
+          d="M28 10 L292 10 L306 24 L306 154 L14 154 L14 24 Z"
+          fill="#F6F4EE"
+          stroke="#0B0B0B"
+          strokeWidth="3.5"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M34 20 L286 20 L296 30 L296 144 L24 144 L24 30 Z"
+          fill="none"
+          stroke="#0B0B0B"
+          strokeWidth="1.5"
+          strokeOpacity="0.25"
+        />
+        <circle cx="38" cy="34" r="3" fill="#0B0B0B" fillOpacity="0.4" />
+        <circle cx="282" cy="34" r="3" fill="#0B0B0B" fillOpacity="0.4" />
+        <rect x="6" y="151" width="308" height="14" rx="3" fill="#B5AFA0" stroke="#0B0B0B" strokeWidth="3.5" />
+      </svg>
+    );
+  }
+
+  // Extra-wide stepped low monument / ledger stone for long sentences
   return (
-    <svg width="16" height="20" viewBox="0 0 16 20" fill="none" aria-hidden style={{ display: "block" }}>
-      <path d="M8 1.5V18.5M3 6.5H13" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+    <svg className="grave-svg" viewBox="0 0 330 172" preserveAspectRatio="none" aria-hidden>
+      <path
+        d="M36 10 L294 10 L316 32 L316 154 L14 154 L14 32 Z"
+        transform="translate(6 6)"
+        fill="#0B0B0B"
+      />
+      <rect x="6" y="152" width="318" height="14" rx="3" transform="translate(6 6)" fill="#0B0B0B" />
+      <path
+        d="M36 10 L294 10 L316 32 L316 154 L14 154 L14 32 Z"
+        fill="#E5E1D6"
+        stroke="#0B0B0B"
+        strokeWidth="3.5"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M42 20 L288 20 L306 38 L306 144 L24 144 L24 38 Z"
+        fill="none"
+        stroke="#0B0B0B"
+        strokeWidth="1.5"
+        strokeOpacity="0.24"
+      />
+      <rect x="6" y="151" width="318" height="14" rx="3" fill="#B5AFA0" stroke="#0B0B0B" strokeWidth="3.5" />
     </svg>
+  );
+}
+
+function GraveCard({ text, kind, year, tilt }: { text: string; kind: GraveKind; year: number; tilt: number }) {
+  return (
+    <div className={`grave-stone kind-${kind}`} style={{ rotate: `${tilt}deg` }}>
+      <GraveShell kind={kind} />
+      <div className="grave-inner">
+        <div className="label grave-rip">R.I.P.</div>
+        <div className="display grave-title">{text}</div>
+        <div className="label grave-yr">{year}</div>
+      </div>
+    </div>
   );
 }
 
 function GraveyardSlide({ items, year }: { items: string[]; year: number }) {
   const on = useReveal(1900);
   const stones = items.slice(0, 3);
-  const backRow = stones.length === 3 ? stones.slice(0, 2) : stones;
-  const frontStone = stones.length === 3 ? stones[2] : null;
+
+  // Pair compact stones side-by-side; give wide/long stones their own wide monument row
+  const indexed = stones.map((text, idx) => ({ text, idx, isWide: text.trim().length > 36 }));
+  const compact = indexed.filter((x) => !x.isWide);
+  const wide = indexed.filter((x) => x.isWide);
+
+  type RowSpec = { items: { text: string; kind: GraveKind; tilt: number }[]; paired: boolean };
+  const rows: RowSpec[] = [];
+
+  if (compact.length >= 2) {
+    rows.push({
+      paired: true,
+      items: [
+        { text: compact[0].text, kind: pickGraveKind(compact[0].text, 0, false), tilt: -2.0 },
+        { text: compact[1].text, kind: pickGraveKind(compact[1].text, 1, false), tilt: 1.8 },
+      ],
+    });
+    const rest = [...compact.slice(2), ...wide];
+    rest.forEach((r, k) => {
+      rows.push({
+        paired: false,
+        items: [{ text: r.text, kind: pickGraveKind(r.text, k + 2, true), tilt: k % 2 === 0 ? -1.1 : 1.1 }],
+      });
+    });
+  } else {
+    indexed.forEach((r, k) => {
+      rows.push({
+        paired: false,
+        items: [{ text: r.text, kind: pickGraveKind(r.text, k, true), tilt: k % 2 === 0 ? -1.3 : 1.2 }],
+      });
+    });
+  }
 
   return (
     <>
-      <svg className="grave-sky" viewBox="0 0 390 220" fill="none" aria-hidden>
+      <svg className="grave-sky" viewBox="0 0 390 160" fill="none" aria-hidden>
         <path
-          d="M326 32a28 28 0 1 0 34 34 22 22 0 1 1-34-34Z"
+          d="M342 36a22 22 0 1 0 26 26 17 17 0 1 1-26-26Z"
           fill="#D4FF3F"
           stroke="#0B0B0B"
           strokeWidth="2.5"
         />
-        <path d="M276 48l3 8 8 3-8 3-3 8-3-8-8-3 8-3 3-8Z" fill="#F6F4EE" opacity="0.85" />
-        <path d="M350 106l2 5 5 2-5 2-2 5-2-5-5-2 5-2 2-5Z" fill="#D4FF3F" opacity="0.8" />
-        <circle cx="242" cy="78" r="2.2" fill="#F6F4EE" opacity="0.6" />
+        <path d="M352 94l2 5 5 2-5 2-2 5-2-5-5-2 5-2 2-5Z" fill="#D4FF3F" opacity="0.85" />
+        <circle cx="314" cy="24" r="2.2" fill="#F6F4EE" opacity="0.7" />
       </svg>
 
       <Swap
         on={on}
         className="body h"
-        style={{ marginTop: 10, position: "relative", zIndex: 2 }}
+        style={{ marginTop: 10, maxWidth: "78%", position: "relative", zIndex: 2 }}
         a="You started these with 100% hype..."
         b="Unfinished ideas graveyard."
       />
@@ -528,46 +699,27 @@ function GraveyardSlide({ items, year }: { items: string[]; year: number }) {
       <div className="grow" />
 
       <div className={`grave-yard ${on ? "on" : ""}`}>
-        <div className={`grave-row${backRow.length === 1 ? " single" : ""}`}>
-          {backRow.map((item, i) => (
-            <R i={i + 1} key={item} className={`tomb-wrap${i === 0 ? " left" : " right"}`}>
-              <div className="tombstone">
-                <div className="tomb-arch">
-                  <span className="tomb-cross">
-                    <GraveCross />
-                  </span>
-                  <div className="label tomb-rip">R.I.P.</div>
-                  <div className="display tomb-name">{item}</div>
-                  <div className="label tomb-dates">{year} - {year}</div>
-                </div>
-                <div className="tomb-plinth" />
-              </div>
-            </R>
-          ))}
-        </div>
-
-        {frontStone && (
-          <R i={3} className="tomb-wrap front">
-            <div className="tombstone hero">
-              <div className="tomb-arch">
-                <span className="tomb-cross">
-                  <GraveCross />
-                </span>
-                <div className="label tomb-rip">R.I.P.</div>
-                <div className="display tomb-name">{frontStone}</div>
-                <div className="label tomb-dates">{year} - {year}</div>
-              </div>
-              <div className="tomb-plinth" />
-            </div>
-          </R>
-        )}
+        {rows.map((row, ri) => (
+          <div key={ri} className={`grave-row${row.paired ? " paired" : " wide-row"}`}>
+            {row.items.map((st, si) => (
+              <R i={ri * 2 + si + 1} key={st.text} className="grave-slot">
+                <GraveCard text={st.text} kind={st.kind} year={year} tilt={st.tilt} />
+              </R>
+            ))}
+          </div>
+        ))}
       </div>
 
-      <svg className="grave-ground" viewBox="0 0 390 210" preserveAspectRatio="none" aria-hidden>
-        <path d="M-10 92 Q 95 40 205 78 T 405 62 L 405 220 L -10 220 Z" fill="#1D5C31" stroke="#0B0B0B" strokeWidth="3" />
-        <path d="M-10 132 Q 110 88 230 124 T 405 110 L 405 220 L -10 220 Z" fill="#39D353" stroke="#0B0B0B" strokeWidth="3" />
+      <svg className="grave-ground" viewBox="0 0 390 360" preserveAspectRatio="none" aria-hidden>
+        {/* Back rolling hillside rises up to cradle the top row of graves */}
+        <path d="M-12 108 Q 105 56 218 96 T 406 84 L 406 370 L -12 370 Z" fill="#183F25" stroke="#0B0B0B" strokeWidth="3.5" />
+        {/* Mid hillside */}
+        <path d="M-12 214 Q 120 170 245 204 T 406 188 L 406 370 L -12 370 Z" fill="#256D3B" stroke="#0B0B0B" strokeWidth="3.5" />
+        {/* Bright neo-brutalist foreground turf */}
+        <path d="M-12 292 Q 112 258 232 288 T 406 276 L 406 370 L -12 370 Z" fill="#39D353" stroke="#0B0B0B" strokeWidth="3.5" />
+        {/* Subtle grass tufts along the hill crests */}
         <path
-          d="M42 124l-5-12 7 9 3-13 2 13 6-8-4 11M322 114l-4-11 6 8 4-12 1 12 6-7-4 10"
+          d="M34 282l-4-10 6 7 3-11 2 11 5-6-3 9M336 272l-4-10 6 7 3-11 2 11 5-6-3 9"
           stroke="#0B0B0B"
           strokeWidth="2.4"
           strokeLinecap="round"
@@ -970,12 +1122,15 @@ const TURN_GAP = 1400;
 const reducedMotion = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const exchangeMs = (turns: ExchangeTurn[]) => STREAM_START + turns.length * TURN_GAP + 4500;
 
-function ExchangeSlide({ turns, bot, c }: { turns: ExchangeTurn[]; bot: string; c: Ctx }) {
+function ExchangeSlide({ turns, bot, brand, c }: { turns: ExchangeTurn[]; bot: string; brand: BrandTheme; c: Ctx }) {
   const [shown, setShown] = useState(() => (reducedMotion() ? turns.length : 0));
   const box = useRef<HTMLDivElement>(null);
   const all = shown >= turns.length;
   const [done, setDone] = useState(all);
   const [reading, setReading] = useState(false);
+  const Logo = brand.Logo;
+  const aiAvBg = brand.id === "chatgpt" ? C.ink : "#FFFFFF";
+  const aiAvFg = brand.id === "chatgpt" ? "#FFFFFF" : C.ink;
 
   useEffect(() => {
     if (!all || done) return;
@@ -1023,19 +1178,18 @@ function ExchangeSlide({ turns, bot, c }: { turns: ExchangeTurn[]; bot: string; 
           {turns.slice(0, shown).map((turn, i) => (
             <div key={i} className="sin">
               <div className="msg compact">
-                <div className="mrow">
+                <div className={`mrow${turn.who === "user" ? " mrow-user" : ""}`}>
                   <span
-                    className="av"
+                    className={`av${turn.who === "ai" ? " av-brand" : ""}`}
                     style={{
-                      width: 26,
-                      height: 26,
-                      fontSize: 11,
-                      background: turn.who === "user" ? C.ink : C.lime,
-                      color: turn.who === "user" ? C.paper : C.ink,
+                      width: 28,
+                      height: 28,
+                      background: turn.who === "user" ? C.ink : aiAvBg,
+                      color: turn.who === "user" ? C.paper : aiAvFg,
                     }}
                     aria-hidden
                   >
-                    {turn.who === "user" ? "U" : "AI"}
+                    {turn.who === "user" ? <UserIcon size={15} /> : <Logo size={16} />}
                   </span>
                   <div className="mcol">
                     <div className="mhead">{turn.who === "user" ? "You" : bot}</div>
@@ -1070,16 +1224,20 @@ const dealDelay = (i: number) => Math.max(0, DEAL_DEPTH - 1 - i) * DEAL_GAP;
 const DeckCard = memo(function DeckCard({
   item,
   bot,
+  brand,
   n,
   total,
   color,
 }: {
   item: DeckEntry;
   bot: string;
+  brand: BrandTheme;
   n: number;
   total: number;
   color: string;
 }) {
+  const Logo = brand.Logo;
+  const aiAvBg = brand.id === "chatgpt" ? C.ink : "#FFFFFF";
   const corner = (
     <>
       <b className="display">{n}</b>
@@ -1092,13 +1250,13 @@ const DeckCard = memo(function DeckCard({
       <div className="freq-badge label">{item.badge}</div>
       <PromptBubble
         who="You"
-        badge="U"
         text={item.prompt}
         note={item.reply || undefined}
         noteWho={bot}
+        noteIcon={<Logo size={16} />}
         time={item.meta || undefined}
         accent={C.ink}
-        noteAccent={C.lime}
+        noteAccent={aiAvBg}
         replyBg={C.ink}
         compact
       />
@@ -1111,11 +1269,13 @@ function HallOfFameSlide({
   entries,
   isRepeated,
   bot,
+  brand,
   c,
 }: {
   entries: DeckEntry[];
   isRepeated: boolean;
   bot: string;
+  brand: BrandTheme;
   c: Ctx;
 }) {
   const n = entries.length;
@@ -1370,7 +1530,7 @@ function HallOfFameSlide({
                 className={i < DEAL_DEPTH ? "ldeal" : "ldeal nod"}
                 style={i < DEAL_DEPTH ? { animationDelay: `${dealDelay(i)}ms` } : undefined}
               >
-                <DeckCard item={item} bot={bot} n={i + 1} total={n} color={DECK_COLORS[i % DECK_COLORS.length]} />
+                <DeckCard item={item} bot={bot} brand={brand} n={i + 1} total={n} color={DECK_COLORS[i % DECK_COLORS.length]} />
               </div>
             </div>
           ))}
@@ -1595,7 +1755,7 @@ export function buildSlides(sub: SubmissionRecord): Slide[] {
   if (d.topics.graveyard.length > 0) {
     out.push({
       id: "graveyard",
-      bg: C.ink,
+      bg: "#0F1326",
       duration: 10500,
       render: () => <GraveyardSlide items={d.topics.graveyard} year={d.year} />,
     });
@@ -1656,7 +1816,7 @@ export function buildSlides(sub: SubmissionRecord): Slide[] {
       id: "exchange",
       bg: C.lilac,
       duration: exchangeMs(d.classic_exchange),
-      render: (c) => <ExchangeSlide turns={d.classic_exchange} bot={bot} c={c} />,
+      render: (c) => <ExchangeSlide turns={d.classic_exchange} bot={bot} brand={brand} c={c} />,
     });
   }
 
@@ -1670,7 +1830,7 @@ export function buildSlides(sub: SubmissionRecord): Slide[] {
       id: "hall-of-fame",
       bg: C.green,
       duration: DEAL_DEPTH * DEAL_GAP + 12000,
-      render: (c) => <HallOfFameSlide entries={deckEntries} isRepeated={isRepeated} bot={bot} c={c} />,
+      render: (c) => <HallOfFameSlide entries={deckEntries} isRepeated={isRepeated} bot={bot} brand={brand} c={c} />,
     });
   }
 

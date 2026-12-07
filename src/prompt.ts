@@ -30,7 +30,7 @@ RULES:
    - Only set "peak_time" if you know my timezone or late-night/morning habits; otherwise "unknown".
    - Only set "swearing_detected": true if you saw real swearing/frustration. Mild or masked forms ("wtf", "f-bomb") are fine for "top_swear_word", or null if none.
    - Leave unseen eras ("q1", "q2", "q3_q4") as "" instead of writing "No data".
-   - Strip real names, emails, phone numbers, exact addresses/cities, school/company names, and handles. Use [project], [school], [company], [city], [friend].
+   - Keep real app, project, game, and topic names so it feels personal. ONLY omit truly private info (people's full names, emails, phone numbers, home addresses, handles, passwords). NEVER write bracket placeholders like [project], [school], [company], [city], or [friend]; phrase naturally instead (e.g. "a friend", "your uni", "a study app").
    - ZERO em dashes, ZERO en dashes. Keep every string short, punchy, and human.
 
 4. OUTPUT FORMAT:

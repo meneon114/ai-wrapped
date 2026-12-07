@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import { MotionConfig, motion, useInView, type Variants } from "motion/react";
+import { getBrandTheme } from "./brands";
 import { calibrateWrapped } from "./calibrate";
 import { CardStudio } from "./Card";
 import { Logo } from "./Landing";
@@ -167,6 +168,9 @@ export function MePage({ sub }: { sub: SubmissionRecord | null }) {
   }
 
   const d = sub.data;
+  const brand = getBrandTheme(sub.detected_chatbot);
+  const BotLogo = brand.Logo;
+  const botAvBg = brand.id === "chatgpt" ? "#0B0B0B" : "#FFFFFF";
   const bot = chatbotLabel(sub.detected_chatbot, d.meta.chatbot_name);
   const plan = planShortLabel(sub.plan_tier, d.meta.plan_note);
 
@@ -627,11 +631,12 @@ export function MePage({ sub }: { sub: SubmissionRecord | null }) {
                       <motion.li key={`${item.frequency}-${i}`} {...rise}>
                         <span className="display rank">{i + 1}</span>
                         <PromptBubble
-                          who={item.frequency}
-                          hideAvatar
+                          who={`You · ${item.frequency}`}
                           text={item.prompt}
                           note={item.reply || undefined}
                           noteWho={bot}
+                          noteIcon={<BotLogo size={16} />}
+                          noteAccent={botAvBg}
                         />
                       </motion.li>
                     ))
@@ -639,11 +644,12 @@ export function MePage({ sub }: { sub: SubmissionRecord | null }) {
                       <motion.li key={`${item.tag}-${i}`} {...rise}>
                         <span className="display rank">{i + 1}</span>
                         <PromptBubble
-                          who={item.label}
-                          hideAvatar
+                          who={`You · ${item.label}`}
                           text={item.prompt}
                           note={item.reply || undefined}
                           noteWho={bot}
+                          noteIcon={<BotLogo size={16} />}
+                          noteAccent={botAvBg}
                           time={item.month || undefined}
                         />
                       </motion.li>

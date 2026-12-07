@@ -438,7 +438,7 @@ export function normalizeWrappedObject(root: Record<string, unknown>): {
           if (!prompt) return null;
           return {
             prompt,
-            frequency: sanitizeHumanText(p.frequency, "On repeat", 56),
+            frequency: sanitizeHumanText(p.frequency, "On repeat", 56).replace(/^~\s*/, ""),
             reply: sanitizeHumanText(p.reply, "", 220),
           };
         })

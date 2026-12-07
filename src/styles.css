@@ -117,47 +117,41 @@ img, video { display: block; max-width: 100%; }
 
 .era-card { border: 2px solid var(--ink); border-radius: 16px; padding: 13px 15px; box-shadow: 4px 4px 0 var(--ink); }
 
-/* illustrated neo-brutalist graveyard scene */
-.grave-sky { position: absolute; top: 38px; right: 0; width: 100%; height: 220px; pointer-events: none; z-index: 0; }
-.grave-ground { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 220px; pointer-events: none; z-index: 0; }
-.grave-yard { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 12px; margin-bottom: 18px; }
-.grave-row { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: end; }
-.grave-row.single { grid-template-columns: minmax(0, 240px); justify-content: center; }
-.tomb-wrap { display: flex; justify-content: center; }
-.tomb-wrap.left .tombstone { rotate: -2.4deg; }
-.tomb-wrap.right .tombstone { rotate: 2.2deg; }
-.tomb-wrap.front { width: 100%; margin-top: -6px; }
-.tomb-wrap.front .tombstone { width: min(100%, 248px); rotate: -1.2deg; }
-.tombstone { width: 100%; display: flex; flex-direction: column; align-items: center; }
-.tomb-arch {
+/* illustrated neo-brutalist graveyard scene with 4 width-adaptive grave variants */
+.grave-sky { position: absolute; top: 56px; right: 0; width: 100%; height: 160px; pointer-events: none; z-index: 0; }
+.grave-ground { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 60%; pointer-events: none; z-index: 0; }
+.grave-yard { position: relative; z-index: 2; width: 100%; display: flex; flex-direction: column; gap: 14px; margin-bottom: 10px; }
+.grave-row { width: 100%; display: grid; align-items: end; }
+.grave-row.paired { grid-template-columns: 1fr 1fr; gap: 14px; }
+.grave-row.wide-row { grid-template-columns: minmax(0, 1fr); justify-items: center; }
+.grave-slot { width: 100%; display: flex; justify-content: center; }
+.grave-stone { position: relative; width: 100%; color: var(--ink); }
+.grave-stone.kind-gothic,
+.grave-stone.kind-shouldered { min-height: 204px; max-width: 195px; }
+.grave-stone.kind-plaque { min-height: 162px; max-width: 318px; }
+.grave-stone.kind-monument { min-height: 166px; max-width: 332px; }
+.grave-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; overflow: visible; pointer-events: none; }
+.grave-inner {
+  position: relative;
+  z-index: 1;
   width: 100%;
-  background: #e8e4da;
-  color: var(--ink);
-  border: 3px solid var(--ink);
-  border-radius: 999px 999px 8px 8px;
-  padding: 20px 12px 14px;
-  text-align: center;
+  height: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
+  text-align: center;
   gap: 5px;
-  box-shadow: inset 0 0 0 3px #f6f4ee, 5px 5px 0 var(--ink);
 }
-.tombstone.hero .tomb-arch { background: var(--paper); padding: 22px 16px 16px; }
-.tomb-cross { color: var(--ink); opacity: 0.78; margin-bottom: 1px; }
-.tomb-rip { font-size: 9.5px; letter-spacing: 0.18em; opacity: 0.65; }
-.tomb-name { font-size: 4.1cqw; line-height: 1.12; overflow-wrap: anywhere; }
-.tombstone.hero .tomb-name { font-size: 4.7cqw; }
-.tomb-dates { font-size: 9px; opacity: 0.52; margin-top: 3px; letter-spacing: 0.12em; }
-.tomb-plinth {
-  width: 108%;
-  height: 14px;
-  background: #b9b4a6;
-  border: 3px solid var(--ink);
-  border-top: 0;
-  border-radius: 3px 3px 6px 6px;
-  box-shadow: 5px 5px 0 var(--ink);
-}
+.grave-stone.kind-gothic .grave-inner { padding: 58px 26px 28px; }
+.grave-stone.kind-shouldered .grave-inner { padding: 62px 24px 28px; }
+.grave-stone.kind-plaque .grave-inner { padding: 26px 34px 32px; }
+.grave-stone.kind-monument .grave-inner { padding: 26px 32px 32px; }
+.grave-rip { font-size: 9px; letter-spacing: 0.16em; opacity: 0.58; }
+.grave-title { font-size: 3.55cqw; line-height: 1.14; overflow-wrap: break-word; }
+.grave-stone.kind-plaque .grave-title,
+.grave-stone.kind-monument .grave-title { font-size: 4.35cqw; line-height: 1.14; }
+.grave-yr { font-size: 9px; letter-spacing: 0.14em; opacity: 0.52; margin-top: 2px; }
 
 .loop-list { margin-top: 18px; display: grid; gap: 10px; }
 .loop-step { display: flex; align-items: center; gap: 12px; background: var(--paper); color: var(--ink); border: 2px solid var(--ink); border-radius: 16px; padding: 11px 13px; box-shadow: 4px 4px 0 var(--ink); }
@@ -226,21 +220,26 @@ img, video { display: block; max-width: 100%; }
 .sin { animation: sin .42s var(--ease) both; transform-origin: 0 100%; }
 @keyframes sin { from { opacity: 0; scale: .96; } }
 
-/* chat bubbles */
-.msg { --mfont: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 15px; max-width: 100%; }
+/* chat bubbles (user right-aligned, AI left-aligned with official brand logo) */
+.msg { --mfont: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 15px; width: 100%; max-width: 100%; }
 .msg .mts { text-align: center; font-family: var(--mfont); font-size: 11px; font-weight: 600; letter-spacing: 0.02em; opacity: 0.65; margin: 0 0 8px; }
 .msg .mrow { display: flex; align-items: flex-end; gap: 8px; }
-.msg .mcol { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; max-width: calc(100% - 36px); }
+.msg .mrow.mrow-user { flex-direction: row-reverse; justify-content: flex-start; }
+.msg .mcol { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; max-width: calc(100% - 38px); }
+.msg .mrow.mrow-user .mcol { align-items: flex-end; }
 .msg .mhead { display: flex; align-items: center; gap: 4px; font-family: var(--mfont); font-size: 12px; font-weight: 600; opacity: 0.8; margin: 0 0 3px 10px; }
-.msg .mb { position: relative; background: #fff; color: #0b0b0b; border-radius: 18px; padding: 9px 13px; max-width: 100%; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08); }
+.msg .mrow.mrow-user .mhead { margin: 0 10px 3px 0; }
+.msg .mb { position: relative; background: #fff; color: #0b0b0b; border-radius: 18px 18px 18px 6px; padding: 9px 13px; max-width: 100%; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08); }
+.msg .mrow.mrow-user .mb { border-radius: 18px 18px 6px 18px; }
 .msg .mb + .mb { margin-top: 6px; }
-.msg .mrow-reply { margin-top: 8px; }
-.msg .mb.mb-reply { background: var(--ink); color: var(--paper); font-size: 0.92em; }
+.msg .mrow-reply { margin-top: 10px; }
+.msg .mb.mb-reply { background: var(--ink); color: var(--paper); font-size: 0.92em; border-radius: 18px 18px 18px 6px; }
 .msg .mtxt { font-family: var(--mfont); font-size: 1em; line-height: 1.36; overflow-wrap: anywhere; white-space: pre-line; }
 .msg.compact { font-size: 13.5px; }
 .msg.compact .mb { padding: 7px 11px; }
 .msg.compact .mhead { font-size: 11px; margin-bottom: 2px; }
-.av { border-radius: 50%; flex-shrink: 0; display: grid; place-items: center; font-weight: 900; font-family: var(--display); box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.6); }
+.av { border-radius: 50%; flex-shrink: 0; display: grid; place-items: center; font-weight: 900; font-family: var(--display); box-shadow: 0 0 0 1.5px rgba(11, 11, 11, 0.18); }
+.av.av-brand { box-shadow: 0 0 0 2px var(--ink); }
 
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .chip { background: var(--ink); color: var(--paper); border-radius: 999px; padding: 6px 12px; font-family: var(--mono); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
@@ -295,16 +294,21 @@ img, video { display: block; max-width: 100%; }
 .footer-links a { color: var(--ink); font-weight: 600; text-decoration: none; }
 .footer-links a:hover { text-decoration: underline; text-underline-offset: 3px; }
 
-/* ---------- share card studio ---------- */
+/* ---------- share card studio (sec-a-boys-wrapped vertical reel + overlaid rail) ---------- */
 .studio { display: flex; flex-direction: column; gap: 12px; min-height: 0; min-width: 0; }
-.studio.compact { flex: 1; position: relative; margin-top: -8px; gap: 0; }
-.studio.compact.compact-row { flex-direction: row; align-items: center; gap: 10px; padding: 4px 0; }
+.studio.compact { flex: 1; position: relative; margin-top: -18px; gap: 0; }
 .studio .fit { display: grid; place-items: center; min-height: 0; min-width: 0; cursor: zoom-in; }
 .studio.compact .fit { flex: 1; width: 100%; height: 100%; }
-.studio .cstrip { flex: 1; min-height: 0; min-width: 0; height: 100%; position: relative; display: grid; place-items: center; }
-.studio.compact .smsg { position: absolute; left: 0; right: 0; bottom: 4%; text-align: center; pointer-events: none; z-index: 4; }
+.studio .cstrip { flex: 1; min-height: 0; min-width: 0; height: 100%; position: relative; overflow: hidden; touch-action: none;
+  -webkit-mask-image: linear-gradient(transparent, #000 7%, #000 93%, transparent); mask-image: linear-gradient(transparent, #000 7%, #000 93%, transparent); }
+.studio .creel { position: absolute; inset: 0; display: grid; place-items: center; }
+.studio .creel-slot { position: absolute; display: grid; place-items: center; }
+.studio .creel-slot.active { z-index: 2; cursor: zoom-in; }
+.studio .creel-slot.peek { z-index: 1; cursor: pointer; }
+.studio.compact .smsg { position: absolute; left: 0; right: 0; bottom: 8%; text-align: center; pointer-events: none; z-index: 5; }
 .studio.compact .smsg:not(:empty) { margin: 0 auto; width: fit-content; padding: 8px 14px; border-radius: 999px; background: var(--ink); color: var(--paper); border: 1.5px solid var(--lime); }
-.studio .rail.rail-side { position: relative; z-index: 3; flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 12px; align-self: flex-end; padding-bottom: 14px; }
+.studio .rail { position: absolute; z-index: 4; left: calc(50% + var(--cw, 256px) / 2 + 6px); translate: -50% 0; bottom: calc((100% - var(--ch, 455px)) / 2 + 14px);
+  display: flex; flex-direction: column; align-items: center; gap: 12px; }
 .rbtn { display: flex; flex-direction: column; align-items: center; gap: 5px; border: 0; padding: 0; background: none; color: inherit; text-decoration: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .rbtn .rico { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; color: var(--paper); background: rgba(11,11,11,.68);
   -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); border: 1.5px solid rgba(255,255,255,.28); box-shadow: 0 4px 14px rgba(0,0,0,.25); transition: transform .15s var(--ease), background-color .15s; }
@@ -344,8 +348,8 @@ img, video { display: block; max-width: 100%; }
 /* cards (360px layout, exported at 3x = 1080px) */
 .cv-root { position: relative; }
 .cv { position: absolute; inset: 0; overflow: hidden; display: flex; flex-direction: column; padding: 26px; font-family: var(--text); }
-.cv .row { display: flex; justify-content: space-between; gap: 10px; align-items: center; font-size: 10.5px; }
-.cv-brand { display: inline-flex; align-items: center; gap: 5px; }
+.cv .row { display: flex; justify-content: space-between; gap: 10px; align-items: center; font-size: 10.5px; white-space: nowrap; }
+.cv-brand { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 .cv .grow { flex: 1; }
 .cv .nm { line-height: 0.92; }
 .cv .deco { position: absolute; width: 96px; height: 96px; border-radius: 22px; box-shadow: 6px 6px 0 #0b0b0b; }
