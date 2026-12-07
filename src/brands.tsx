@@ -1,122 +1,46 @@
-import { useId, type CSSProperties, type ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import type { ChatbotId } from "./schema";
-
-export type SurfaceKey = "bgDark" | "bgLight" | "primary" | "soft" | "pop";
 
 export type BrandTheme = {
   id: ChatbotId;
   name: string;
   wordmark: string;
   edition: string;
-  ink: string;
-  paper: string;
-  bgDark: string;
-  bgLight: string;
-  primary: string;
-  soft: string;
-  pop: string;
-  accentOnDark: string;
-  introGradient: string;
+  introBgColor: string;
+  gradient: string;
+  accent: string;
   glow: string;
-  posterNames: [string, string, string];
-  bentoNames: [string, string, string];
   Logo: ({ size, monochrome }: { size?: number; monochrome?: boolean }) => ReactNode;
   IntroBackdrop: () => ReactNode;
 };
 
-/* ---------- WCAG 2.1 contrast helpers (6-digit hex only) ---------- */
+/* ---------- WCAG contrast helper for Story & Card ---------- */
 
 function linearize(c: number): number {
   const s = c / 255;
   return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
 }
 
-export function relativeLuminance(hex: string): number {
+export function fgFor(hex: string, ink = "#0B0B0B", paper = "#F6F4EE"): string {
   const h = hex.replace("#", "").trim();
-  if (h.length !== 6) return 0;
-  const r = parseInt(h.slice(0, 2), 16);
-  const g = parseInt(h.slice(2, 4), 16);
-  const b = parseInt(h.slice(4, 6), 16);
-  if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) return 0;
-  return 0.2126 * linearize(r) + 0.7152 * linearize(g) + 0.0722 * linearize(b);
+  if (h.length !== 6) return paper;
+  const lum = (code: string) => {
+    const x = code.replace("#", "");
+    return (
+      0.2126 * linearize(parseInt(x.slice(0, 2), 16)) +
+      0.7152 * linearize(parseInt(x.slice(2, 4), 16)) +
+      0.0722 * linearize(parseInt(x.slice(4, 6), 16))
+    );
+  };
+  const bgL = lum(h);
+  const inkL = lum(ink);
+  const paperL = lum(paper);
+  const crInk = (Math.max(bgL, inkL) + 0.05) / (Math.min(bgL, inkL) + 0.05);
+  const crPaper = (Math.max(bgL, paperL) + 0.05) / (Math.min(bgL, paperL) + 0.05);
+  return crInk >= crPaper ? ink : paper;
 }
 
-export function contrastRatio(hexA: string, hexB: string): number {
-  const la = relativeLuminance(hexA);
-  const lb = relativeLuminance(hexB);
-  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
-}
-
-export function fgFor(bgHex: string, ink = "#0B0B0B", paper = "#F6F4EE"): string {
-  return contrastRatio(bgHex, ink) >= contrastRatio(bgHex, paper) ? ink : paper;
-}
-
-export function pickAccessibleColor(bgHex: string, candidates: string[], fallback: string, minRatio = 4.5): string {
-  for (const c of candidates) {
-    if (contrastRatio(bgHex, c) >= minRatio) return c;
-  }
-  return fallback;
-}
-
-export type SlideVisualTheme = {
-  bg: string;
-  fg: string;
-  accent: string;
-  cardBg: string;
-  cardFg: string;
-  barTop: string;
-  vars: CSSProperties;
-};
-
-export function buildSlideTheme(brand: BrandTheme, surface: SurfaceKey): SlideVisualTheme {
-  const bg = brand[surface];
-  const fg = fgFor(bg, brand.ink, brand.paper);
-  const isDark = fg === brand.paper;
-  const accent = pickAccessibleColor(
-    bg,
-    isDark
-      ? [brand.accentOnDark, brand.soft, brand.paper]
-      : [brand.primary, brand.bgDark, brand.ink],
-    fg,
-    4.5,
-  );
-  const cardBg = isDark ? brand.bgLight : brand.bgDark;
-  const cardFg = fgFor(cardBg, brand.ink, brand.paper);
-  const barTop = isDark ? accent : fg;
-
-  const vars = {
-    "--s-bg": bg,
-    "--s-fg": fg,
-    "--s-accent": accent,
-    "--s-card": cardBg,
-    "--s-card-fg": cardFg,
-    "--s-bar": isDark ? "rgba(255, 255, 255, 0.22)" : "rgba(11, 11, 11, 0.18)",
-    "--s-bar-top": barTop,
-    "--s-pill-bg": isDark ? "rgba(255, 255, 255, 0.1)" : "rgba(11, 11, 11, 0.08)",
-    "--s-pill-border": isDark ? "rgba(255, 255, 255, 0.26)" : "rgba(11, 11, 11, 0.24)",
-  } as CSSProperties;
-
-  return { bg, fg, accent, cardBg, cardFg, barTop, vars };
-}
-
-export function brandMeVars(brand: BrandTheme): CSSProperties {
-  const primaryFg = fgFor(brand.primary, brand.ink, brand.paper);
-  const popFg = fgFor(brand.pop, brand.ink, brand.paper);
-  return {
-    "--b-ink": brand.ink,
-    "--b-paper": brand.paper,
-    "--b-dark": brand.bgDark,
-    "--b-light": brand.bgLight,
-    "--b-primary": brand.primary,
-    "--b-primary-fg": primaryFg,
-    "--b-soft": brand.soft,
-    "--b-pop": brand.pop,
-    "--b-pop-fg": popFg,
-    "--b-accent": brand.accentOnDark,
-  } as CSSProperties;
-}
-
-/* ---------- Authentic vector logos (useId() safe for snapdom PNG export) ---------- */
+/* ---------- Authentic vector logos (ChatGPT, Claude, Gemini) ---------- */
 
 const ChatGPTLogo = ({ size = 44 }: { size?: number; monochrome?: boolean }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden>
@@ -127,7 +51,6 @@ const ChatGPTLogo = ({ size = 44 }: { size?: number; monochrome?: boolean }) => 
   </svg>
 );
 
-/** Asymmetric Claude sunburst spark mark (12 tapered organic rays). */
 const ClaudeLogo = ({ size = 44, monochrome }: { size?: number; monochrome?: boolean }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden>
     <path
@@ -137,7 +60,6 @@ const ClaudeLogo = ({ size = 44, monochrome }: { size?: number; monochrome?: boo
   </svg>
 );
 
-/** Official 4-point curved Gemini sparkle with multi-color gradient (unique per instance via useId). */
 const GeminiLogo = ({ size = 44, monochrome }: { size?: number; monochrome?: boolean }) => {
   const gradId = useId();
   return (
@@ -146,7 +68,7 @@ const GeminiLogo = ({ size = 44, monochrome }: { size?: number; monochrome?: boo
         <defs>
           <linearGradient id={gradId} x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
             <stop offset="0%" stopColor="#4285F4" />
-            <stop offset="52%" stopColor="#9B72CB" />
+            <stop offset="50%" stopColor="#9B72CB" />
             <stop offset="100%" stopColor="#EA4335" />
           </linearGradient>
         </defs>
@@ -169,34 +91,33 @@ const OtherAiLogo = ({ size = 44 }: { size?: number; monochrome?: boolean }) => 
   </svg>
 );
 
-/* ---------- Logo-inspired geometric intro backdrops ---------- */
+/* ---------- Logo-inspired Slide 01 intro backdrops ---------- */
 
 function ChatGPTIntroBackdrop() {
-  const gradA = useId();
-  const gradB = useId();
+  const gA = useId();
+  const gB = useId();
   return (
     <svg className="ibg-svg" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice" aria-hidden>
       <defs>
-        <radialGradient id={gradA} cx="80%" cy="22%" r="60%">
-          <stop offset="0%" stopColor="#10A37F" stopOpacity="0.42" />
-          <stop offset="100%" stopColor="#0D0D0D" stopOpacity="0" />
+        <radialGradient id={gA} cx="78%" cy="22%" r="60%">
+          <stop offset="0%" stopColor="#10A37F" stopOpacity="0.46" />
+          <stop offset="100%" stopColor="#060A09" stopOpacity="0" />
         </radialGradient>
-        <radialGradient id={gradB} cx="18%" cy="84%" r="55%">
-          <stop offset="0%" stopColor="#34D399" stopOpacity="0.22" />
-          <stop offset="100%" stopColor="#0D0D0D" stopOpacity="0" />
+        <radialGradient id={gB} cx="20%" cy="82%" r="58%">
+          <stop offset="0%" stopColor="#34D399" stopOpacity="0.26" />
+          <stop offset="100%" stopColor="#060A09" stopOpacity="0" />
         </radialGradient>
       </defs>
-      <rect width="390" height="844" fill="#0D0D0D" />
-      <rect width="390" height="844" fill={`url(#${gradA})`} />
-      <rect width="390" height="844" fill={`url(#${gradB})`} />
-      {/* Interwoven OpenAI 6-petal geometric rings */}
-      <g transform="translate(268 560) rotate(14)" stroke="#34D399" strokeOpacity="0.16" strokeWidth="2" fill="none">
+      <rect width="390" height="844" fill="#060A09" />
+      <rect width="390" height="844" fill={`url(#${gA})`} />
+      <rect width="390" height="844" fill={`url(#${gB})`} />
+      <g transform="translate(268 560) rotate(14)" stroke="#34D399" strokeOpacity="0.18" strokeWidth="2" fill="none">
         {[0, 60, 120, 180, 240, 300].map((deg) => (
           <g key={deg} transform={`rotate(${deg})`}>
             <rect x="-52" y="-175" width="104" height="196" rx="52" />
           </g>
         ))}
-        <polygon points="0,-54 47,-27 47,27 0,54 -47,27 -47,-27" stroke="#10A37F" strokeOpacity="0.34" strokeWidth="2.4" />
+        <polygon points="0,-54 47,-27 47,27 0,54 -47,27 -47,-27" stroke="#10A37F" strokeOpacity="0.38" strokeWidth="2.4" />
       </g>
     </svg>
   );
@@ -209,20 +130,19 @@ function ClaudeIntroBackdrop() {
   return (
     <svg className="ibg-svg" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice" aria-hidden>
       <defs>
-        <radialGradient id={glowA} cx="76%" cy="68%" r="62%">
-          <stop offset="0%" stopColor="#D97757" stopOpacity="0.45" />
-          <stop offset="65%" stopColor="#9E3F22" stopOpacity="0.14" />
-          <stop offset="100%" stopColor="#141413" stopOpacity="0" />
+        <radialGradient id={glowA} cx="76%" cy="68%" r="64%">
+          <stop offset="0%" stopColor="#D97757" stopOpacity="0.52" />
+          <stop offset="65%" stopColor="#9E3F22" stopOpacity="0.16" />
+          <stop offset="100%" stopColor="#0D0907" stopOpacity="0" />
         </radialGradient>
         <radialGradient id={glowB} cx="16%" cy="18%" r="48%">
-          <stop offset="0%" stopColor="#FAF9F5" stopOpacity="0.1" />
-          <stop offset="100%" stopColor="#141413" stopOpacity="0" />
+          <stop offset="0%" stopColor="#FAF9F5" stopOpacity="0.12" />
+          <stop offset="100%" stopColor="#0D0907" stopOpacity="0" />
         </radialGradient>
       </defs>
-      <rect width="390" height="844" fill="#141413" />
+      <rect width="390" height="844" fill="#0D0907" />
       <rect width="390" height="844" fill={`url(#${glowA})`} />
       <rect width="390" height="844" fill={`url(#${glowB})`} />
-      {/* Asymmetric Anthropic terracotta sunburst rays */}
       <g transform="translate(292 610)">
         {rayAngles.map((deg, idx) => {
           const len = idx % 2 === 0 ? 320 : 250;
@@ -233,11 +153,11 @@ function ClaudeIntroBackdrop() {
               d={`M ${-w * 0.35} 0 L ${-w * 0.55} ${-len} Q 0 ${-len - 12} ${w * 0.55} ${-len} L ${w * 0.35} 0 Z`}
               transform={`rotate(${deg})`}
               fill="#D97757"
-              fillOpacity={idx % 2 === 0 ? 0.2 : 0.12}
+              fillOpacity={idx % 2 === 0 ? 0.22 : 0.13}
             />
           );
         })}
-        <circle cx="0" cy="0" r="34" fill="#D97757" fillOpacity="0.28" />
+        <circle cx="0" cy="0" r="34" fill="#D97757" fillOpacity="0.3" />
       </g>
     </svg>
   );
@@ -250,45 +170,44 @@ function GeminiIntroBackdrop() {
   return (
     <svg className="ibg-svg" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice" aria-hidden>
       <defs>
-        <radialGradient id={gBlue} cx="75%" cy="24%" r="58%">
-          <stop offset="0%" stopColor="#4285F4" stopOpacity="0.46" />
-          <stop offset="100%" stopColor="#0B1020" stopOpacity="0" />
+        <radialGradient id={gBlue} cx="76%" cy="24%" r="60%">
+          <stop offset="0%" stopColor="#4285F4" stopOpacity="0.52" />
+          <stop offset="100%" stopColor="#060914" stopOpacity="0" />
         </radialGradient>
-        <radialGradient id={gCoral} cx="20%" cy="76%" r="56%">
-          <stop offset="0%" stopColor="#9B72CB" stopOpacity="0.34" />
-          <stop offset="60%" stopColor="#EA4335" stopOpacity="0.16" />
-          <stop offset="100%" stopColor="#0B1020" stopOpacity="0" />
+        <radialGradient id={gCoral} cx="20%" cy="76%" r="58%">
+          <stop offset="0%" stopColor="#9B72CB" stopOpacity="0.38" />
+          <stop offset="60%" stopColor="#EA4335" stopOpacity="0.18" />
+          <stop offset="100%" stopColor="#060914" stopOpacity="0" />
         </radialGradient>
         <radialGradient id={gGold} cx="84%" cy="84%" r="44%">
-          <stop offset="0%" stopColor="#FBBC05" stopOpacity="0.2" />
-          <stop offset="100%" stopColor="#0B1020" stopOpacity="0" />
+          <stop offset="0%" stopColor="#FBBC05" stopOpacity="0.22" />
+          <stop offset="100%" stopColor="#060914" stopOpacity="0" />
         </radialGradient>
       </defs>
-      <rect width="390" height="844" fill="#0B1020" />
+      <rect width="390" height="844" fill="#060914" />
       <rect width="390" height="844" fill={`url(#${gBlue})`} />
       <rect width="390" height="844" fill={`url(#${gCoral})`} />
       <rect width="390" height="844" fill={`url(#${gGold})`} />
-      {/* Layered Gemini 4-point sparkles */}
       <g transform="translate(274 580)">
         <path
           d="M0 -210 C8 -88 88 -8 210 0 C88 8 8 88 0 210 C-8 88 -88 8 -210 0 C-88 -8 -8 -88 0 -210 Z"
           fill="#4285F4"
-          fillOpacity="0.18"
+          fillOpacity="0.2"
           stroke="#8AB4F8"
-          strokeOpacity="0.3"
+          strokeOpacity="0.32"
           strokeWidth="1.5"
         />
         <path
           d="M0 -116 C5 -48 48 -5 116 0 C48 5 5 48 0 116 C-5 48 -48 5 -116 0 C-48 -5 -5 -48 0 -116 Z"
           fill="#9B72CB"
-          fillOpacity="0.2"
+          fillOpacity="0.24"
         />
       </g>
       <path
         transform="translate(88 640)"
         d="M0 -54 C2 -22 22 -2 54 0 C22 2 2 22 0 54 C-2 22 -22 2 -54 0 C-22 -2 -2 -22 0 -54 Z"
         fill="#FBBC05"
-        fillOpacity="0.24"
+        fillOpacity="0.26"
       />
     </svg>
   );
@@ -300,48 +219,26 @@ function OtherIntroBackdrop() {
     <svg className="ibg-svg" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice" aria-hidden>
       <defs>
         <radialGradient id={g1} cx="78%" cy="28%" r="60%">
-          <stop offset="0%" stopColor="#2E3BFF" stopOpacity="0.38" />
-          <stop offset="100%" stopColor="#0B0B0B" stopOpacity="0" />
+          <stop offset="0%" stopColor="#E41C22" stopOpacity="0.42" />
+          <stop offset="100%" stopColor="#060607" stopOpacity="0" />
         </radialGradient>
       </defs>
-      <rect width="390" height="844" fill="#0B0B0B" />
+      <rect width="390" height="844" fill="#060607" />
       <rect width="390" height="844" fill={`url(#${g1})`} />
-      <rect
-        x="150"
-        y="460"
-        width="240"
-        height="240"
-        rx="48"
-        transform="rotate(-14 270 580)"
-        fill="none"
-        stroke="#D4FF3F"
-        strokeOpacity="0.2"
-        strokeWidth="2.5"
-      />
     </svg>
   );
 }
-
-/* ---------- Verified WCAG AA (>= 4.94:1) brand theme definitions ---------- */
 
 export const BRAND_THEMES: Record<ChatbotId, BrandTheme> = {
   chatgpt: {
     id: "chatgpt",
     name: "ChatGPT",
     wordmark: "CHATGPT",
-    edition: "ChatGPT Edition",
-    ink: "#0D0D0D",
-    paper: "#F7F7F5",
-    bgDark: "#0D0D0D",
-    bgLight: "#F7F7F5",
-    primary: "#0B7A5E",
-    soft: "#C9F0E3",
-    pop: "#10A37F",
-    accentOnDark: "#34D399",
-    introGradient: "linear-gradient(100deg, #10A37F, #34D399 78%)",
-    glow: "rgba(16, 163, 127, 0.36)",
-    posterNames: ["OpenAI Emerald", "Obsidian", "Paper Print"],
-    bentoNames: ["Emerald Grid", "Dark Mode", "Light Print"],
+    edition: "The ChatGPT Edition",
+    introBgColor: "#060A09",
+    gradient: "linear-gradient(100deg, #10A37F, #5EFCE8 80%)",
+    accent: "#34D399",
+    glow: "rgba(16, 163, 127, 0.42)",
     Logo: ChatGPTLogo,
     IntroBackdrop: ChatGPTIntroBackdrop,
   },
@@ -349,19 +246,11 @@ export const BRAND_THEMES: Record<ChatbotId, BrandTheme> = {
     id: "claude",
     name: "Claude",
     wordmark: "CLAUDE",
-    edition: "Claude Edition",
-    ink: "#141413",
-    paper: "#FAF9F5",
-    bgDark: "#141413",
-    bgLight: "#FAF9F5",
-    primary: "#D97757",
-    soft: "#EFE7DA",
-    pop: "#9E3F22",
-    accentOnDark: "#E59578",
-    introGradient: "linear-gradient(100deg, #D97757, #F0B699 82%)",
-    glow: "rgba(217, 119, 87, 0.38)",
-    posterNames: ["Terracotta", "Warm Charcoal", "Anthropic Cream"],
-    bentoNames: ["Anthropic Cream", "Warm Ink", "Clay Grid"],
+    edition: "The Claude Edition",
+    introBgColor: "#0D0907",
+    gradient: "linear-gradient(100deg, #D97757, #F5C7A9 82%)",
+    accent: "#D97757",
+    glow: "rgba(217, 119, 87, 0.44)",
     Logo: ClaudeLogo,
     IntroBackdrop: ClaudeIntroBackdrop,
   },
@@ -369,19 +258,11 @@ export const BRAND_THEMES: Record<ChatbotId, BrandTheme> = {
     id: "gemini",
     name: "Gemini",
     wordmark: "GEMINI",
-    edition: "Gemini Edition",
-    ink: "#0B1020",
-    paper: "#F4F7FF",
-    bgDark: "#0B1020",
-    bgLight: "#F4F7FF",
-    primary: "#1E5ED8",
-    soft: "#DCE8FF",
-    pop: "#FBBC05",
-    accentOnDark: "#8AB4F8",
-    introGradient: "linear-gradient(100deg, #4285F4, #9B72CB 52%, #EA4335 96%)",
-    glow: "rgba(66, 133, 244, 0.42)",
-    posterNames: ["Google Blue", "Starlight Night", "Solar Spark"],
-    bentoNames: ["Starlight Grid", "Cloud Paper", "Google Pop"],
+    edition: "The Gemini Edition",
+    introBgColor: "#060914",
+    gradient: "linear-gradient(100deg, #4285F4, #B48CFF 50%, #EA4335 92%)",
+    accent: "#8AB4F8",
+    glow: "rgba(66, 133, 244, 0.45)",
     Logo: GeminiLogo,
     IntroBackdrop: GeminiIntroBackdrop,
   },
@@ -389,19 +270,11 @@ export const BRAND_THEMES: Record<ChatbotId, BrandTheme> = {
     id: "other",
     name: "Your AI",
     wordmark: "AI WRAPPED",
-    edition: "2026 Edition",
-    ink: "#0B0B0B",
-    paper: "#F6F4EE",
-    bgDark: "#0B0B0B",
-    bgLight: "#F6F4EE",
-    primary: "#2E3BFF",
-    soft: "#E8E4D8",
-    pop: "#D4FF3F",
-    accentOnDark: "#D4FF3F",
-    introGradient: "linear-gradient(100deg, #D4FF3F, #86EFAC 80%)",
-    glow: "rgba(46, 59, 255, 0.36)",
-    posterNames: ["Lime", "Ink", "Cobalt"],
-    bentoNames: ["Ink Grid", "Paper Grid", "Cobalt Grid"],
+    edition: "The 2026 Edition",
+    introBgColor: "#060607",
+    gradient: "linear-gradient(100deg, #FF3B30, #FF9F43 72%)",
+    accent: "#FF7B47",
+    glow: "rgba(228, 28, 34, 0.44)",
     Logo: OtherAiLogo,
     IntroBackdrop: OtherIntroBackdrop,
   },

@@ -20,10 +20,6 @@ function makeId(): string {
   return `aw-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 9)}`;
 }
 
-/**
- * Safely migrate any stored v1.2 or v2.0 record into a valid v2.0 SubmissionRecord.
- * Drops legacy sample records (is_sample === true) and malformed entries.
- */
 export function migrateRecord(raw: unknown): SubmissionRecord | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const obj = raw as Record<string, unknown>;
@@ -232,7 +228,7 @@ export function exportVaultCsv(records: SubmissionRecord[]): string {
       d.usage.recent_chats_seen,
       d.usage.recent_window_days,
       d.usage.avg_user_prompts_per_chat,
-      d.usage.cadence,
+      cal.effectiveCadence,
       d.usage.session_depth,
       d.usage.peak_time,
       d.usage.busiest_month,

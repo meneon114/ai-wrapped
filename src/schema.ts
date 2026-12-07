@@ -1,8 +1,7 @@
 export const CURRENT_YEAR = 2026;
-export const SCHEMA_VERSION = "2.0";
+export const SCHEMA_VERSION = "2.1";
 
 export type ChatbotId = "chatgpt" | "claude" | "gemini" | "other";
-export type PrimaryChatbotId = "chatgpt" | "claude" | "gemini";
 export type PlanTier = "free" | "paid" | "team_enterprise" | "unknown";
 export type Coverage = "full_year" | "most_of_year" | "recent_months" | "memory_only" | "almost_none";
 export type Cadence = "multiple_daily" | "daily" | "few_times_week" | "weekly" | "occasional" | "unknown";
@@ -26,9 +25,15 @@ export type PromptReceipt = {
   month: string;
 };
 
-export type WrappedBadge = {
+export type ExchangeTurn = {
+  who: "user" | "ai";
+  text: string;
+};
+
+export type WrappedAward = {
   title: string;
-  proof: string;
+  stat: string;
+  receipt: string;
 };
 
 export type ResearchSignals = {
@@ -79,6 +84,7 @@ export type WrappedPayload = {
   };
   topics: {
     top_topics: TopicItem[];
+    things_you_built_or_chased: string[];
     weirdest_rabbit_hole: string;
     eras: {
       q1: string;
@@ -92,19 +98,21 @@ export type WrappedPayload = {
     observed_swear_hits: number;
     top_swear_word: string | null;
     pet_peeves: string[];
+    talking_habits: string[];
     politeness_score: number | null;
     says_please_thanks: PleaseFreq;
     apologized_to_ai: SimpleFreq;
     pushed_back: SimpleFreq;
   };
+  classic_exchange: ExchangeTurn[];
   receipts: PromptReceipt[];
   identity: {
     persona: string;
     emoji: string;
-    one_liner: string;
+    roast: string;
     dynamic: string;
     contrast: { smartest: string; wildest: string } | null;
-    badges: WrappedBadge[];
+    awards: WrappedAward[];
   };
   research: ResearchSignals;
 };
@@ -127,13 +135,8 @@ export type CalibratedStats = {
   canClaimZeroSwears: boolean;
   isRough: boolean;
   spanCalendarDays: number;
+  effectiveCadence: Cadence;
 };
-
-export const PRIMARY_CHATBOTS: { id: PrimaryChatbotId; label: string }[] = [
-  { id: "chatgpt", label: "ChatGPT" },
-  { id: "claude", label: "Claude" },
-  { id: "gemini", label: "Gemini" },
-];
 
 export const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 export const MONTHS_LONG = [
@@ -264,7 +267,6 @@ export function planShortLabel(tier: PlanTier, note?: string | null): string {
   return PLAN_LABELS[tier] || "";
 }
 
-/** Detect robotic placeholders like "Insufficient historical evidence", "No data", "N/A". */
 export function isRealEra(text: string | null | undefined): boolean {
   if (!text) return false;
   const s = text.trim().toLowerCase();
@@ -320,7 +322,7 @@ export function pickTopCardMetrics(d: WrappedPayload, stats: CalibratedStats): C
     out.push({
       big: `~${fmt(stats.estPrompts)}`,
       label: "prompts sent",
-      sub: stats.estChats ? `across ~${fmt(stats.estChats)} chats` : CADENCE_LABEL[d.usage.cadence],
+      sub: stats.estChats ? `across ~${fmt(stats.estChats)} chats` : CADENCE_LABEL[stats.effectiveCadence],
     });
   }
 
@@ -351,14 +353,6 @@ export function pickTopCardMetrics(d: WrappedPayload, stats: CalibratedStats): C
       big: MONTHS[d.usage.busiest_month - 1].toUpperCase(),
       label: "peak month",
       sub: MONTHS_LONG[d.usage.busiest_month - 1],
-    });
-  }
-
-  if (out.length < 3 && stats.estSwears === 0) {
-    out.push({
-      big: "0",
-      label: "swears found",
-      sub: "too polite",
     });
   }
 

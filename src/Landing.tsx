@@ -1,12 +1,10 @@
 import { useMemo, useRef, useState } from "react";
-import { BRAND_THEMES } from "./brands";
 import { parseWrappedJson, peekMetaFromRaw } from "./parser";
 import { REPAIR_PROMPT, WRAPPED_PROMPT } from "./prompt";
 import { recordSubmission } from "./research";
 import {
   CURRENT_YEAR,
   PLAN_LABELS,
-  PRIMARY_CHATBOTS,
   chatbotLabel,
   type SubmissionRecord,
 } from "./schema";
@@ -48,13 +46,13 @@ function YearHeat() {
 const HABIT_TAGS = [
   "FIX THIS ERROR",
   "MAKE IT SHORTER",
-  "SORRY MY BAD",
-  "EXPLAIN LIKE I'M 5",
+  "REWRITE THIS",
+  "CHECK MY MATH",
   "ARE YOU SURE?",
   "WAIT TRY AGAIN",
-  "DON'T APOLOGIZE JUST FIX IT",
+  "EXPLAIN LIKE I'M 5",
+  "SORRY MY BAD",
   "ONE MORE QUESTION",
-  "SUMMARIZE THIS",
   "WHY DOES THIS BREAK",
 ];
 
@@ -117,11 +115,11 @@ export function Landing({
     onUnwrap(rec);
   };
 
-  const teaserCards = [
-    { bg: "#141413", fg: "#FAF9F5", k: "Claude", v: "~140h", s: "hours together" },
-    { bg: "#1E5ED8", fg: "#F4F7FF", k: "Gemini", v: "2 AM", s: "peak hour" },
-    { bg: "#D97757", fg: "#141413", k: "Manners", v: "0", s: "swears found" },
-    { bg: "#0B7A5E", fg: "#F7F7F5", k: "ChatGPT", v: "~1.9k", s: "prompts in 2026" },
+  const cards = [
+    { bg: "var(--cobalt)", fg: "var(--paper)", k: "Awards", v: "3", s: "nobody voted, your chats decided" },
+    { bg: "var(--tangerine)", fg: "var(--ink)", k: "Swears", v: "14", s: "and zero apologies" },
+    { bg: "var(--ink)", fg: "var(--lime)", k: "Peak hour", v: "2AM", s: "when the real questions hit" },
+    { bg: "var(--pink)", fg: "var(--ink)", k: "Prompts", v: "~1.9k", s: "and counting" },
   ];
 
   return (
@@ -134,11 +132,11 @@ export function Landing({
           </a>
           {saved ? (
             <a href="#/story" className="navcta label">
-              My Wrapped <Arrow size={14} />
+              Play <Arrow size={14} />
             </a>
           ) : (
             <button type="button" className="navcta label" onClick={scrollToStudio}>
-              Start <Arrow size={14} />
+              Play <Arrow size={14} />
             </button>
           )}
         </div>
@@ -146,15 +144,15 @@ export function Landing({
 
       <main className="wrap lhero">
         <div className="lcopy">
-          <div className="label kicker">CHATGPT · CLAUDE · GEMINI · {CURRENT_YEAR}</div>
+          <div className="label kicker">AI WRAPPED · {CURRENT_YEAR}</div>
           <h1 className="display">
-            Your year
+            One year.
             <br />
-            with AI.
+            Zero filter.
           </h1>
           <p className="lead">
-            Hours spent, prompts sent, swear count, pet peeves, and the real questions you asked in{" "}
-            <b>{CURRENT_YEAR}</b>. Copy one universal prompt, paste the reply, and unwrap your story.
+            Every 2 AM panic prompt, argument with a bot, weird rabbit hole and apology to software from{" "}
+            <b>{CURRENT_YEAR}</b>, packed into one story. Your own card waits at the end.
           </p>
           <div className="lctas">
             <button type="button" className="btn big" onClick={scrollToStudio}>
@@ -162,33 +160,15 @@ export function Landing({
             </button>
             {saved && (
               <a href="#/story" className="btn ghost big2">
-                Open my Wrapped
+                Skip to my story
               </a>
             )}
           </div>
-          <div className="bot-strip" aria-label="Supported chatbots">
-            {PRIMARY_CHATBOTS.map((b) => {
-              const theme = BRAND_THEMES[b.id];
-              const BrandLogo = theme.Logo;
-              return (
-                <span key={b.id} className="bot-badge">
-                  <span className="bot-badge-ico" style={{ background: theme.bgDark, color: theme.accentOnDark }}>
-                    <BrandLogo size={14} />
-                  </span>
-                  <span>{theme.name}</span>
-                </span>
-              );
-            })}
-          </div>
+          <div className="label hint">Takes about 3 minutes · tap to skip</div>
         </div>
 
-        <button
-          type="button"
-          className="fan"
-          onClick={scrollToStudio}
-          aria-label="Scroll to unwrap your 2026 AI story"
-        >
-          {teaserCards.map((c, i) => (
+        <button type="button" className="fan" onClick={scrollToStudio} aria-label="Start your 2026 AI Wrapped">
+          {cards.map((c, i) => (
             <div key={c.k} className={`mini m${i}`} style={{ background: c.bg, color: c.fg }}>
               <div className="bars">
                 <i />
@@ -211,13 +191,12 @@ export function Landing({
       <section ref={studioRef} id="unwrap" className="wrap studio-section" aria-labelledby="unwrap-heading">
         <div className="unwrap-grid">
           <div className="step-card step-one">
-            <div className="label step-tag">STEP 01 · COPY ONE PROMPT</div>
+            <div className="label step-tag">STEP 01 · COPY THE PROMPT</div>
             <h2 id="unwrap-heading" className="display step-h">
               Ask your AI for the receipts.
             </h2>
             <p className="step-copy">
-              Paste this into <b>ChatGPT, Claude, or Gemini</b> (or any AI with chat history). One prompt works
-              everywhere, scrubs personal info, and builds your theme automatically.
+              Paste this into <b>ChatGPT, Claude, or Gemini</b>, then drop the JSON reply on the right.
             </p>
             <div className="step-actions">
               <button type="button" className="btn lime copy-btn" onClick={copyPrompt}>
@@ -240,9 +219,7 @@ export function Landing({
                 {showPrompt ? "Hide prompt" : "View prompt"}
               </button>
             </div>
-            <div className="label step-tip">
-              Tip: Keep chat history or memory turned on in your AI's settings before pasting.
-            </div>
+            <div className="label step-tip">Tip: Make sure chat history or memory is turned on in settings.</div>
             {showPrompt && (
               <pre className="prompt-preview" tabIndex={0}>
                 {WRAPPED_PROMPT}
@@ -251,15 +228,15 @@ export function Landing({
           </div>
 
           <form className="step-card step-two" onSubmit={handleSubmit}>
-            <div className="label step-tag">STEP 02 · PASTE &amp; UNWRAP</div>
-            <h2 className="display step-h">Drop the reply here.</h2>
+            <div className="label step-tag">STEP 02 · PASTE THE REPLY</div>
+            <h2 className="display step-h">Drop it here.</h2>
 
             <label className="paste-wrap">
-              <span className="label">AI JSON reply</span>
+              <span className="label">AI reply</span>
               <textarea
                 className="paste-area"
-                rows={8}
-                placeholder='Paste the entire reply from your AI (```json { ... } ```). We detect your chatbot and theme automatically.'
+                rows={7}
+                placeholder='Paste everything your AI returned (```json { ... } ```).'
                 value={rawJson}
                 onChange={(e) => {
                   setRawJson(e.target.value);
@@ -295,11 +272,10 @@ export function Landing({
             {limitedPrompt && (
               <div className="warn-box" role="status">
                 <div className="body" style={{ fontSize: 16 }}>
-                  Your AI said it could not see past {CURRENT_YEAR} chats.
+                  Your AI could not see past {CURRENT_YEAR} chats.
                 </div>
                 <p style={{ margin: "6px 0 12px", fontSize: 14, lineHeight: 1.45 }}>
-                  Check your settings (ChatGPT: Personalization &gt; Reference chat history; Claude: Capabilities &gt;
-                  Search past chats; Gemini: Gemini Apps Activity) and run the prompt again, or view what it found.
+                  Turn on chat history or memory in your AI settings and run the prompt again, or view what it found.
                 </p>
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
                   <button type="button" className="btn small-btn" onClick={() => onUnwrap(limitedPrompt)}>
@@ -311,7 +287,7 @@ export function Landing({
 
             <div className="submit-row">
               <button type="submit" className="btn big unwrap-go">
-                Unwrap my {CURRENT_YEAR} <Arrow />
+                Unwrap {CURRENT_YEAR} <Arrow />
               </button>
             </div>
           </form>
@@ -320,16 +296,16 @@ export function Landing({
 
       <section className="lstats wrap">
         <div>
-          <b className="display">20s</b>
-          <span>copy one prompt, paste the reply, unwrap on phone or desktop</span>
+          <b className="display">18+</b>
+          <span>slides of stats, quizzes, receipts and awards</span>
         </div>
         <div>
-          <b className="display">3 themes</b>
-          <span>logo-inspired themes for ChatGPT, Claude, and Gemini</span>
+          <b className="display">3 min</b>
+          <span>interactive story built from your real chats</span>
         </div>
         <div>
-          <b className="display">0 exports</b>
-          <span>no waiting on zip downloads, no logins, zero personal info</span>
+          <b className="display">1080px</b>
+          <span>poster and bento cards ready to post</span>
         </div>
       </section>
 
@@ -338,7 +314,7 @@ export function Landing({
           <div className="label" style={{ color: "var(--lime)" }}>
             Every day of {CURRENT_YEAR}
           </div>
-          <p className="sub">From January quick lookups to December debugging, see how you actually used AI.</p>
+          <p className="sub">One square per day. The brighter it is, the more you asked.</p>
           <YearHeat />
         </div>
         <div className="names" aria-hidden>
@@ -349,10 +325,10 @@ export function Landing({
       </section>
 
       <footer className="wrap footer footer-flex">
-        <span>AI Wrapped {CURRENT_YEAR} · ChatGPT, Claude, and Gemini.</span>
+        <span>AI Wrapped {CURRENT_YEAR}.</span>
         <span className="footer-links">
-          <a href="#/about">About &amp; Privacy</a>
-          <a href="#/research">Research Vault</a>
+          <a href="#/about">About</a>
+          <a href="#/research">Research</a>
         </span>
       </footer>
     </div>

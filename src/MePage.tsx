@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import { MotionConfig, motion, useInView, type Variants } from "motion/react";
-import { brandMeVars, getBrandTheme } from "./brands";
 import { calibrateWrapped } from "./calibrate";
 import { CardStudio } from "./Card";
 import { Logo } from "./Landing";
@@ -178,7 +177,6 @@ export function MePage({ sub }: { sub: SubmissionRecord | null }) {
   }
 
   const d = sub.data;
-  const brand = getBrandTheme(sub.detected_chatbot);
   const bot = chatbotLabel(sub.detected_chatbot, d.meta.chatbot_name);
   const plan = planShortLabel(sub.plan_tier, d.meta.plan_note);
   const pad2 = (n: number) => String(n).padStart(2, "0");
@@ -187,10 +185,10 @@ export function MePage({ sub }: { sub: SubmissionRecord | null }) {
     { id: "you", name: "You" },
     { id: "numbers", name: "Time & prompts" },
     { id: "when", name: "When you talked" },
-    { id: "topics", name: "Top topics" },
+    { id: "topics", name: "What you talked about" },
     { id: "manners", name: "Swears & manners" },
     { id: "habits", name: "How you prompt" },
-    ...(d.receipts.length ? [{ id: "receipts", name: "Prompt receipts" }] : []),
+    ...(d.receipts.length ? [{ id: "receipts", name: "Prompt Hall of Fame" }] : []),
     { id: "card", name: "Your share card" },
   ];
   const total = chapters.length;
@@ -220,7 +218,7 @@ export function MePage({ sub }: { sub: SubmissionRecord | null }) {
           ~<Num to={stats.estPrompts} />
         </>
       ),
-      s: stats.estChats ? `across ~${fmt(stats.estChats)} chats` : CADENCE_LABEL[v.cadence],
+      s: stats.estChats ? `across ~${fmt(stats.estChats)} chats` : CADENCE_LABEL[stats.effectiveCadence],
     });
   }
   if (stats.hasMetrics && stats.estActiveDays !== null) {
@@ -234,15 +232,11 @@ export function MePage({ sub }: { sub: SubmissionRecord | null }) {
       s: activeSpanLabel(d),
     });
   }
-  footprintRows.push({ k: "Sessions", v: DEPTH_LABEL[v.session_depth], s: CADENCE_LABEL[v.cadence] });
+  footprintRows.push({ k: "Sessions", v: DEPTH_LABEL[v.session_depth], s: CADENCE_LABEL[stats.effectiveCadence] });
   if (isKnown(v.peak_time)) {
     footprintRows.push({ k: "Peak hour", v: PEAK_TIME_LABEL[v.peak_time], s: COVERAGE_LABEL[d.meta.coverage] });
   } else if (langs.length) {
-    footprintRows.push({
-      k: "Languages",
-      v: langs.join(" · "),
-      s: isKnown(r.code_switching) ? `code-switching: ${r.code_switching}` : "detected languages",
-    });
+    footprintRows.push({ k: "Languages", v: langs.join(" · "), s: "detected languages" });
   }
 
   const realEras = [
@@ -288,7 +282,6 @@ export function MePage({ sub }: { sub: SubmissionRecord | null }) {
   if (DEPENDENCY_LABEL[r.dependency_style]) habitRows.push({ k: "Collaboration", v: DEPENDENCY_LABEL[r.dependency_style] });
   if (PUSHBACK_LABEL[r.pushback_level]) habitRows.push({ k: "Fact-checking", v: PUSHBACK_LABEL[r.pushback_level] });
   if (LITERACY_LABEL[r.ai_literacy]) habitRows.push({ k: "AI level", v: LITERACY_LABEL[r.ai_literacy] });
-  if (langs.length) habitRows.push({ k: "Languages", v: langs.join(" · ") });
 
   const stickerSub = isKnown(v.peak_time)
     ? `Peak: ${PEAK_TIME_LABEL[v.peak_time]}`
@@ -298,7 +291,7 @@ export function MePage({ sub }: { sub: SubmissionRecord | null }) {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="page me-page" style={brandMeVars(brand)}>
+      <div className="page me-page">
         <div className="me-top">
           <div className="me-bar">
             <a
@@ -337,13 +330,15 @@ export function MePage({ sub }: { sub: SubmissionRecord | null }) {
 
         <main>
           {/* 01 · You */}
-          <section ref={reg(0)} className="me-band me-intro t-dark" aria-label={d.identity.persona}>
+          <section ref={reg(0)} className="me-band me-intro t-ink" aria-label={d.identity.persona}>
+            <div className="me-tile a" aria-hidden />
+            <div className="me-tile b" aria-hidden />
             <div className="me-in me-hero-in">
               <div className="me-hero-text">
                 <motion.div className="me-pills" {...rise}>
                   <span className="label me-pill">01 / {pad2(total)}</span>
-                  <span className="label me-pill accent">{bot}</span>
-                  {plan && <span className="label me-pill">{plan}</span>}
+                  <span className="label me-pill lime">{bot}</span>
+                  {plan && <span className="label me-pill pink">{plan}</span>}
                   {d.meta.model_note && <span className="label me-pill">{d.meta.model_note}</span>}
                   <span className="label me-pill">{COVERAGE_LABEL[d.meta.coverage]}</span>
                 </motion.div>
@@ -354,7 +349,7 @@ export function MePage({ sub }: { sub: SubmissionRecord | null }) {
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.8, ease: EASE }}
                 >
-                  <FitText size="clamp(44px, 10vw, 92px)" lines={2}>
+                  <FitText size="clamp(44px, 10vw, 96px)" lines={2}>
                     {d.identity.persona}
                   </FitText>
                 </motion.h1>
@@ -368,11 +363,11 @@ export function MePage({ sub }: { sub: SubmissionRecord | null }) {
                   <div className="label">{stickerSub}</div>
                 </motion.div>
                 <motion.p className="me-line" {...rise}>
-                  {d.identity.one_liner}
+                  {d.identity.roast}
                 </motion.p>
                 <motion.div className="me-cta" {...rise}>
-                  <button className="btn accent-btn" onClick={toCard}>
-                    Get share card <Arrow dir="down" />
+                  <button className="btn lime" onClick={toCard}>
+                    Get your share card <Arrow dir="down" />
                   </button>
                   <a className="btn ghost" href="#/story">
                     Replay story <Arrow />
@@ -380,25 +375,26 @@ export function MePage({ sub }: { sub: SubmissionRecord | null }) {
                 </motion.div>
               </div>
 
-              <div className={`me-hero-side${d.identity.badges.length > 0 ? " with-sig" : ""}`}>
-                {d.identity.badges.length > 0 && (
+              <div className={`me-hero-side${d.identity.awards.length > 0 ? " with-sig" : ""}`}>
+                {d.identity.awards.length > 0 && (
                   <div className="me-awards">
                     <motion.div className="label me-sub" {...rise}>
-                      Your {d.year} badges
+                      Your {d.year} awards
                     </motion.div>
-                    {d.identity.badges.map((b, idx) => (
-                      <motion.div key={b.title} className="me-award" {...rise}>
+                    {d.identity.awards.map((a, idx) => (
+                      <motion.div key={a.title} className="me-award" {...rise}>
                         <span className={`me-medal p${idx + 1}`}>#{idx + 1}</span>
                         <div className="me-award-t">
-                          <div className="display">{b.title}</div>
+                          <div className="display">{a.title}</div>
+                          {a.receipt && <div className="me-award-l">{a.receipt}</div>}
                         </div>
-                        {b.proof && <div className="label me-award-s">{b.proof}</div>}
+                        {a.stat && <div className="label me-award-s">{a.stat}</div>}
                       </motion.div>
                     ))}
                   </div>
                 )}
                 <motion.div
-                  className={`me-sig${d.identity.badges.length ? " extra" : ""}`}
+                  className={`me-sig${d.identity.awards.length ? " extra" : ""}`}
                   initial={{ opacity: 0, rotate: 0, scale: 0.9 }}
                   animate={{ opacity: 1, rotate: -6, scale: 1 }}
                   transition={{ type: "spring", stiffness: 200, damping: 16, delay: 0.35 }}
@@ -416,13 +412,13 @@ export function MePage({ sub }: { sub: SubmissionRecord | null }) {
             ch={chapters[1]}
             n={2}
             total={total}
-            tone="primary"
-            kicker="Time & prompts"
-            title={CADENCE_LABEL[v.cadence] + "."}
+            tone="lime"
+            kicker="Your 2026 footprint"
+            title={CADENCE_LABEL[stats.effectiveCadence] + "."}
             refCb={reg(1)}
           >
             <motion.div className="me-hero-num" {...rise} style={{ containerType: "inline-size" }}>
-              <FitText className="display me-big" size="clamp(64px, 22cqw, 152px)" lines={1}>
+              <FitText className="display me-big" size="clamp(68px, 24cqw, 168px)" lines={1}>
                 {stats.hasMetrics && stats.estHours !== null ? (
                   <>
                     ~<Num to={stats.estHours} />h
@@ -433,7 +429,7 @@ export function MePage({ sub }: { sub: SubmissionRecord | null }) {
               </FitText>
               <div className="label">
                 {stats.hasMetrics
-                  ? `estimated time spent in ${d.year} (${activeSpanLabel(d)})`
+                  ? `estimated hours spent in ${d.year} (${activeSpanLabel(d)})`
                   : "limited history available for annual totals"}
               </div>
             </motion.div>
@@ -450,9 +446,9 @@ export function MePage({ sub }: { sub: SubmissionRecord | null }) {
             ch={chapters[2]}
             n={3}
             total={total}
-            tone="soft"
+            tone="cobalt"
             kicker="When you talked"
-            title={v.busiest_month ? `${MONTHS_LONG[v.busiest_month - 1]} was peak.` : "Steady all year."}
+            title={v.busiest_month ? `${MONTHS_LONG[v.busiest_month - 1]} was peak.` : "Steady momentum."}
             refCb={reg(2)}
           >
             {hasGoodMonthChart ? (
@@ -486,7 +482,7 @@ export function MePage({ sub }: { sub: SubmissionRecord | null }) {
 
             <div className="me-rows">
               {hasGoodMonthChart && v.busiest_reason && (
-                <Row stack k="Why it peaked" v={v.busiest_month ? MONTHS_LONG[v.busiest_month - 1] : "Peak"} s={v.busiest_reason} />
+                <Row stack k="Why it peaked" v={v.busiest_month ? MONTHS_LONG[v.busiest_month - 1] : "Year-round"} s={v.busiest_reason} />
               )}
               {realEras.map((e) => (
                 <Row key={e.k} stack k={e.k} v={e.v} />
@@ -494,13 +490,13 @@ export function MePage({ sub }: { sub: SubmissionRecord | null }) {
             </div>
           </Band>
 
-          {/* 04 · Topics */}
+          {/* 04 · Topics & Built */}
           <Band
             ch={chapters[3]}
             n={4}
             total={total}
-            tone="light"
-            kicker="Top topics"
+            tone="pink"
+            kicker="What you talked about"
             title={d.topics.top_topics[0]?.name ? `Mostly ${d.topics.top_topics[0].name}.` : "A bit of everything."}
             refCb={reg(3)}
           >
@@ -516,10 +512,16 @@ export function MePage({ sub }: { sub: SubmissionRecord | null }) {
               ))}
             </motion.div>
 
+            {d.topics.things_you_built_or_chased.length > 0 && (
+              <div className="me-rows">
+                <Row stack k="What you built & chased" v={d.topics.things_you_built_or_chased.join(" · ")} />
+              </div>
+            )}
+
             {d.topics.weirdest_rabbit_hole && (
-              <motion.div className="me-rows" {...rise}>
-                <Row stack k="Weirdest side quest" v={d.topics.weirdest_rabbit_hole} />
-              </motion.div>
+              <div className="me-rows">
+                <Row stack k="Weirdest rabbit hole" v={d.topics.weirdest_rabbit_hole} />
+              </div>
             )}
           </Band>
 
@@ -528,14 +530,14 @@ export function MePage({ sub }: { sub: SubmissionRecord | null }) {
             ch={chapters[4]}
             n={5}
             total={total}
-            tone="pop"
+            tone="tangerine"
             kicker="Swears & manners"
             title={
               stats.estSwears !== null && stats.estSwears > 0
                 ? "Unfiltered when stuck."
                 : stats.estSwears === 0 && stats.canClaimZeroSwears
                   ? "Certified saint."
-                  : "Polite & direct."
+                  : "Direct & sharp."
             }
             refCb={reg(4)}
           >
@@ -555,7 +557,7 @@ export function MePage({ sub }: { sub: SubmissionRecord | null }) {
 
             {m.pet_peeves.length > 0 && (
               <motion.div {...rise}>
-                <div className="label">Fastest way to annoy you</div>
+                <div className="label">What set you off fastest</div>
                 <div className="chips" style={{ marginTop: 10 }}>
                   {m.pet_peeves.map((tr) => (
                     <span key={tr} className="chip">
@@ -572,7 +574,7 @@ export function MePage({ sub }: { sub: SubmissionRecord | null }) {
             ch={chapters[5]}
             n={6}
             total={total}
-            tone="light"
+            tone="paper"
             kicker="How you prompt"
             title={d.identity.dynamic + "."}
             refCb={reg(5)}
@@ -581,17 +583,21 @@ export function MePage({ sub }: { sub: SubmissionRecord | null }) {
               <motion.div className="me-vs" {...rise}>
                 <div className="side twin">
                   <div className="label">Smartest ask</div>
-                  <div className="display pct" style={{ fontSize: "min(34px, 9cqw)", lineHeight: 1.08 }}>
-                    {d.identity.contrast.smartest}
-                  </div>
+                  <div className="display pct">{d.identity.contrast.smartest}</div>
                 </div>
                 <div className="side opp">
                   <div className="label">Wildest ask</div>
-                  <div className="display pct" style={{ fontSize: "min(34px, 9cqw)", lineHeight: 1.08 }}>
-                    {d.identity.contrast.wildest}
-                  </div>
+                  <div className="display pct">{d.identity.contrast.wildest}</div>
                 </div>
               </motion.div>
+            )}
+
+            {m.talking_habits.length > 0 && (
+              <div className="me-rows">
+                {m.talking_habits.map((h, i) => (
+                  <Row key={h} stack k={`Habit 0${i + 1}`} v={h} />
+                ))}
+              </div>
             )}
 
             {habitRows.length > 0 && (
@@ -603,15 +609,15 @@ export function MePage({ sub }: { sub: SubmissionRecord | null }) {
             )}
           </Band>
 
-          {/* 07 · Prompt Receipts (conditional) */}
+          {/* 07 · Prompt Hall of Fame */}
           {d.receipts.length > 0 && (
             <Band
               ch={chapters[6]}
               n={7}
               total={total}
-              tone="soft"
-              kicker="Prompt receipts"
-              title="What you actually typed."
+              tone="lilac"
+              kicker="Prompt Hall of Fame"
+              title="The receipts that survived."
               refCb={reg(6)}
             >
               <ol className="me-bangers">
@@ -625,9 +631,6 @@ export function MePage({ sub }: { sub: SubmissionRecord | null }) {
                       note={item.reply || undefined}
                       noteWho={bot}
                       time={item.month || undefined}
-                      accent={brand.bgDark}
-                      noteAccent={brand.primary}
-                      replyBg={brand.bgDark}
                     />
                   </motion.li>
                 ))}
@@ -636,7 +639,7 @@ export function MePage({ sub }: { sub: SubmissionRecord | null }) {
           )}
 
           {/* Last · Share Card */}
-          <section ref={reg(cardAt)} className="me-band me-outro t-dark" aria-labelledby="me-h-card">
+          <section ref={reg(cardAt)} className="me-band me-outro t-ink" aria-labelledby="me-h-card">
             <div className="me-in me-outro-in">
               <motion.div className="me-outro-head" {...rise}>
                 <div className="label">
@@ -644,11 +647,11 @@ export function MePage({ sub }: { sub: SubmissionRecord | null }) {
                 </div>
                 <h2 id="me-h-card" className="display">
                   That was your {d.year},
-                  <FitText size="clamp(36px, 7vw, 72px)" lines={2}>
+                  <FitText size="clamp(36px, 7vw, 76px)" lines={2}>
                     {d.identity.persona}.
                   </FitText>
                 </h2>
-                <p className="me-line">Pick a style and theme, then save it at 1080px.</p>
+                <p className="me-line">Pick a style and a colour, then save it at 1080px and post it.</p>
               </motion.div>
               <motion.div
                 ref={cardRef}

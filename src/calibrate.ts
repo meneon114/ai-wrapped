@@ -53,7 +53,6 @@ const SWEAR_RAILS: Record<Exclude<SwearingLevel, "none">, [number, number, numbe
 };
 
 const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
-
 const roundStep = (n: number, step: number) => Math.max(step, Math.round(n / step) * step);
 
 function parseRefMs(referenceDate?: Date | string): number {
@@ -67,6 +66,31 @@ function parseRefMs(referenceDate?: Date | string): number {
   return Date.now();
 }
 
+/**
+ * When a model (like Gemini) leaves `cadence: "unknown"` and `recent_chats_seen: null`
+ * despite clearly seeing active months in `monthly_intensity`, infer a realistic cadence
+ * from the active months' intensity so we never wrongly show "could not see much of 2026".
+ */
+function inferCadence(data: WrappedPayload): Cadence {
+  if (data.usage.cadence !== "unknown") return data.usage.cadence;
+  const nonZero = data.usage.monthly_intensity.filter((x) => x > 0);
+  if (nonZero.length > 0) {
+    const avg = nonZero.reduce((a, b) => a + b, 0) / nonZero.length;
+    if (avg >= 8) return "multiple_daily";
+    if (avg >= 6) return "daily";
+    if (avg >= 4) return "few_times_week";
+    if (avg >= 2) return "weekly";
+    return "occasional";
+  }
+  if (data.usage.session_depth === "deep_dive" || data.usage.session_depth === "marathon") {
+    return "few_times_week";
+  }
+  if (data.meta.coverage === "full_year" || data.meta.coverage === "most_of_year") {
+    return "few_times_week";
+  }
+  return "unknown";
+}
+
 export function calibrateWrapped(data: WrappedPayload, referenceDate?: Date | string): CalibratedStats {
   const year = data.year;
   const yearStart = Date.UTC(year, 0, 1);
@@ -78,8 +102,9 @@ export function calibrateWrapped(data: WrappedPayload, referenceDate?: Date | st
   const cov = data.meta.coverage;
   const hasObservedChats = typeof data.usage.recent_chats_seen === "number" && data.usage.recent_chats_seen > 0;
   const canClaimZeroSwears = cov === "full_year" || cov === "most_of_year" || cov === "recent_months";
+  const effectiveCadence = inferCadence(data);
 
-  if (!data.meta.history_access || cov === "almost_none" || (data.usage.cadence === "unknown" && !hasObservedChats)) {
+  if (!data.meta.history_access || cov === "almost_none" || (effectiveCadence === "unknown" && !hasObservedChats)) {
     return {
       hasMetrics: false,
       estChats: null,
@@ -90,11 +115,16 @@ export function calibrateWrapped(data: WrappedPayload, referenceDate?: Date | st
       canClaimZeroSwears: false,
       isRough: true,
       spanCalendarDays: 0,
+      effectiveCadence: "unknown",
     };
   }
 
   let earliest = data.meta.earliest_month_seen;
   let latest = data.meta.latest_month_seen;
+  if (earliest === null) {
+    const firstActive = data.usage.monthly_intensity.findIndex((x) => x > 0);
+    if (firstActive >= 0) earliest = firstActive + 1;
+  }
   if (earliest !== null && latest !== null && latest < earliest) {
     latest = earliest;
   }
@@ -115,7 +145,7 @@ export function calibrateWrapped(data: WrappedPayload, referenceDate?: Date | st
     spanCalendarDays = Math.min(180, daysElapsedInYear);
   }
 
-  const rail = CADENCE_RAILS[data.usage.cadence];
+  const rail = CADENCE_RAILS[effectiveCadence];
   const hasWindow =
     hasObservedChats &&
     typeof data.usage.recent_window_days === "number" &&
@@ -172,28 +202,25 @@ export function calibrateWrapped(data: WrappedPayload, referenceDate?: Date | st
     canClaimZeroSwears,
     isRough,
     spanCalendarDays,
+    effectiveCadence,
   };
 }
 
-/** Personalized, deadpan one-line reaction for the Hours & Prompts slide (no AI clichés or em dashes). */
 export function hoursKicker(data: WrappedPayload, stats: CalibratedStats): string {
-  const topTopic = data.topics.top_topics[0]?.name;
+  const topThing = data.topics.things_you_built_or_chased[0] || data.topics.top_topics[0]?.name;
   const peak = data.usage.peak_time;
   const month = data.usage.busiest_month ? MONTHS_LONG[data.usage.busiest_month - 1] : null;
 
-  if (topTopic && (peak === "chaotic_2am" || peak === "late_night")) {
-    return `Mostly ${topTopic.toLowerCase()}, usually past midnight.`;
+  if (topThing && (peak === "chaotic_2am" || peak === "late_night")) {
+    return `Mostly ${topThing.toLowerCase()}, usually past midnight.`;
   }
-  if (topTopic && month) {
-    return `Mostly ${topTopic.toLowerCase()}, peaking in ${month}.`;
+  if (topThing && month) {
+    return `Heavy on ${topThing.toLowerCase()}, peaking in ${month}.`;
   }
-  if (topTopic && isKnown(peak)) {
-    return `Mostly ${topTopic.toLowerCase()} in the ${PEAK_TIME_LABEL[peak].toLowerCase()}.`;
+  if (topThing && isKnown(peak)) {
+    return `Heavy on ${topThing.toLowerCase()} in the ${PEAK_TIME_LABEL[peak].toLowerCase()}.`;
   }
-  if (topTopic) {
-    return `A lot of it went straight to ${topTopic.toLowerCase()}.`;
-  }
-  if ((stats.estHours ?? 0) >= 160) return "Basically a part-time job.";
-  if ((stats.estHours ?? 0) >= 60) return "A real weekly habit by now.";
+  if ((stats.estHours ?? 0) >= 120) return "Basically a part-time job.";
+  if ((stats.estHours ?? 0) >= 40) return "A real weekly habit by now.";
   return "Short check-ins, big questions.";
 }

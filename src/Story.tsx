@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { getBrandTheme } from "./brands";
+import { fgFor, getBrandTheme } from "./brands";
 import type { SubmissionRecord } from "./schema";
 import { buildSlides, type Ctx } from "./slides";
 import { Arrow, SlideIntercept } from "./ui";
@@ -167,7 +167,7 @@ export function Story({ sub, initialSlide }: { sub: SubmissionRecord; initialSli
       el.style.transition = "transform .32s var(--ease)";
       el.style.transform = "";
     }
-    if (frameRef.current) frameRef.current.style.background = slide.theme.bg;
+    if (frameRef.current) frameRef.current.style.background = slide.bg;
   };
   const onDown = (e: React.PointerEvent) => {
     const el = e.target as Element;
@@ -202,7 +202,7 @@ export function Story({ sub, initialSlide }: { sub: SubmissionRecord; initialSli
       el.style.transform = `translateX(${d.dx}px)`;
     }
     const peek = slides[idxRef.current + (dx < 0 ? 1 : -1)];
-    if (frameRef.current && peek && !edge) frameRef.current.style.background = peek.theme.bg;
+    if (frameRef.current && peek && !edge) frameRef.current.style.background = peek.bg;
   };
   const onUp = (e: React.PointerEvent) => {
     const d = down.current;
@@ -236,7 +236,7 @@ export function Story({ sub, initialSlide }: { sub: SubmissionRecord; initialSli
     else advance();
   };
 
-  const fg = slide.theme.fg;
+  const fg = fgFor(slide.bg);
   const prevSlide = prev !== null ? slides[prev] : null;
 
   return (
@@ -253,7 +253,7 @@ export function Story({ sub, initialSlide }: { sub: SubmissionRecord; initialSli
       <div
         ref={frameRef}
         className="frame"
-        style={{ background: slide.theme.bg, color: fg }}
+        style={{ background: slide.bg, color: fg }}
         onPointerDown={onDown}
         onPointerMove={onMove}
         onPointerUp={onUp}
@@ -275,14 +275,7 @@ export function Story({ sub, initialSlide }: { sub: SubmissionRecord; initialSli
             key={keyOf(prevSlide.id)}
             className={`slide leave ${move.dir > 0 ? "to-left" : "to-right"}`}
             aria-hidden
-            style={
-              {
-                ...prevSlide.theme.vars,
-                background: prevSlide.theme.bg,
-                color: prevSlide.theme.fg,
-                "--from": `${move.from}px`,
-              } as CSSProperties
-            }
+            style={{ background: prevSlide.bg, color: fgFor(prevSlide.bg), "--from": `${move.from}px` } as CSSProperties}
           >
             <SlideIntercept.Provider value={ctxFor(keyOf(prevSlide.id)).intercept}>
               {prevSlide.render(ctxFor(keyOf(prevSlide.id)))}
@@ -293,14 +286,7 @@ export function Story({ sub, initialSlide }: { sub: SubmissionRecord; initialSli
           key={keyOf(slide.id)}
           ref={curRef}
           className={`slide${prev !== null ? ` enter ${move.dir > 0 ? "from-right" : "from-left"}` : ""}`}
-          style={
-            {
-              ...slide.theme.vars,
-              background: slide.theme.bg,
-              color: fg,
-              "--from": `${move.from}px`,
-            } as CSSProperties
-          }
+          style={{ background: slide.bg, color: fg, "--from": `${move.from}px` } as CSSProperties}
         >
           <SlideIntercept.Provider value={ctxFor(keyOf(slide.id)).intercept}>
             {slide.render(ctxFor(keyOf(slide.id)))}
@@ -310,7 +296,7 @@ export function Story({ sub, initialSlide }: { sub: SubmissionRecord; initialSli
           <button
             key={slide.id}
             className="nextkick"
-            style={{ background: fg, color: slide.theme.bg }}
+            style={{ background: fg, color: slide.bg }}
             onClick={next}
             data-no-nav
           >
@@ -343,7 +329,7 @@ export function Story({ sub, initialSlide }: { sub: SubmissionRecord; initialSli
                 aria-pressed={userPaused}
                 data-no-nav
               >
-                {userPaused ? "Play" : "Pause"}
+                {userPaused ? "▶ Play" : "❚❚ Pause"}
               </button>
             ) : (
               <span className="pill label" style={{ opacity: 0.8 }}>
