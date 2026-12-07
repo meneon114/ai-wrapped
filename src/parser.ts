@@ -253,7 +253,7 @@ export function parseWrappedJson(raw: string): ParseResult {
   const prompts_hall_of_fame: PromptHighlight[] = rawPrompts
     .map((item, idx) => {
       const p = rec(item);
-      const prompt_scrubbed = str(p.prompt_scrubbed ?? p.prompt, "", 280);
+      const prompt_scrubbed = str(p.prompt_scrubbed ?? p.prompt, "", 340);
       if (!prompt_scrubbed) return null;
       const category = pick(p.category, CAT_VALS, CAT_VALS[idx % CAT_VALS.length]);
       const defaultLabel: Record<PromptCategory, string> = {
@@ -265,10 +265,10 @@ export function parseWrappedJson(raw: string): ParseResult {
       };
       return {
         category,
-        label: str(p.label, defaultLabel[category], 36),
+        label: str(p.label, defaultLabel[category], 44),
         prompt_scrubbed,
-        ai_commentary: str(p.ai_commentary, "Unforgettable 2026 moment.", 160),
-        approx_month: str(p.approx_month, `${CURRENT_YEAR}`, 28),
+        ai_commentary: str(p.ai_commentary, "Unforgettable 2026 moment.", 240),
+        approx_month: str(p.approx_month, `${CURRENT_YEAR}`, 32),
       };
     })
     .filter((x): x is PromptHighlight => !!x)
@@ -278,25 +278,25 @@ export function parseWrappedJson(raw: string): ParseResult {
   const awards: WrappedAward[] = rawAwards
     .map((item) => {
       const a = rec(item);
-      const title = str(a.title, "", 44);
+      const title = str(a.title, "", 52);
       if (!title) return null;
       return {
         title,
-        stat: str(a.stat, "Verified pattern", 44),
-        reason: str(a.reason, "", 140),
+        stat: str(a.stat, "Verified pattern", 52),
+        reason: str(a.reason, "", 220),
       };
     })
     .filter((x): x is WrappedAward => !!x)
     .slice(0, 4);
 
   const triggers = (Array.isArray(etqR.frustration_triggers) ? etqR.frustration_triggers : [])
-    .map((x) => str(x, "", 60))
+    .map((x) => str(x, "", 140))
     .filter(Boolean)
     .slice(0, 5);
 
   const multiR = rec(resR.multilingual_use);
   const secondaryLangs = (Array.isArray(multiR.secondary_languages) ? multiR.secondary_languages : [])
-    .map((x) => str(x, "", 30))
+    .map((x) => str(x, "", 32))
     .filter(Boolean)
     .slice(0, 5);
 
@@ -318,7 +318,7 @@ export function parseWrappedJson(raw: string): ParseResult {
       coverage,
       earliest_month_seen: num(metaR.earliest_month_seen, 1, 12),
       latest_month_seen: num(metaR.latest_month_seen, 1, 12),
-      honesty_note: str(metaR.honesty_note, "Generated from available chat history and memory.", 180),
+      honesty_note: str(metaR.honesty_note, "Generated from available chat history and memory.", 420),
     },
     volume: {
       chats_tier: pick(volR.chats_tier, CHATS_VALS, "unknown"),
@@ -333,17 +333,17 @@ export function parseWrappedJson(raw: string): ParseResult {
       monthly_intensity,
       monthly_confidence: pick(volR.monthly_confidence, CONF_VALS, "unknown"),
       busiest_month,
-      busiest_era_note: str(volR.busiest_era_note, "Your chats hit peak momentum here.", 160),
+      busiest_era_note: str(volR.busiest_era_note, "Your chats hit peak momentum here.", 320),
     },
     topics: {
       use_case_mix,
       top_topics,
-      biggest_rabbit_hole: str(topR.biggest_rabbit_hole, "Too many side quests to pick just one.", 200),
+      biggest_rabbit_hole: str(topR.biggest_rabbit_hole, "Too many side quests to pick just one.", 340),
       year_evolution: {
-        early_2026: str(evoR.early_2026, "Finding your rhythm", 64),
-        mid_2026: str(evoR.mid_2026, "Pushing deeper", 64),
-        late_2026: str(evoR.late_2026, "Full momentum", 64),
-        shift_summary: str(evoR.shift_summary, "Your prompts evolved from quick lookups to real collaboration.", 180),
+        early_2026: str(evoR.early_2026, "Finding your rhythm", 72),
+        mid_2026: str(evoR.mid_2026, "Pushing deeper", 72),
+        late_2026: str(evoR.late_2026, "Full momentum", 72),
+        shift_summary: str(evoR.shift_summary, "Your prompts evolved from quick lookups to real collaboration.", 320),
       },
     },
     etiquette_and_conflict: {
@@ -354,27 +354,34 @@ export function parseWrappedJson(raw: string): ParseResult {
       apologized_to_ai: pick(etqR.apologized_to_ai, APOLOGY_VALS, "unknown"),
       argued_or_corrected: pick(etqR.argued_or_corrected, ARGUE_VALS, "unknown"),
       frustration_triggers: triggers,
-      etiquette_verdict: str(etqR.etiquette_verdict, "Firm when it mattered, polite when it counted.", 180),
+      etiquette_verdict: str(etqR.etiquette_verdict, "Firm when it mattered, polite when it counted.", 320),
     },
     emotional_and_relationship: {
       relationship_role: pick(emoR.relationship_role, ROLE_VALS, "mixed"),
+      relationship_nickname: emoR.relationship_nickname ? str(emoR.relationship_nickname, "", 48) : null,
       emotional_venting_frequency: pick(emoR.emotional_venting_frequency, FREQ5_VALS, "unknown"),
       life_decisions_delegated: pick(emoR.life_decisions_delegated, DECISIONS_VALS, "unknown"),
       anthropomorphism_score: num(emoR.anthropomorphism_score, 0, 100),
       validation_seeking: pick(emoR.validation_seeking, ["low", "moderate", "high", "unknown"] as const, "unknown"),
       vibe_split: normalizeMix(emoR.vibe_split, ["curious", "chaotic", "polite", "existential"] as const, true),
-      relationship_summary: str(emoR.relationship_summary, "Equal parts co-pilot and sounding board.", 180),
+      relationship_summary: str(emoR.relationship_summary, "Equal parts co-pilot and sounding board.", 320),
     },
     prompts_hall_of_fame,
     wrapped_identity: {
-      archetype_title: str(idR.archetype_title, "The Prompt Explorer", 48),
+      archetype_title: str(idR.archetype_title, "The Prompt Explorer", 56),
       archetype_emoji: str(idR.archetype_emoji, "✨", 8),
-      archetype_tagline: str(idR.archetype_tagline, "One whole year of prompts, zero filter.", 150),
+      archetype_tagline: str(idR.archetype_tagline, "One whole year of prompts, zero filter.", 200),
+      contrast_pair: (() => {
+        const cp = rec(idR.contrast_pair);
+        const h = str(cp.highbrow, "", 96);
+        const u = str(cp.unhinged, "", 96);
+        return h && u ? { highbrow: h, unhinged: u } : null;
+      })(),
       awards,
       final_verdict_letter: str(
         idR.final_verdict_letter,
         "You brought curiosity, urgency, and plenty of late-night questions to 2026. Here's to even sharper prompts next year.",
-        360,
+        520,
       ),
     },
     research_deep_signals: {

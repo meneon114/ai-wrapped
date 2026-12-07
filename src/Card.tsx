@@ -2,16 +2,20 @@ import { forwardRef, useEffect, useLayoutEffect, useRef, useState, type CSSPrope
 import { AnimatePresence, motion } from "motion/react";
 import { createPortal } from "react-dom";
 import {
-  CHATS_TIER_LABEL,
+  CADENCE_LABEL,
   CURRENT_YEAR,
-  DAYS_TIER_LABEL,
+  DEPTH_LABEL,
+  MONTHS,
   MONTHS_LONG,
   PEAK_TIME_LABEL,
-  ROLE_LABEL,
   SWEAR_TIER_LABEL,
+  activeMonthsCount,
+  activeSpanLabel,
   chatbotLabel,
-  fmt,
+  isKnown,
+  pickTopCardMetrics,
   planShortLabel,
+  smartRoleTitle,
   type SubmissionRecord,
 } from "./schema";
 import { Arrow, CloseIcon, FitText, GROW } from "./ui";
@@ -32,49 +36,27 @@ const INK = "#0B0B0B",
 type CardProps = { sub: SubmissionRecord; f: Format; t: Theme };
 type Style = { id: string; label: string; themes: Theme[]; Card: (x: CardProps) => ReactNode };
 
-function chatsDisplay(sub: SubmissionRecord): { big: string; sub: string } {
-  const v = sub.data.volume;
-  if (v.chats_estimate.value !== null && v.chats_estimate.confidence !== "unknown") {
-    return {
-      big: `~${fmt(v.chats_estimate.value)}`,
-      sub: v.chats_estimate.confidence === "high" ? "chats in 2026" : "est. chats in 2026",
-    };
-  }
-  return { big: CHATS_TIER_LABEL[v.chats_tier], sub: "chats tier" };
-}
-
-function daysDisplay(sub: SubmissionRecord): { big: string; sub: string } {
-  const v = sub.data.volume;
-  if (v.active_days_estimate.value !== null && v.active_days_estimate.confidence !== "unknown") {
-    return { big: `${fmt(v.active_days_estimate.value)}`, sub: "est. active days" };
-  }
-  return { big: DAYS_TIER_LABEL[v.active_days_tier].replace(" days", ""), sub: "active days" };
-}
-
-function swearsDisplay(sub: SubmissionRecord): { big: string; sub: string } {
-  const e = sub.data.etiquette_and_conflict;
-  if (e.swear_count_estimate.value !== null && e.swear_count_estimate.confidence !== "unknown") {
-    return { big: fmt(e.swear_count_estimate.value), sub: "swears logged" };
-  }
-  return { big: SWEAR_TIER_LABEL[e.swearing_tier].split(" ")[0], sub: "swears tier" };
-}
-
 function Poster({ sub, t }: CardProps) {
   const d = sub.data;
   const bot = chatbotLabel(sub.selected_chatbot).toUpperCase();
   const plan = planShortLabel(sub.plan_tier, d.meta.plan_note).toUpperCase();
-  const chats = chatsDisplay(sub);
-  const days = daysDisplay(sub);
-  const politeness = d.etiquette_and_conflict.politeness_score;
+  const metrics = pickTopCardMetrics(sub);
   const awards = d.wrapped_identity.awards.slice(0, 3);
-  const lift = awards.length > 1 ? 36 : 0;
+  const lift = awards.length > 1 ? 34 : 0;
+
+  const subSticker = isKnown(d.volume.peak_time_of_day)
+    ? `PEAK: ${PEAK_TIME_LABEL[d.volume.peak_time_of_day].toUpperCase()}`
+    : d.volume.busiest_month
+      ? `PEAK MONTH: ${MONTHS_LONG[d.volume.busiest_month - 1].toUpperCase()}`
+      : DEPTH_LABEL[d.volume.avg_session_depth].toUpperCase();
+
   return (
     <div className="cv poster story" style={{ background: t.bg, color: t.fg }}>
-      <i className="deco" style={{ background: t.tiles[0], right: -34, top: 210 - lift, rotate: "-10deg" }} />
+      <i className="deco" style={{ background: t.tiles[0], right: -34, top: 205 - lift, rotate: "-10deg" }} />
       {awards.length < 3 && (
         <i
           className="deco"
-          style={{ background: t.tiles[1], right: 40, top: 300 - lift, width: 54, height: 54, rotate: "12deg" }}
+          style={{ background: t.tiles[1], right: 40, top: 295 - lift, width: 54, height: 54, rotate: "12deg" }}
         />
       )}
       <div className="row label">
@@ -83,32 +65,26 @@ function Poster({ sub, t }: CardProps) {
           {bot} · {plan}
         </span>
       </div>
-      <FitText className="display nm" size="58px" lines={2} style={{ marginTop: 28 }}>
+      <FitText className="display nm" size="48px" lines={2} style={{ marginTop: 22 }}>
         {d.wrapped_identity.archetype_title}
       </FitText>
       <div className="stk label" style={{ background: INK, color: t.accent }}>
-        {ROLE_LABEL[d.emotional_and_relationship.relationship_role]}
-        <small>PEAK: {PEAK_TIME_LABEL[d.volume.peak_time_of_day].toUpperCase()}</small>
+        {smartRoleTitle(d)}
+        <small>{subSticker}</small>
       </div>
       <div className="sub">{d.wrapped_identity.archetype_tagline}</div>
       <div className="grow" />
       <div className="big3">
-        <div>
-          <b>{chats.big}</b>
-          <span>{chats.sub}</span>
-        </div>
-        <div>
-          <b>{days.big}</b>
-          <span>{days.sub}</span>
-        </div>
-        <div>
-          <b>{politeness !== null ? `${politeness}%` : swearsDisplay(sub).big}</b>
-          <span>{politeness !== null ? "politeness score" : swearsDisplay(sub).sub}</span>
-        </div>
+        {metrics.map((m) => (
+          <div key={m.label}>
+            <b>{m.big}</b>
+            <span>{m.label}</span>
+          </div>
+        ))}
       </div>
       {awards.length > 0 && (
         <div className="aws">
-          {awards.map((a) => (
+          {awards.slice(0, 2).map((a) => (
             <span key={a.title} style={{ background: INK, color: t.accent }}>
               ★ {a.title}
             </span>
@@ -127,14 +103,28 @@ function Bento({ sub, t }: CardProps) {
   const d = sub.data;
   const bot = chatbotLabel(sub.selected_chatbot).toUpperCase();
   const plan = planShortLabel(sub.plan_tier, d.meta.plan_note).toUpperCase();
-  const chats = chatsDisplay(sub);
-  const swears = swearsDisplay(sub);
+  const metrics = pickTopCardMetrics(sub);
+  const primary = metrics[0] ?? { big: `${activeMonthsCount(d) || 1}`, label: "active months", sub: activeSpanLabel(d) };
   const topTopic = d.topics.top_topics[0]?.name ?? "Everything";
-  const bestMonth = d.volume.busiest_month ? MONTHS_LONG[d.volume.busiest_month - 1] : "All year";
+  const bestMonth = d.volume.busiest_month ? MONTHS_LONG[d.volume.busiest_month - 1] : activeSpanLabel(d);
+  const eq = d.etiquette_and_conflict;
+  const politeSub = isKnown(eq.swearing_tier)
+    ? `swears: ${SWEAR_TIER_LABEL[eq.swearing_tier]}`
+    : isKnown(eq.argued_or_corrected)
+      ? `pushes back: ${eq.argued_or_corrected}`
+      : "etiquette";
+
+  const fourthTile = isKnown(d.volume.peak_time_of_day)
+    ? { k: "Peak hour", v: PEAK_TIME_LABEL[d.volume.peak_time_of_day], s: bestMonth }
+    : d.volume.busiest_month
+      ? { k: "Loudest", v: MONTHS[d.volume.busiest_month - 1].toUpperCase(), s: CADENCE_LABEL[d.volume.cadence] }
+      : { k: "Cadence", v: CADENCE_LABEL[d.volume.cadence], s: DEPTH_LABEL[d.volume.avg_session_depth] };
+
   const tile = (i: number): CSSProperties => ({
     background: t.tiles[i % t.tiles.length],
     color: [INK, COBALT, "#006D32", "#0E4429"].includes(t.tiles[i % t.tiles.length]) ? PAPER : INK,
   });
+
   return (
     <div className="cv bento story" style={{ background: t.bg, color: t.fg }}>
       <div className="row label" style={{ padding: "0 4px" }}>
@@ -145,17 +135,17 @@ function Bento({ sub, t }: CardProps) {
       </div>
       <div className="bg">
         <div className="tl span2" style={tile(0)}>
-          <FitText className="display nm" size="38px" lines={2}>
+          <FitText className="display nm" size="32px" lines={2}>
             {d.wrapped_identity.archetype_title}
           </FitText>
-          <div className="label" style={{ marginTop: 6, opacity: 0.85 }}>
-            {ROLE_LABEL[d.emotional_and_relationship.relationship_role]}
+          <div className="label" style={{ marginTop: 4, opacity: 0.85 }}>
+            {smartRoleTitle(d)}
           </div>
         </div>
         <div className="tl" style={tile(1)}>
-          <span className="label">Chats</span>
-          <b>{chats.big}</b>
-          <small>{chats.sub}</small>
+          <span className="label">{primary.label.split(" · ")[0]}</span>
+          <b>{primary.big}</b>
+          <small>{primary.sub ?? activeSpanLabel(d)}</small>
         </div>
         <div className="tl emo" style={tile(2)}>
           <span className="label">Vibe</span>
@@ -163,25 +153,25 @@ function Bento({ sub, t }: CardProps) {
         </div>
         <div className="tl" style={tile(3)}>
           <span className="label">Politeness</span>
-          <b>{d.etiquette_and_conflict.politeness_score !== null ? `${d.etiquette_and_conflict.politeness_score}%` : "—"}</b>
-          <small>swears: {swears.big}</small>
+          <b>{eq.politeness_score !== null ? `${eq.politeness_score}%` : "Sharp"}</b>
+          <small>{politeSub}</small>
         </div>
         <div className="tl" style={tile(4)}>
-          <span className="label">Peak hour</span>
-          <b style={{ fontSize: 22 }}>{PEAK_TIME_LABEL[d.volume.peak_time_of_day]}</b>
-          <small>{bestMonth}</small>
+          <span className="label">{fourthTile.k}</span>
+          <b style={{ fontSize: 21 }}>{fourthTile.v}</b>
+          <small>{fourthTile.s}</small>
         </div>
         <div className="tl span2" style={tile(5)}>
           <span className="label">#1 Obsession</span>
-          <b style={{ fontSize: 24 }}>{topTopic}</b>
+          <b style={{ fontSize: 21 }}>{topTopic}</b>
           <small>{d.topics.top_topics[0]?.share_pct ? `${d.topics.top_topics[0].share_pct}% of your year` : "Top topic"}</small>
         </div>
         <div className="tl span2" style={tile(0)}>
           <span className="label">Top award</span>
-          <b style={{ fontSize: 24 }}>{d.wrapped_identity.awards[0]?.title ?? d.wrapped_identity.archetype_title}</b>
+          <b style={{ fontSize: 21 }}>{d.wrapped_identity.awards[0]?.title ?? d.wrapped_identity.archetype_title}</b>
         </div>
       </div>
-      <div className="row label" style={{ padding: "0 4px", opacity: 0.7 }}>
+      <div className="row label" style={{ padding: "0 4px", opacity: 0.72 }}>
         <span>AI WRAPPED · {CURRENT_YEAR}</span>
       </div>
     </div>

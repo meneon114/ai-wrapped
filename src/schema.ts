@@ -1,5 +1,5 @@
 export const CURRENT_YEAR = 2026;
-export const SCHEMA_VERSION = "1.1";
+export const SCHEMA_VERSION = "1.2";
 
 export type ChatbotId = "chatgpt" | "claude" | "gemini" | "deepseek" | "perplexity" | "copilot" | "grok" | "other";
 export type PlanTier = "free" | "paid" | "team_enterprise" | "unknown";
@@ -143,6 +143,7 @@ export type WrappedPayload = {
   };
   emotional_and_relationship: {
     relationship_role: RelationshipRole;
+    relationship_nickname: string | null;
     emotional_venting_frequency: Freq5;
     life_decisions_delegated: LifeDecisions;
     anthropomorphism_score: number | null;
@@ -160,6 +161,7 @@ export type WrappedPayload = {
     archetype_title: string;
     archetype_emoji: string;
     archetype_tagline: string;
+    contrast_pair: { highbrow: string; unhinged: string } | null;
     awards: WrappedAward[];
     final_verdict_letter: string;
   };
@@ -271,7 +273,7 @@ export const CHATS_TIER_LABEL: Record<ChatsTier, string> = {
   "150_to_400": "150–400",
   "400_to_1000": "400–1K",
   "1000_plus": "1,000+",
-  unknown: "Unverified",
+  unknown: "",
 };
 
 export const DAYS_TIER_LABEL: Record<ActiveDaysTier, string> = {
@@ -280,7 +282,7 @@ export const DAYS_TIER_LABEL: Record<ActiveDaysTier, string> = {
   "50_to_120": "50–120 days",
   "120_to_240": "120–240 days",
   "240_plus": "240+ days",
-  unknown: "Unverified",
+  unknown: "",
 };
 
 export const CADENCE_LABEL: Record<Cadence, string> = {
@@ -289,7 +291,7 @@ export const CADENCE_LABEL: Record<Cadence, string> = {
   few_times_week: "A few times a week",
   weekly: "Weekly check-ins",
   occasional: "Pop-in visitor",
-  unknown: "Hard to pin down",
+  unknown: "On your own schedule",
 };
 
 export const DEPTH_LABEL: Record<SessionDepth, string> = {
@@ -297,7 +299,7 @@ export const DEPTH_LABEL: Record<SessionDepth, string> = {
   short_back_and_forth: "Short back-and-forths",
   deep_dive: "Deep-dive sessions",
   marathon: "Multi-hour marathons",
-  unknown: "Mixed lengths",
+  unknown: "Mixed-length sessions",
 };
 
 export const PEAK_TIME_LABEL: Record<PeakTime, string> = {
@@ -307,16 +309,16 @@ export const PEAK_TIME_LABEL: Record<PeakTime, string> = {
   evening: "Evening",
   late_night: "Late night",
   chaotic_2am: "2 AM spirals",
-  unknown: "All hours",
+  unknown: "",
 };
 
 export const SWEAR_TIER_LABEL: Record<SwearingTier, string> = {
-  never: "0 (Squeaky clean)",
+  never: "0",
   rare_1_to_5: "1–5",
   occasional_6_to_20: "6–20",
   frequent_21_to_50: "21–50",
   sailor_50_plus: "50+",
-  unknown: "Unverified",
+  unknown: "",
 };
 
 export const ROLE_LABEL: Record<RelationshipRole, string> = {
@@ -326,14 +328,39 @@ export const ROLE_LABEL: Record<RelationshipRole, string> = {
   brainstorming_buddy: "Brainstorming Buddy",
   therapist_confidant: "2 AM Confidant",
   chaotic_friend: "Chaotic Sidekick",
-  mixed: "A Bit of Everything",
+  mixed: "Multi-Mode Partner",
+};
+
+export const LITERACY_LABEL: Record<WrappedPayload["research_deep_signals"]["ai_literacy_tier"], string> = {
+  beginner: "Fresh Explorer",
+  everyday_user: "Everyday User",
+  power_user: "Power User",
+  builder_developer: "Builder / Dev",
+  unknown: "",
+};
+
+export const PROMPT_STYLE_LABEL: Record<WrappedPayload["research_deep_signals"]["prompt_style"], string> = {
+  ultra_short_lazy: "One-Line Sniper",
+  conversational_casual: "Conversational",
+  structured_detailed: "Structured Specs",
+  iterative_engineer: "Iterative Engineer",
+  mixed: "Adaptive Prompter",
+  unknown: "",
+};
+
+export const PUSHBACK_LABEL: Record<WrappedPayload["research_deep_signals"]["critical_pushback_level"], string> = {
+  blind_trust: "High Trust",
+  occasional_check: "Light Fact-Check",
+  frequent_fact_check: "Sharp Fact-Checker",
+  skeptical_challenger: "Ruthless Challenger",
+  unknown: "",
 };
 
 export const COVERAGE_LABEL: Record<Coverage, string> = {
   full_year: "Full-year visibility",
   most_of_year: "Most of 2026 visible",
   recent_months: "Recent months visible",
-  memory_only: "Memory-based snapshot",
+  memory_only: "Memory snapshot",
   almost_none: "Limited chat memory",
 };
 
@@ -341,7 +368,7 @@ export const CONFIDENCE_LABEL: Record<Confidence, string> = {
   high: "High confidence",
   medium: "Estimated from history",
   low: "Rough estimate",
-  unknown: "Tier estimate only",
+  unknown: "Observed pattern",
 };
 
 export const USE_CASE_LABELS: [keyof WrappedPayload["topics"]["use_case_mix"], string][] = [
@@ -360,6 +387,139 @@ export const titleize = (s: string) =>
   s
     .replace(/_/g, " ")
     .replace(/\b\w/g, (c) => c.toUpperCase());
+
+export const isKnown = (v: string | null | undefined): v is string => !!v && v !== "unknown";
+
+/** Detect robotic AI placeholders like "Insufficient historical evidence", "No data", "N/A", "Unknown". */
+export function isRealEra(text: string | null | undefined): boolean {
+  if (!text) return false;
+  const s = text.trim().toLowerCase();
+  if (s.length < 4) return false;
+  return !/(insufficient|no historical|no visible|no data|no evidence|not available|not enough|unknown|n\/a|none visible|unavailable|could not)/.test(
+    s,
+  );
+}
+
+/** Count how many months have observed activity in 2026. */
+export function activeMonthsCount(d: WrappedPayload): number {
+  const fromBars = d.volume.monthly_intensity.filter((x) => x > 0).length;
+  if (fromBars > 0) return fromBars;
+  if (d.meta.earliest_month_seen && d.meta.latest_month_seen && d.meta.latest_month_seen >= d.meta.earliest_month_seen) {
+    return d.meta.latest_month_seen - d.meta.earliest_month_seen + 1;
+  }
+  return 0;
+}
+
+export function activeSpanLabel(d: WrappedPayload): string {
+  const e = d.meta.earliest_month_seen;
+  const l = d.meta.latest_month_seen;
+  if (e && l && e !== l) return `${MONTHS[e - 1]}–${MONTHS[l - 1]} ${d.year}`;
+  if (e) return `${MONTHS[e - 1]} ${d.year}`;
+  return `${d.year}`;
+}
+
+/** Smart human-readable dynamic title — never leaves someone with bland "Mixed". */
+export function smartRoleTitle(d: WrappedPayload): string {
+  const em = d.emotional_and_relationship;
+  if (em.relationship_nickname) return em.relationship_nickname;
+  if (em.relationship_role !== "mixed") return ROLE_LABEL[em.relationship_role];
+  const r = d.research_deep_signals;
+  if (r.ai_literacy_tier === "builder_developer") return "Co-Founder & Lab";
+  if (em.vibe_split.curious >= 35 && em.vibe_split.chaotic >= 20) return "Curious Chaos Lab";
+  if (r.prompt_style === "iterative_engineer") return "Iterative Co-Pilot";
+  return "Multi-Mode Partner";
+}
+
+/** Format known languages concisely, e.g. "English · Bengali · Banglish". */
+export function languagesList(d: WrappedPayload): string[] {
+  const m = d.research_deep_signals.multilingual_use;
+  const out: string[] = [];
+  if (m.primary_language && m.primary_language.toLowerCase() !== "unknown") out.push(m.primary_language);
+  for (const s of m.secondary_languages) {
+    if (s && !out.some((x) => x.toLowerCase() === s.toLowerCase())) out.push(s);
+  }
+  return out;
+}
+
+/** Pick the top 3 strongest KNOWN headline stats for Poster & Bento share cards (zero "Unverified" ever!). */
+export type CardMetric = { big: string; label: string; sub?: string };
+
+export function pickTopCardMetrics(sub: SubmissionRecord): CardMetric[] {
+  const d = sub.data;
+  const v = d.volume;
+  const eq = d.etiquette_and_conflict;
+  const months = activeMonthsCount(d);
+  const topTopic = d.topics.top_topics[0];
+  const out: CardMetric[] = [];
+
+  if (v.chats_estimate.value !== null && v.chats_estimate.confidence !== "unknown") {
+    out.push({
+      big: `${v.chats_estimate.confidence === "high" ? "" : "~"}${fmt(v.chats_estimate.value)}`,
+      label: `chats in ${d.year}`,
+      sub: CONFIDENCE_LABEL[v.chats_estimate.confidence],
+    });
+  } else if (isKnown(v.chats_tier)) {
+    out.push({ big: CHATS_TIER_LABEL[v.chats_tier], label: `chats in ${d.year}`, sub: "chats tier" });
+  }
+
+  if (v.active_days_estimate.value !== null && v.active_days_estimate.confidence !== "unknown") {
+    out.push({
+      big: `${v.active_days_estimate.confidence === "high" ? "" : "~"}${fmt(v.active_days_estimate.value)}`,
+      label: "active days",
+      sub: activeSpanLabel(d),
+    });
+  } else if (isKnown(v.active_days_tier)) {
+    out.push({
+      big: DAYS_TIER_LABEL[v.active_days_tier].replace(" days", ""),
+      label: "active days",
+      sub: activeSpanLabel(d),
+    });
+  } else if (months > 0) {
+    out.push({
+      big: `${months}`,
+      label: months === 1 ? "active month" : `active months · ${activeSpanLabel(d)}`,
+      sub: activeSpanLabel(d),
+    });
+  }
+
+  if (eq.politeness_score !== null) {
+    out.push({
+      big: `${eq.politeness_score}%`,
+      label: "politeness score",
+      sub: isKnown(eq.argued_or_corrected) ? `pushback: ${eq.argued_or_corrected}` : "etiquette score",
+    });
+  }
+
+  if (out.length < 3 && topTopic) {
+    out.push({
+      big: `${topTopic.share_pct}%`,
+      label: topTopic.name.toLowerCase(),
+      sub: "#1 obsession",
+    });
+  }
+
+  if (out.length < 3 && v.busiest_month) {
+    out.push({
+      big: MONTHS[v.busiest_month - 1].toUpperCase(),
+      label: "loudest month",
+      sub: MONTHS_LONG[v.busiest_month - 1],
+    });
+  }
+
+  if (out.length < 3 && eq.swear_count_estimate.value !== null && eq.swear_count_estimate.confidence !== "unknown") {
+    out.push({ big: fmt(eq.swear_count_estimate.value), label: "swears logged", sub: "unfiltered" });
+  }
+
+  if (out.length < 3 && d.emotional_and_relationship.anthropomorphism_score !== null) {
+    out.push({
+      big: `${d.emotional_and_relationship.anthropomorphism_score}%`,
+      label: "human-ness score",
+      sub: "ai vibe",
+    });
+  }
+
+  return out.slice(0, 3);
+}
 
 export const SAMPLE_SUBMISSION: SubmissionRecord = {
   id: "sample-2026",
@@ -433,14 +593,15 @@ export const SAMPLE_SUBMISSION: SubmissionRecord = {
       apologized_to_ai: "often",
       argued_or_corrected: "often",
       frustration_triggers: [
-        "repeating the exact same broken fix",
-        "overly long disclaimers",
-        "forgetting instructions from two messages ago",
+        "Repeating the exact same broken fix",
+        "Overly long safety disclaimers",
+        "Forgetting rules from two messages ago",
       ],
       etiquette_verdict: "You swore at an error message 19 times, then said 'sorry, my bad' two prompts later. Chaotic neutral.",
     },
     emotional_and_relationship: {
       relationship_role: "coding_partner",
+      relationship_nickname: "2 AM Co-Founder",
       emotional_venting_frequency: "sometimes",
       life_decisions_delegated: "minor_choices",
       anthropomorphism_score: 68,
@@ -494,6 +655,10 @@ export const SAMPLE_SUBMISSION: SubmissionRecord = {
       archetype_title: "The 2 AM Code Hostage",
       archetype_emoji: "🦉",
       archetype_tagline: "Polite enough to survive the AI uprising. Chaotic enough to debug at 3 AM.",
+      contrast_pair: {
+        highbrow: "Steelmanning philosophical counterarguments",
+        unhinged: "Designing a pigeon labor union at 2:41 AM",
+      },
       awards: [
         {
           title: "Chief Apologizer",

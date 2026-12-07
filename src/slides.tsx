@@ -8,15 +8,24 @@ import {
   COVERAGE_LABEL,
   DAYS_TIER_LABEL,
   DEPTH_LABEL,
+  LITERACY_LABEL,
   MONTHS,
   MONTHS_LONG,
   PEAK_TIME_LABEL,
+  PROMPT_STYLE_LABEL,
+  PUSHBACK_LABEL,
   ROLE_LABEL,
   SWEAR_TIER_LABEL,
   USE_CASE_LABELS,
+  activeMonthsCount,
+  activeSpanLabel,
   chatbotLabel,
   fmt,
+  isKnown,
+  isRealEra,
+  languagesList,
   planShortLabel,
+  smartRoleTitle,
   titleize,
   type PromptHighlight,
   type RelationshipRole,
@@ -89,7 +98,7 @@ function Intro({ sub }: { sub: SubmissionRecord }) {
       </div>
 
       <div className="grow" />
-      <div className="label ifade" style={{ animationDelay: "820ms", opacity: 0.82, lineHeight: 1.55 }}>
+      <div className="label ifade" style={{ animationDelay: "820ms", opacity: 0.84, lineHeight: 1.55 }}>
         {theme.edition} · {sub.data.year}
         <br />
         {plan}
@@ -99,50 +108,94 @@ function Intro({ sub }: { sub: SubmissionRecord }) {
   );
 }
 
-/* ----------------------------------------------------------------- 02 volume */
+/* ----------------------------------------------------- 02 volume / footprint */
 
 function Volume({ sub }: { sub: SubmissionRecord }) {
-  const on = useReveal(2000);
-  const v = sub.data.volume;
+  const on = useReveal(1900);
+  const d = sub.data;
+  const v = d.volume;
   const est = v.chats_estimate;
-  const hasNum = est.value !== null && est.confidence !== "unknown";
-  const daysStr =
-    v.active_days_estimate.value !== null && v.active_days_estimate.confidence !== "unknown"
-      ? `~${fmt(v.active_days_estimate.value)} active days`
-      : DAYS_TIER_LABEL[v.active_days_tier];
+  const hasExactNum = est.value !== null && est.confidence !== "unknown";
+  const hasTier = isKnown(v.chats_tier);
+  const months = activeMonthsCount(d);
+  const langs = languagesList(d);
+  const literacy = LITERACY_LABEL[d.research_deep_signals.ai_literacy_tier];
+
+  // Build crisp hero display with ZERO "Unverified" or "Unknown" ever
+  let eyebrow = `Chats in ${d.year}`;
+  let heroNode: ReactNode;
+  let heroLine = "";
+
+  if (hasExactNum) {
+    eyebrow = `Chats in ${d.year} · ${CONFIDENCE_LABEL[est.confidence]}`;
+    heroNode = (
+      <div className="display" style={{ fontSize: "26cqw", lineHeight: 0.9 }}>
+        {est.confidence !== "high" && <span style={{ opacity: 0.65 }}>~</span>}
+        <CountUp to={est.value!} start={on} />
+      </div>
+    );
+    const daysPart =
+      v.active_days_estimate.value !== null && v.active_days_estimate.confidence !== "unknown"
+        ? `Across ~${fmt(v.active_days_estimate.value)} active days of ${DEPTH_LABEL[v.avg_session_depth].toLowerCase()}.`
+        : isKnown(v.active_days_tier)
+          ? `${DAYS_TIER_LABEL[v.active_days_tier]} of ${DEPTH_LABEL[v.avg_session_depth].toLowerCase()}.`
+          : `${CADENCE_LABEL[v.cadence]} — ${DEPTH_LABEL[v.avg_session_depth].toLowerCase()}.`;
+    heroLine = daysPart;
+  } else if (hasTier) {
+    eyebrow = `Chats in ${d.year}`;
+    heroNode = (
+      <FitText className="display" size="21cqw" lines={1}>
+        {CHATS_TIER_LABEL[v.chats_tier]}
+      </FitText>
+    );
+    heroLine = `${CADENCE_LABEL[v.cadence]}. ${DEPTH_LABEL[v.avg_session_depth]}.`;
+  } else if (months >= 4) {
+    eyebrow = `Active months tracked · ${activeSpanLabel(d)}`;
+    heroNode = (
+      <div className="display" style={{ fontSize: "28cqw", lineHeight: 0.88 }}>
+        <CountUp to={months} start={on} />
+        <span style={{ fontSize: "12cqw", opacity: 0.6 }}>/12</span>
+      </div>
+    );
+    heroLine = `${CADENCE_LABEL[v.cadence]}. ${DEPTH_LABEL[v.avg_session_depth]} all the way through ${MONTHS_LONG[(d.meta.latest_month_seen ?? 12) - 1]}.`;
+  } else {
+    eyebrow = `Your ${d.year} rhythm · ${activeSpanLabel(d)}`;
+    heroNode = (
+      <FitText className="display" size="16cqw" lines={2}>
+        {isKnown(v.cadence) ? CADENCE_LABEL[v.cadence] : DEPTH_LABEL[v.avg_session_depth]}
+      </FitText>
+    );
+    const plat = isKnown(d.meta.primary_platform) ? ` on ${titleize(d.meta.primary_platform).toLowerCase()}` : "";
+    heroLine = `${DEPTH_LABEL[v.avg_session_depth]}${plat}. ${COVERAGE_LABEL[d.meta.coverage]}.`;
+  }
+
+  const footTop = isKnown(v.peak_time_of_day)
+    ? `Peak: ${PEAK_TIME_LABEL[v.peak_time_of_day]}`
+    : literacy || DEPTH_LABEL[v.avg_session_depth];
+  const footBot = langs.length > 1 ? langs.join(" · ") : COVERAGE_LABEL[d.meta.coverage];
+
   return (
     <>
       <div className="marquee display" aria-hidden>
         <div>please fix this please fix this please fix this</div>
-        <div>sorry to bother you sorry to bother you</div>
+        <div>wait try again wait try again wait try again</div>
         <div>are you sure? are you sure? are you sure?</div>
       </div>
       <div className="grow" />
       <div className={on ? "on" : ""}>
-        <R className="label">
-          {hasNum ? `Chats in ${sub.data.year} (${CONFIDENCE_LABEL[est.confidence]})` : `Chats in ${sub.data.year}`}
-        </R>
-        <R i={1} className="display" style={{ marginTop: 8, fontSize: hasNum ? "26cqw" : "18cqw", lineHeight: 0.9 }}>
-          {hasNum ? (
-            <>
-              {est.confidence !== "high" && <span style={{ opacity: 0.65 }}>~</span>}
-              <CountUp to={est.value!} start={on} />
-            </>
-          ) : (
-            CHATS_TIER_LABEL[v.chats_tier]
-          )}
+        <R className="label">{eyebrow}</R>
+        <R i={1} style={{ marginTop: 8 }}>
+          {heroNode}
         </R>
       </div>
       <div className="body h2" style={{ marginTop: 14 }}>
-        {on
-          ? `${CADENCE_LABEL[v.cadence]}. ${daysStr} of ${DEPTH_LABEL[v.avg_session_depth].toLowerCase()}.`
-          : "All year, one prompt at a time."}
+        {on ? heroLine : "All year, one prompt at a time."}
       </div>
       <div className={`foot ${on ? "on" : ""}`} style={{ marginTop: 22, justifyContent: "flex-end" }}>
-        <R i={3} className="label" style={{ textAlign: "right", lineHeight: 1.5 }}>
-          Peak: {PEAK_TIME_LABEL[v.peak_time_of_day]}
+        <R i={3} className="label" style={{ textAlign: "right", lineHeight: 1.55 }}>
+          {footTop}
           <br />
-          {COVERAGE_LABEL[sub.data.meta.coverage]}
+          {footBot}
         </R>
       </div>
       <Tile color={C.tangerine} style={{ left: -40, bottom: -64, width: 120, height: 120 }} />
@@ -153,13 +206,33 @@ function Volume({ sub }: { sub: SubmissionRecord }) {
 /* ----------------------------------------------------------------- 03 rhythm */
 
 function Rhythm({ sub }: { sub: SubmissionRecord }) {
-  const on = useReveal(2000);
-  const v = sub.data.volume;
+  const on = useReveal(1900);
+  const d = sub.data;
+  const v = d.volume;
   const series = v.monthly_intensity;
   const max = Math.max(1, ...series);
-  const hasBars = series.some((x) => x > 0);
+  const activeMonths = activeMonthsCount(d);
+  const showMonthChart = activeMonths >= 4;
   const topIdx = v.busiest_month ? v.busiest_month - 1 : series.indexOf(Math.max(...series));
   const bestLabel = topIdx >= 0 && topIdx < 12 ? MONTHS_LONG[topIdx] : "All year";
+
+  const metaBits: string[] = [];
+  if (isKnown(v.peak_time_of_day)) metaBits.push(`Peak: ${PEAK_TIME_LABEL[v.peak_time_of_day]}`);
+  if (isKnown(v.late_night_frequency) && v.late_night_frequency !== "never") {
+    metaBits.push(`Late-night: ${titleize(v.late_night_frequency)}`);
+  }
+  if (!metaBits.length) {
+    metaBits.push(`${activeSpanLabel(d)} · ${DEPTH_LABEL[v.avg_session_depth]}`);
+  }
+
+  // Spotlight tiles when only recent 1–3 months were visible (no sad 10-empty-bar chart!)
+  const spotlightTiles: { k: string; v: string }[] = [];
+  if (isKnown(v.peak_time_of_day)) spotlightTiles.push({ k: "Peak hour", v: PEAK_TIME_LABEL[v.peak_time_of_day] });
+  if (isKnown(v.cadence)) spotlightTiles.push({ k: "Cadence", v: CADENCE_LABEL[v.cadence] });
+  if (isKnown(v.avg_session_depth)) spotlightTiles.push({ k: "Sessions", v: DEPTH_LABEL[v.avg_session_depth] });
+  if (isKnown(d.meta.primary_platform)) spotlightTiles.push({ k: "Platform", v: titleize(d.meta.primary_platform) });
+  if (spotlightTiles.length < 4) spotlightTiles.push({ k: "Window", v: activeSpanLabel(d) });
+
   return (
     <>
       <Swap
@@ -170,36 +243,48 @@ function Rhythm({ sub }: { sub: SubmissionRecord }) {
         b="Your loudest month was"
       />
       <div className={on ? "on" : ""}>
-        <R i={1} style={{ marginTop: 6 }}>
-          <FitText className="display" size="17cqw" lines={1}>
+        <R i={1} style={{ marginTop: 4 }}>
+          <FitText className="display" size="15cqw" lines={1}>
             {bestLabel}.
           </FitText>
         </R>
-        <R i={2} className="body h2" style={{ marginTop: 10 }}>
+        <R i={2} className="body" style={{ marginTop: 8, fontSize: "4.1cqw", lineHeight: 1.26 }}>
           {v.busiest_era_note}
         </R>
-        <R i={3} className="label" style={{ marginTop: 10, opacity: 0.78 }}>
-          Peak hour: {PEAK_TIME_LABEL[v.peak_time_of_day]} · Late-night: {titleize(v.late_night_frequency)}
+        <R i={3} className="label" style={{ marginTop: 8, opacity: 0.78 }}>
+          {metaBits.join(" · ")}
         </R>
       </div>
       <div className="grow" />
-      <div className="months">
-        {MONTHS.map((label, i) => {
-          const val = hasBars ? series[i] : i === topIdx ? 8 : 3;
-          const pct = Math.max(10, (val / (hasBars ? max : 8)) * 100);
-          return (
-            <div className="col" key={label}>
-              <div
-                className={`b${i === topIdx ? " top" : ""}`}
-                style={{ height: on ? `${pct}%` : 20, transitionDelay: `${i * 38}ms` }}
-              />
-              <span className="label" style={{ fontSize: 11 }}>
-                {label[0]}
-              </span>
-            </div>
-          );
-        })}
-      </div>
+      {showMonthChart ? (
+        <div className="months">
+          {MONTHS.map((label, i) => {
+            const val = series[i] ?? 0;
+            const empty = val <= 0;
+            const pct = empty ? 0 : Math.max(16, (val / max) * 100);
+            return (
+              <div className="col" key={label}>
+                <div
+                  className={`b${i === topIdx ? " top" : ""}${empty ? " empty" : ""}`}
+                  style={{ height: on ? (empty ? 6 : `${pct}%`) : 12, transitionDelay: `${i * 35}ms` }}
+                />
+                <span className="label" style={{ fontSize: 11, opacity: empty ? 0.35 : 1 }}>
+                  {label[0]}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <div className={`spot-grid ${on ? "on" : ""}`}>
+          {spotlightTiles.slice(0, 4).map((t, i) => (
+            <R i={i + 3} key={t.k} className="spot-tile">
+              <div className="label">{t.k}</div>
+              <div className="display">{t.v}</div>
+            </R>
+          ))}
+        </div>
+      )}
     </>
   );
 }
@@ -207,7 +292,7 @@ function Rhythm({ sub }: { sub: SubmissionRecord }) {
 /* ----------------------------------------------------------------- 04 topics */
 
 function Topics({ sub }: { sub: SubmissionRecord }) {
-  const on = useReveal(1900);
+  const on = useReveal(1800);
   const t = sub.data.topics;
   const rows = useMemo(() => {
     if (t.top_topics.length >= 2) {
@@ -229,11 +314,11 @@ function Topics({ sub }: { sub: SubmissionRecord }) {
         a="What did you actually talk about all year?"
         b="Your top obsessions."
       />
-      <div className={on ? "on" : ""} style={{ marginTop: 18, display: "grid", gap: 14 }}>
+      <div className={on ? "on" : ""} style={{ marginTop: 16, display: "grid", gap: 12 }}>
         {rows.map((row, i) => (
           <R i={i + 1} key={row.name}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}>
-              <span className="display" style={{ fontSize: i === 0 ? "8cqw" : "6.2cqw", lineHeight: 1.05 }}>
+              <span className="display" style={{ fontSize: i === 0 ? "6.6cqw" : "5.2cqw", lineHeight: 1.06 }}>
                 {row.name}
               </span>
               <span className="label" style={{ color: i === 0 ? C.lime : "inherit", flexShrink: 0 }}>
@@ -243,7 +328,7 @@ function Topics({ sub }: { sub: SubmissionRecord }) {
             <div className="sbar-track">
               <div
                 className={`sbar-fill${i === 0 ? " top" : ""}`}
-                style={{ width: on ? `${Math.max(12, (row.pct / maxPct) * 100)}%` : "0%", transitionDelay: `${220 + i * 90}ms` }}
+                style={{ width: on ? `${Math.max(12, (row.pct / maxPct) * 100)}%` : "0%", transitionDelay: `${200 + i * 85}ms` }}
               />
             </div>
           </R>
@@ -255,7 +340,7 @@ function Topics({ sub }: { sub: SubmissionRecord }) {
           <div className="label" style={{ color: C.lime }}>
             Biggest rabbit hole
           </div>
-          <div className="body" style={{ fontSize: "4.6cqw", marginTop: 5, lineHeight: 1.25 }}>
+          <div className="body" style={{ fontSize: "4.2cqw", marginTop: 5, lineHeight: 1.28 }}>
             {t.biggest_rabbit_hole}
           </div>
         </R>
@@ -264,40 +349,99 @@ function Topics({ sub }: { sub: SubmissionRecord }) {
   );
 }
 
-/* -------------------------------------------------------------- 05 evolution */
+/* --------------------------------------------- 05 evolution OR prompt DNA */
 
-function Evolution({ sub }: { sub: SubmissionRecord }) {
-  const on = useReveal(1900);
-  const evo = sub.data.topics.year_evolution;
-  const eras = [
+function EvolutionOrDna({ sub }: { sub: SubmissionRecord }) {
+  const on = useReveal(1800);
+  const d = sub.data;
+  const evo = d.topics.year_evolution;
+  const r = d.research_deep_signals;
+  const langs = languagesList(d);
+
+  const realEras = [
     { k: "JAN – APR", v: evo.early_2026, bg: C.lime, fg: C.ink },
     { k: "MAY – AUG", v: evo.mid_2026, bg: C.pink, fg: C.ink },
     { k: "SEP – DEC", v: evo.late_2026, bg: C.ink, fg: C.lime },
+  ].filter((e) => isRealEra(e.v));
+
+  if (realEras.length >= 2) {
+    return (
+      <>
+        <Swap
+          on={on}
+          className="body h"
+          style={{ marginTop: 10 }}
+          a="You didn't stay the same from Jan to Dec…"
+          b={`Your ${d.year} character arc.`}
+        />
+        <div className={on ? "on" : ""} style={{ marginTop: 16, display: "grid", gap: 9 }}>
+          {realEras.map((e, i) => (
+            <R i={i + 1} key={e.k} className="era-card" style={{ background: e.bg, color: e.fg }}>
+              <div className="label" style={{ opacity: 0.78 }}>
+                {e.k}
+              </div>
+              <div className="display" style={{ fontSize: "6cqw", marginTop: 4, lineHeight: 1.04 }}>
+                {e.v}
+              </div>
+            </R>
+          ))}
+        </div>
+        <div className="grow" />
+        <div className={on ? "on" : ""}>
+          <R i={4} className="body" style={{ fontSize: "4.4cqw", lineHeight: 1.28 }}>
+            {evo.shift_summary}
+          </R>
+        </div>
+      </>
+    );
+  }
+
+  // Partial-year fallback (e.g. Free-tier recent months): never show "Insufficient historical evidence"!
+  const dnaCards = [
+    {
+      k: "AI MODE",
+      v: LITERACY_LABEL[r.ai_literacy_tier] || PROMPT_STYLE_LABEL[r.prompt_style] || "Power Prompter",
+      bg: C.lime,
+      fg: C.ink,
+    },
+    {
+      k: "PUSHBACK STYLE",
+      v: PUSHBACK_LABEL[r.critical_pushback_level] || "Calls Out Fluff",
+      bg: C.pink,
+      fg: C.ink,
+    },
+    {
+      k: langs.length > 1 ? "LANGUAGES · CODE-SWITCHES" : "LANGUAGE",
+      v: langs.length ? langs.join(" + ") : "Multilingual",
+      bg: C.ink,
+      fg: C.lime,
+    },
   ];
+
   return (
     <>
       <Swap
         on={on}
         className="body h"
         style={{ marginTop: 10 }}
-        a="You didn't stay the same from Jan to Dec…"
-        b={`Your ${sub.data.year} character arc.`}
+        a="How do you actually talk to an AI?"
+        b="Your prompt DNA."
       />
-      <div className={on ? "on" : ""} style={{ marginTop: 18, display: "grid", gap: 10 }}>
-        {eras.map((e, i) => (
-          <R i={i + 1} key={e.k} className="era-card" style={{ background: e.bg, color: e.fg }}>
+      <div className={on ? "on" : ""} style={{ marginTop: 16, display: "grid", gap: 9 }}>
+        {dnaCards.map((c, i) => (
+          <R i={i + 1} key={c.k} className="era-card" style={{ background: c.bg, color: c.fg }}>
             <div className="label" style={{ opacity: 0.78 }}>
-              {e.k}
+              {c.k}
             </div>
-            <div className="display" style={{ fontSize: "6.6cqw", marginTop: 4, lineHeight: 1.02 }}>
-              {e.v}
+            <div className="display" style={{ fontSize: "6cqw", marginTop: 4, lineHeight: 1.04 }}>
+              {c.v}
             </div>
           </R>
         ))}
       </div>
       <div className="grow" />
       <div className={on ? "on" : ""}>
-        <R i={4} className="body h2" style={{ fontSize: "5.2cqw" }}>
+        <R i={4} className="body" style={{ fontSize: "4.4cqw", lineHeight: 1.28 }}>
           {evo.shift_summary}
         </R>
       </div>
@@ -305,13 +449,26 @@ function Evolution({ sub }: { sub: SubmissionRecord }) {
   );
 }
 
-/* -------------------------------------------------------------- 06 etiquette */
+/* ------------------------------------------- 06 etiquette & pet peeves */
 
 function Etiquette({ sub }: { sub: SubmissionRecord }) {
-  const on = useReveal(2000);
+  const on = useReveal(1900);
   const eq = sub.data.etiquette_and_conflict;
   const est = eq.swear_count_estimate;
-  const hasNum = est.value !== null && est.confidence !== "unknown";
+  const hasExactSwear = est.value !== null && est.confidence !== "unknown";
+  const hasSwearTier = isKnown(eq.swearing_tier);
+  const hasPoliteness = eq.politeness_score !== null;
+
+  // Lead with exact swear count ONLY when known; otherwise shine the spotlight on Politeness Score!
+  const leadWithSwears = hasExactSwear;
+
+  const knownPills: { k: string; v: string }[] = [];
+  if (leadWithSwears && hasPoliteness) knownPills.push({ k: "Politeness", v: `${eq.politeness_score}/100` });
+  if (!leadWithSwears && hasSwearTier) knownPills.push({ k: "Swears", v: SWEAR_TIER_LABEL[eq.swearing_tier] });
+  if (isKnown(eq.argued_or_corrected)) knownPills.push({ k: "Pushed back", v: titleize(eq.argued_or_corrected) });
+  if (isKnown(eq.apologized_to_ai)) knownPills.push({ k: "Apologized", v: titleize(eq.apologized_to_ai) });
+  if (isKnown(eq.please_thanks_frequency)) knownPills.push({ k: "Please / thx", v: titleize(eq.please_thanks_frequency) });
+
   return (
     <>
       <Swap
@@ -321,39 +478,58 @@ function Etiquette({ sub }: { sub: SubmissionRecord }) {
         a="When the AI got it wrong…"
         b="Here is how you treated it."
       />
-      <div className={on ? "on" : ""} style={{ marginTop: 14 }}>
+      <div className={on ? "on" : ""} style={{ marginTop: 12 }}>
         <R i={1} className="label" style={{ opacity: 0.75 }}>
-          {hasNum ? `Times you swore (${CONFIDENCE_LABEL[est.confidence]})` : "Swearing tier"}
+          {leadWithSwears
+            ? `Times you swore · ${CONFIDENCE_LABEL[est.confidence]}`
+            : hasPoliteness
+              ? "AI Politeness Score"
+              : "Swears logged"}
         </R>
-        <R i={2} className="display" style={{ fontSize: hasNum ? "28cqw" : "16cqw", color: C.lime, lineHeight: 0.88, marginTop: 6 }}>
-          {hasNum ? <CountUp to={est.value!} start={on} /> : SWEAR_TIER_LABEL[eq.swearing_tier].split(" ")[0]}
+        <R i={2} className="display" style={{ fontSize: "24cqw", color: C.lime, lineHeight: 0.9, marginTop: 4 }}>
+          {leadWithSwears ? (
+            <CountUp to={est.value!} start={on} />
+          ) : hasPoliteness ? (
+            <>
+              <CountUp to={eq.politeness_score!} start={on} />
+              <span style={{ fontSize: "10cqw", opacity: 0.65 }}>/100</span>
+            </>
+          ) : (
+            SWEAR_TIER_LABEL[eq.swearing_tier] || "Sharp"
+          )}
         </R>
-        <R i={3} className="etq-grid">
-          <div>
-            <span className="label">Politeness</span>
-            <b className="display">{eq.politeness_score !== null ? `${eq.politeness_score}/100` : "—"}</b>
-          </div>
-          <div>
-            <span className="label">Apologized</span>
-            <b className="display">{titleize(eq.apologized_to_ai)}</b>
-          </div>
-          <div>
-            <span className="label">Please / thx</span>
-            <b className="display">{titleize(eq.please_thanks_frequency)}</b>
-          </div>
-          <div>
-            <span className="label">Pushed back</span>
-            <b className="display">{titleize(eq.argued_or_corrected)}</b>
-          </div>
-        </R>
+
+        {knownPills.length > 0 && (
+          <R i={3} className="etq-pills">
+            {knownPills.slice(0, 3).map((p) => (
+              <div key={p.k} className="etq-pill">
+                <span className="label">{p.k}</span>
+                <b className="display">{p.v}</b>
+              </div>
+            ))}
+          </R>
+        )}
+
+        {eq.frustration_triggers.length > 0 && (
+          <R i={4} className="triggers-box">
+            <div className="label" style={{ color: C.pink, fontSize: 10.5 }}>
+              What sets you off fastest
+            </div>
+            <ul className="trigger-list">
+              {eq.frustration_triggers.slice(0, 3).map((tr) => (
+                <li key={tr}>{tr}</li>
+              ))}
+            </ul>
+          </R>
+        )}
       </div>
       <div className="grow" />
       <div className={on ? "on" : ""}>
-        <R i={4} className="body" style={{ fontSize: "5.1cqw", lineHeight: 1.24 }}>
+        <R i={5} className="body" style={{ fontSize: "4.3cqw", lineHeight: 1.26 }}>
           {eq.etiquette_verdict}
         </R>
       </div>
-      <Tile color={C.pink} style={{ right: -36, bottom: -46, width: 92, height: 92 }} drift />
+      <Tile color={C.pink} style={{ right: -38, bottom: -48, width: 92, height: 92 }} drift />
     </>
   );
 }
@@ -429,7 +605,7 @@ function Quiz({ sub, c }: { sub: SubmissionRecord; c: Ctx }) {
         ))}
       </div>
       <div className="grow" />
-      <div className="body" style={{ fontSize: 17, minHeight: 42 }}>
+      <div className="body" style={{ fontSize: 16, minHeight: 42 }}>
         {pick ? (pick === q.answer ? q.rightMsg : q.wrongMsg) : "Tap your guess to continue."}
       </div>
     </>
@@ -439,14 +615,23 @@ function Quiz({ sub, c }: { sub: SubmissionRecord; c: Ctx }) {
 /* ----------------------------------------------------------- 08 relationship */
 
 function Relationship({ sub }: { sub: SubmissionRecord }) {
-  const on = useReveal(2000);
-  const em = sub.data.emotional_and_relationship;
+  const on = useReveal(1900);
+  const d = sub.data;
+  const em = d.emotional_and_relationship;
   const vibes: [string, number][] = [
     ["Curious", em.vibe_split.curious],
     ["Chaotic", em.vibe_split.chaotic],
     ["Polite", em.vibe_split.polite],
     ["Existential", em.vibe_split.existential],
   ];
+
+  const subFacts: string[] = [];
+  if (em.anthropomorphism_score !== null) subFacts.push(`Human-ness: ${em.anthropomorphism_score}/100`);
+  if (isKnown(em.emotional_venting_frequency)) subFacts.push(`Venting: ${titleize(em.emotional_venting_frequency)}`);
+  else if (isKnown(em.life_decisions_delegated)) subFacts.push(`Life calls: ${titleize(em.life_decisions_delegated)}`);
+  const langs = languagesList(d);
+  if (subFacts.length < 2 && langs.length) subFacts.push(langs.join(" · "));
+
   return (
     <>
       <Swap
@@ -456,14 +641,15 @@ function Relationship({ sub }: { sub: SubmissionRecord }) {
         a="Tool, therapist, or 2 AM confidant?"
         b="Your dynamic was…"
       />
-      <div className={on ? "on" : ""} style={{ marginTop: 16 }}>
+      <div className={on ? "on" : ""} style={{ marginTop: 14 }}>
         <R i={1}>
-          <div className="role-pill display">{ROLE_LABEL[em.relationship_role]}</div>
+          <div className="role-pill display">{smartRoleTitle(d)}</div>
         </R>
-        <R i={2} className="label" style={{ marginTop: 12 }}>
-          Treated AI like a human: {em.anthropomorphism_score !== null ? `${em.anthropomorphism_score}/100` : "Unmeasured"} · Venting:{" "}
-          {titleize(em.emotional_venting_frequency)}
-        </R>
+        {subFacts.length > 0 && (
+          <R i={2} className="label" style={{ marginTop: 12 }}>
+            {subFacts.join(" · ")}
+          </R>
+        )}
         <R i={3} className="vibe-mini-list">
           {vibes.map(([k, val]) => (
             <div key={k} className="vibe-mini">
@@ -480,7 +666,7 @@ function Relationship({ sub }: { sub: SubmissionRecord }) {
       </div>
       <div className="grow" />
       <div className={on ? "on" : ""}>
-        <R i={4} className="body" style={{ fontSize: "5.1cqw", lineHeight: 1.24 }}>
+        <R i={4} className="body" style={{ fontSize: "4.3cqw", lineHeight: 1.26 }}>
           {em.relationship_summary}
         </R>
       </div>
@@ -494,6 +680,9 @@ const DECK_COLORS = [C.paper, C.lime, C.pink, C.lilac, C.tangerine, "#7AD6AE"];
 const DEAL_GAP = 150;
 const DEAL_DEPTH = 4;
 const dealDelay = (i: number) => Math.max(0, DEAL_DEPTH - 1 - i) * DEAL_GAP;
+
+const clampText = (s: string, max: number) =>
+  s.length > max ? s.slice(0, max - 1).replace(/\s+\S*$/, "") + "…" : s;
 
 const PromptCard = memo(function PromptCard({
   item,
@@ -517,14 +706,12 @@ const PromptCard = memo(function PromptCard({
   return (
     <div className="lcard" style={{ background: color }}>
       <div className="lcorner label">{corner}</div>
-      <div className="label" style={{ textAlign: "center", opacity: 0.72 }}>
-        {item.label}
-      </div>
+      <div className="label lcard-cat">{item.label}</div>
       <PromptBubble
         who="You"
         badge="U"
-        text={item.prompt_scrubbed}
-        note={item.ai_commentary}
+        text={clampText(item.prompt_scrubbed, 195)}
+        note={clampText(item.ai_commentary, 145)}
         noteWho={bot}
         time={item.approx_month}
         compact
@@ -581,7 +768,7 @@ function HallOfFame({ sub, c }: { sub: SubmissionRecord; c: Ctx }) {
     let startY = 0;
     let startPos = 0;
     let axis: "" | "y" = "";
-    let cardH = 360;
+    let cardH = 380;
     let lastY = 0;
     let lastT = 0;
     let vel = 0;
@@ -612,13 +799,13 @@ function HallOfFame({ sub, c }: { sub: SubmissionRecord; c: Ctx }) {
         let tX = 0;
         let scale = 1;
         let rotate = 0;
-        let tYAdd = 9 - absP * 0.75;
+        let tYAdd = 8 - absP * 0.7;
         if (inMotion && raw > 0 && raw < 1) {
           const subVal = Math.sqrt(1 - Math.abs((absP - 0.5) / 0.5));
-          rotate = -28 * progress * subVal;
-          scale = 1 - 0.5 * subVal * absP;
+          rotate = -26 * progress * subVal;
+          scale = 1 - 0.45 * subVal * absP;
           tYAdd += 96 * subVal;
-          tX = -25 * subVal * absP;
+          tX = -24 * subVal * absP;
         }
         const tY = progress < 0 ? tYAdd * absP : -tYAdd * absP;
         const z = n - Math.abs(Math.round(raw));
@@ -681,7 +868,7 @@ function HallOfFame({ sub, c }: { sub: SubmissionRecord; c: Ctx }) {
       startX = e.clientX;
       startY = e.clientY;
       startPos = pos;
-      cardH = stage.clientHeight || 360;
+      cardH = stage.clientHeight || 380;
       lastY = e.clientY;
       lastT = performance.now();
       vel = 0;
@@ -769,10 +956,10 @@ function HallOfFame({ sub, c }: { sub: SubmissionRecord; c: Ctx }) {
 
   return (
     <>
-      <FitText className="body t" size="8cqw" lines={2} style={{ marginTop: 6 }}>
-        Your Prompt Hall of Fame…
+      <FitText className="body t" size="7.8cqw" lines={1} style={{ marginTop: 4 }}>
+        Prompt Hall of Fame
       </FitText>
-      <div className="label larphint on" style={{ marginTop: 6, marginBottom: 4 }}>
+      <div className="label larphint on" style={{ marginTop: 4 }}>
         Swipe up or down · {n} receipts
       </div>
       <div ref={deckRef} className="ldeck" data-no-nav data-swipe-x>
@@ -802,73 +989,139 @@ function HallOfFame({ sub, c }: { sub: SubmissionRecord; c: Ctx }) {
 /* -------------------------------------------------------------- 10 archetype */
 
 function Archetype({ sub }: { sub: SubmissionRecord }) {
-  const on = useReveal(2000);
+  const on = useReveal(1900);
   const id = sub.data.wrapped_identity;
   return (
     <>
       <Swap on={on} className="body h" style={{ marginTop: 10 }} a="After a whole year of prompts…" b="You are…" />
-      <div className={on ? "on" : ""} style={{ marginTop: 22 }}>
+      <div className={on ? "on" : ""} style={{ marginTop: 18 }}>
         <R i={1}>
           <div
             style={{
               background: C.ink,
               color: C.lime,
               borderRadius: 24,
-              padding: "24px 22px",
-              rotate: "-4deg",
+              padding: "22px 20px",
+              rotate: "-3.5deg",
               boxShadow: `8px 8px 0 ${C.paper}`,
             }}
           >
-            <div style={{ fontSize: "14cqw", lineHeight: 1, marginBottom: 10 }}>{id.archetype_emoji}</div>
-            <FitText className="display" size="10.5cqw" lines={3}>
+            <div style={{ fontSize: "13cqw", lineHeight: 1, marginBottom: 8 }}>{id.archetype_emoji}</div>
+            <FitText className="display" size="9.6cqw" lines={3}>
               {id.archetype_title}
             </FitText>
           </div>
         </R>
-        <R i={3} className="body h2" style={{ marginTop: 32 }}>
+        <R i={3} className="body" style={{ marginTop: 26, fontSize: "5.2cqw", lineHeight: 1.24 }}>
           {id.archetype_tagline}
         </R>
+        {id.contrast_pair && (
+          <R i={4} className="contrast-strip">
+            <div>
+              <span className="label">Highbrow</span>
+              <b>{id.contrast_pair.highbrow}</b>
+            </div>
+            <div>
+              <span className="label">Unhinged</span>
+              <b>{id.contrast_pair.unhinged}</b>
+            </div>
+          </R>
+        )}
       </div>
       <div className="grow" />
-      <Tile color={C.cobalt} style={{ right: -22, bottom: -24, width: 110, height: 110 }} drift />
+      <Tile color={C.cobalt} style={{ right: -22, bottom: -24, width: 104, height: 104 }} drift />
     </>
   );
 }
 
-/* ---------------------------------------------------------------- 11 verdict */
+/* ------------------------------------------------------- 11 dedicated awards */
 
-function Verdict({ sub }: { sub: SubmissionRecord }) {
-  const on = useReveal(1600);
-  const id = sub.data.wrapped_identity;
-  const bot = chatbotLabel(sub.selected_chatbot);
+function AwardsSlide({ sub }: { sub: SubmissionRecord }) {
+  const on = useReveal(1400);
+  const awards = sub.data.wrapped_identity.awards.slice(0, 3);
   return (
     <>
-      <div className="body h t" style={{ marginTop: 10 }}>
-        Your {sub.data.year} awards &amp; final verdict.
-      </div>
-      <div className={on ? "on" : ""} style={{ marginTop: 14, display: "grid", gap: 10 }}>
-        {id.awards.slice(0, 3).map((a, i) => (
-          <R i={i + 1} key={a.title} className="story-award">
-            <div className="display" style={{ fontSize: "6.4cqw", color: C.lime, lineHeight: 1.02 }}>
-              ★ {a.title}
+      <Swap
+        on={on}
+        className="body h"
+        style={{ marginTop: 10 }}
+        a="Nobody voted. Your chats decided."
+        b={`Your ${sub.data.year} awards.`}
+      />
+      <div className={`awards-stack ${on ? "on" : ""}`}>
+        {awards.map((a, i) => (
+          <R i={i + 1} key={a.title} className="award-card">
+            <div className="award-top">
+              <span className="award-num display">#{i + 1}</span>
+              <div style={{ minWidth: 0 }}>
+                <div className="display award-title">{a.title}</div>
+                <div className="label award-stat">{a.stat}</div>
+              </div>
             </div>
-            <div className="label" style={{ marginTop: 3, opacity: 0.78 }}>
-              {a.stat}
-            </div>
+            {a.reason && <div className="award-reason">{a.reason}</div>}
           </R>
         ))}
       </div>
       <div className="grow" />
-      <div className={on ? "on" : ""}>
-        <R i={4}>
-          <PromptBubble who={`${bot}'s Verdict`} badge="AI" accent={C.lime} text={id.final_verdict_letter} compact />
+    </>
+  );
+}
+
+/* ------------------------------------------------ 12 dedicated final verdict */
+
+function Verdict({ sub }: { sub: SubmissionRecord }) {
+  const on = useReveal(1100);
+  const d = sub.data;
+  const theme = getBrandTheme(sub.selected_chatbot);
+  const bot = chatbotLabel(sub.selected_chatbot);
+  const Logo = theme.Logo;
+  const langs = languagesList(d);
+  const chips = [
+    LITERACY_LABEL[d.research_deep_signals.ai_literacy_tier],
+    PUSHBACK_LABEL[d.research_deep_signals.critical_pushback_level],
+    langs.length ? langs.join(" · ") : "",
+  ].filter(Boolean);
+
+  return (
+    <>
+      <div className="ibg" aria-hidden style={{ opacity: 0.45 }}>
+        <img src={theme.introBgImg} alt="" />
+      </div>
+      <div className="v-head t">
+        <span
+          className="v-logo"
+          style={{ color: theme.accent, borderColor: `color-mix(in srgb, ${theme.accent} 45%, transparent)` }}
+        >
+          <Logo size={24} />
+        </span>
+        <div className="label" style={{ opacity: 0.85 }}>
+          {bot}'s final verdict on your {d.year}
+        </div>
+      </div>
+
+      <div className={`verdict-wrap ${on ? "on" : ""}`}>
+        <R i={1} className="verdict-quote body">
+          “{d.wrapped_identity.final_verdict_letter}”
         </R>
+        {chips.length > 0 && (
+          <R i={2} className="v-chips">
+            {chips.map((ch) => (
+              <span key={ch} className="v-chip label">
+                {ch}
+              </span>
+            ))}
+          </R>
+        )}
+      </div>
+      <div className="grow" />
+      <div className="label t" style={{ opacity: 0.65 }}>
+        — {bot} · {planShortLabel(sub.plan_tier, d.meta.plan_note)}
       </div>
     </>
   );
 }
 
-/* ------------------------------------------------------------- 12 final card */
+/* ------------------------------------------------------------- 13 final card */
 
 function SeeMore({ sub }: { sub: SubmissionRecord }) {
   const [wide, setWide] = useState(false);
@@ -916,7 +1169,7 @@ export function buildSlides(sub: SubmissionRecord): Slide[] {
     { id: "volume", bg: C.pink, duration: NORMAL, render: () => <Volume sub={sub} /> },
     { id: "rhythm", bg: C.tangerine, duration: NORMAL, render: () => <Rhythm sub={sub} /> },
     { id: "topics", bg: C.cobalt, duration: NORMAL, render: () => <Topics sub={sub} /> },
-    { id: "evolution", bg: C.paper, duration: NORMAL, render: () => <Evolution sub={sub} /> },
+    { id: "evolution", bg: C.paper, duration: NORMAL, render: () => <EvolutionOrDna sub={sub} /> },
     { id: "etiquette", bg: C.ink, duration: NORMAL, render: () => <Etiquette sub={sub} /> },
     { id: "quiz", bg: C.lilac, duration: Infinity, render: (c) => <Quiz sub={sub} c={c} /> },
     { id: "relationship", bg: C.lime, duration: NORMAL, render: () => <Relationship sub={sub} /> },
@@ -926,14 +1179,19 @@ export function buildSlides(sub: SubmissionRecord): Slide[] {
     out.push({
       id: "prompts",
       bg: C.green,
-      duration: DEAL_DEPTH * DEAL_GAP + 10000,
+      duration: DEAL_DEPTH * DEAL_GAP + 11000,
       render: (c) => <HallOfFame sub={sub} c={c} />,
     });
   }
 
+  out.push({ id: "archetype", bg: C.pink, duration: 9500, render: () => <Archetype sub={sub} /> });
+
+  if (sub.data.wrapped_identity.awards.length > 0) {
+    out.push({ id: "awards", bg: C.cobalt, duration: 11000, render: () => <AwardsSlide sub={sub} /> });
+  }
+
   out.push(
-    { id: "archetype", bg: C.pink, duration: 9500, render: () => <Archetype sub={sub} /> },
-    { id: "verdict", bg: C.ink, duration: 12000, render: () => <Verdict sub={sub} /> },
+    { id: "verdict", bg: introTheme.introBgColor, duration: 11500, render: () => <Verdict sub={sub} /> },
     { id: "card", bg: C.ink, duration: Infinity, render: (c) => <FinalCard sub={sub} c={c} /> },
   );
 
