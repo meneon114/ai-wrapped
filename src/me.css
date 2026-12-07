@@ -116,6 +116,15 @@
 .me-months .track { position: relative; flex: 1; display: flex; align-items: flex-end; border-bottom: 2px solid var(--paper); }
 .me-months .track i { display: block; width: 100%; min-height: 0; background: var(--paper); border-radius: 6px 6px 0 0; transform-origin: bottom; }
 .me-months .track i.top { background: var(--lime); }
+.me-months .track i.proj {
+  background: repeating-linear-gradient(
+    -45deg,
+    rgba(246, 244, 238, 0.36) 0 4px,
+    rgba(246, 244, 238, 0.1) 4px 8px
+  );
+  border: 1.5px dashed rgba(246, 244, 238, 0.6);
+  border-bottom: 0;
+}
 .me-months .m { text-align: center; }
 @media (max-width: 420px) { .me-months .n { font-size: 9.5px; letter-spacing: -0.02em; } }
 .me-empty + .me-rows .me-row:first-child { border-top: 0; }
@@ -124,6 +133,7 @@
 .me-vibes { display: grid; gap: 18px; }
 .me-vibe { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; align-items: baseline; }
 .me-vibe .k { font-size: clamp(26px, 7vw, 36px); letter-spacing: -0.04em; line-height: 1; }
+.me-role-sub { font-size: 11px; opacity: 0.72; letter-spacing: 0.06em; vertical-align: middle; }
 .me-vibe .pct { font-size: clamp(26px, 7vw, 36px); letter-spacing: -0.04em; line-height: 1; font-variant-numeric: tabular-nums; }
 .me-vibe .track { grid-column: 1 / -1; height: 14px; border-radius: 999px; background: color-mix(in srgb, var(--ink) 16%, transparent); overflow: hidden; }
 .me-vibe .track i { display: block; height: 100%; border-radius: 999px; background: var(--ink); transform-origin: left; }

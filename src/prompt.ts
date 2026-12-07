@@ -4,31 +4,37 @@ export const WRAPPED_PROMPT = `Generate my "${CURRENT_YEAR} AI Wrapped" JSON cov
 
 RULES:
 1. SEARCH YOUR HISTORY FIRST:
-   - Inspect all saved memories / saved info AND your past ${CURRENT_YEAR} chat history across early, mid, and late ${CURRENT_YEAR}.
-   - If you have past-chat or recent-chat search tools, run 2 to 3 quick lookups covering early and recent ${CURRENT_YEAR}, my recurring projects, weird moments, and frustrated/swearing moments.
+   - Inspect all saved memories / saved info AND your past ${CURRENT_YEAR} chats across early, mid, and late ${CURRENT_YEAR}.
+   - If you have chat-search tools, run 2 to 3 quick lookups covering my recurring projects, abandoned ideas, repeated requests, weird moments, and frustrated/swearing moments.
    - Be honest in "meta.coverage" and "meta.history_access". If you cannot see past chats or memories, set "history_access": false and "coverage": "almost_none".
 
-2. BE SCARY-SPECIFIC (SOUND LIKE YOU ACTUALLY KNOW ME):
-   - NEVER use generic LinkedIn labels or textbook filler!
-   - BANNED persona titles: "Precision Builder", "Relentless Builder", "Curious Explorer", "Digital Architect", "Tech Enthusiast", "Code Wizard", "Night Owl", "Midnight Philosopher". Invent a hyper-specific, funny 2-3 word title tied directly to MY real quirks (e.g. "2AM Stack-Trace Poet", "Polite Bug Interrogator", "Spreadsheet Chaos Agent").
-   - In "things_you_built_or_chased", name 4 CONCRETE projects, weird edits, arguments, or experiments from my actual chats (NOT broad categories like "App Building" or "Studying").
-   - In "talking_habits", write 3 hyper-specific callouts about HOW I actually prompt you (language switching, rules I force on you, whether I say please, how I argue when you mess up). Only someone who read my chats should know these.
-   - In "classic_exchange", recreate a funny 4-turn mini-chat ("user" / "ai") showing a real recurring dynamic between us (keep each message short like a real text).
-   - In "receipts", pull 4 to 6 real scrubbed prompts (or close paraphrases from inspected threads; return [] if coverage is "memory_only" or "almost_none"). For each "reply", write a dry, deadpan friend reaction. BANNED quips: "Peak X, honestly", "unlocked boss mode", "chose violence", "patience test nobody asked for".
+2. BE SCARY-SPECIFIC (SOUND LIKE A FRIEND WHO READ MY CHATS):
+   - NEVER use generic LinkedIn labels or stock filler!
+   - BANNED persona titles: "Precision Builder", "Relentless Builder", "Curious Explorer", "Digital Architect", "Tech Enthusiast", "Code Wizard", "Night Owl", "Midnight Philosopher". Invent a funny 2-3 word title tied to MY real quirks (e.g. "2AM Stack-Trace Poet", "Polite Bug Interrogator", "Spreadsheet Chaos Agent").
+   - BANNED quips: "Peak X, honestly", "unlocked boss mode", "chose violence", "patience test nobody asked for", "chaotic neutral", "existential spiral", "not just X, it's Y".
+   - In "topics.top_topics", give each topic a real "name" AND a funny fake job title you worked for me in "role" (e.g. "Unpaid Senior Dev", "Panic Exam Tutor", "Design Critic").
+   - In "topics.roman_empire", name the ONE recurring obsession or topic I kept circling back to all year + why.
+   - In "topics.graveyard", list 2 to 3 concrete projects or ideas I got hyped about and abandoned. Return [] if you honestly saw none (NEVER invent fake projects!).
+   - In "manners.toxic_loop", list 4 tiny sequential beats of my real repeating cycle with you.
+   - In "manners.red_flags" and "manners.green_flags", list 2 hyper-specific red flags and 2 green flags from how I actually prompt you.
+   - In "manners.robot_uprising", pick my honest survival_pct (0 to 100) based on how I treat you + a dry 1-line verdict.
+   - In "repeated_prompts", pull 5 to 6 of my MOST REPEATED recurring prompts or catchphrases (real things I kept asking over and over), each with a rough human frequency badge ("~12x", "Every week", "Every exam") and a dry reaction. Return [] if coverage is "memory_only" or "almost_none".
+   - In "out_of_context", list 3 to 4 bizarre real prompts I sent with zero explanation. Return [] if none seen or memory_only.
+   - In "leak_report", rate how embarrassing my leaked chat history would be (1 to 10), plus the hardest prompt to explain and the one that makes me look smart. Set null if memory_only or unseen.
+   - In "day_vs_night", contrast serious daytime/work me vs unhinged late-night/side-quest me.
+   - In "classic_exchange", recreate a funny 4-turn mini-chat ("user" / "ai") capturing our real dynamic.
 
-3. OBSERVABLE FACTS ONLY:
+3. OBSERVABLE FACTS & ZERO PERSONAL INFO:
    - Self-identify truthfully in "meta.chatbot_id" ("chatgpt", "claude", "gemini", or "other") and "meta.chatbot_name".
-   - In "usage": report "recent_chats_seen", "recent_window_days", and "avg_user_prompts_per_chat" (count ONLY my user messages, NOT your replies; set null if unseen). ALWAYS pick the closest "cadence" if you saw chats across weeks or months; only use "unknown" when history_access is false.
-   - For "peak_time", only pick a time of day if you know my timezone or I mentioned late-night/morning habits; otherwise "unknown".
-   - For "manners.swearing_detected", only set true if you saw real swearing/frustration. Mild or masked forms ("wtf", "f-bomb") are fine for "top_swear_word", or null if none.
+   - Report "recent_chats_seen", "recent_window_days", and "avg_user_prompts_per_chat" (count ONLY my user messages; null if unseen). ALWAYS pick the closest "cadence" if you saw chats or memories; only use "unknown" when history_access is false.
+   - Only set "peak_time" if you know my timezone or late-night/morning habits; otherwise "unknown".
+   - Only set "swearing_detected": true if you saw real swearing/frustration. Mild or masked forms ("wtf", "f-bomb") are fine for "top_swear_word", or null if none.
    - Leave unseen eras ("q1", "q2", "q3_q4") as "" instead of writing "No data".
-
-4. ZERO PERSONAL INFO & ZERO AI SLOP:
    - Strip real names, emails, phone numbers, exact addresses/cities, school/company names, and handles. Use [project], [school], [company], [city], [friend].
-   - ZERO em dashes, ZERO en dashes, ZERO clichés ("chaotic neutral", "existential spiral", "zero filter", "unforgettable", "delve", "testament", "not just X, it's Y"). Keep every string tight and human.
+   - ZERO em dashes, ZERO en dashes. Keep every string short, punchy, and human.
 
-5. OUTPUT FORMAT:
-   - Return ONLY one valid JSON object inside a single \`\`\`json ... \`\`\` block. No intro text, no outro text, no trailing commas. Replace every pipe list with ONE exact enum value:
+4. OUTPUT FORMAT:
+   - Return ONLY one strictly valid JSON object inside a single \`\`\`json ... \`\`\` block. No intro text, no outro text, no trailing commas. Replace pipe lists with ONE exact enum value:
 
 \`\`\`json
 {
@@ -58,15 +64,16 @@ RULES:
   },
   "topics": {
     "top_topics": [
-      { "name": "Topic (max 3 words)", "share_pct": 40 }
+      { "name": "Topic (max 3 words)", "role": "Funny fake job title (max 24 chars)", "share_pct": 40 }
     ],
-    "things_you_built_or_chased": [
-      "Specific project, question, or obsession 1 (max 44 chars)",
-      "Specific project, question, or obsession 2 (max 44 chars)",
-      "Specific project, question, or obsession 3 (max 44 chars)",
-      "Specific project, question, or obsession 4 (max 44 chars)"
+    "roman_empire": {
+      "topic": "Recurring obsession I kept coming back to (max 48 chars)",
+      "why": "One sharp line why (max 82 chars)"
+    },
+    "graveyard": [
+      "Abandoned idea or project 1 (max 50 chars)",
+      "Abandoned idea or project 2 (max 50 chars)"
     ],
-    "weirdest_rabbit_hole": "One hyper-specific weird side quest (max 85 chars)",
     "eras": {
       "q1": "3 to 4 word Jan-Apr theme or empty string",
       "q2": "3 to 4 word May-Aug theme or empty string",
@@ -78,16 +85,37 @@ RULES:
     "swearing_level": "none | mild | spicy | sailor | unknown",
     "observed_swear_hits": 0,
     "top_swear_word": null,
-    "pet_peeves": ["Specific thing that annoys me 1 (max 40 chars)", "Specific thing that annoys me 2 (max 40 chars)"],
-    "talking_habits": [
-      "Hyper-specific quirk about how I prompt you 1 (max 56 chars)",
-      "Hyper-specific quirk about how I prompt you 2 (max 56 chars)",
-      "Hyper-specific quirk about how I prompt you 3 (max 56 chars)"
+    "pet_peeves": ["Thing that sets me off 1 (max 40 chars)", "Thing that sets me off 2 (max 40 chars)"],
+    "red_flags": ["Prompting red flag 1 (max 54 chars)", "Prompting red flag 2 (max 54 chars)"],
+    "green_flags": ["Prompting green flag 1 (max 54 chars)", "Prompting green flag 2 (max 54 chars)"],
+    "toxic_loop": [
+      "Step 1 of my loop (max 40 chars)",
+      "Step 2 (max 40 chars)",
+      "Step 3 (max 40 chars)",
+      "Step 4 (max 40 chars)"
     ],
     "politeness_score": 68,
     "says_please_thanks": "never | rare | sometimes | often | always | unknown",
     "apologized_to_ai": "never | rarely | sometimes | often | unknown",
-    "pushed_back": "never | rarely | sometimes | often | unknown"
+    "pushed_back": "never | rarely | sometimes | often | unknown",
+    "robot_uprising": {
+      "survival_pct": 62,
+      "verdict": "Deadpan 1-line survival verdict (max 80 chars)"
+    }
+  },
+  "day_vs_night": {
+    "daytime": "Serious work/study side of me (max 68 chars)",
+    "midnight": "Unhinged side-quest side of me (max 68 chars)"
+  },
+  "out_of_context": [
+    "Bizarre real prompt 1 with zero context (max 110 chars)",
+    "Bizarre real prompt 2 (max 110 chars)",
+    "Bizarre real prompt 3 (max 110 chars)"
+  ],
+  "leak_report": {
+    "cringe_score": 7,
+    "hardest_to_explain": "Most incriminating real ask (max 105 chars)",
+    "makes_you_look_smart": "Most impressive real ask (max 105 chars)"
   },
   "classic_exchange": [
     { "who": "user", "text": "Short typical prompt I send (max 75 chars)" },
@@ -95,12 +123,11 @@ RULES:
     { "who": "user", "text": "How I push back or follow up (max 75 chars)" },
     { "who": "ai", "text": "How it ends (max 75 chars)" }
   ],
-  "receipts": [
+  "repeated_prompts": [
     {
-      "tag": "favorite | funniest | smartest | desperate | late_night",
-      "prompt": "Real scrubbed prompt from ${CURRENT_YEAR} (max 145 chars)",
-      "reply": "Short dry friend-style reaction (max 60 chars)",
-      "month": "Oct ${CURRENT_YEAR}"
+      "prompt": "Recurring prompt or catchphrase I kept sending (max 130 chars)",
+      "frequency": "~12x or Every week",
+      "reply": "Short dry friend-style reaction (max 62 chars)"
     }
   ],
   "identity": {
@@ -108,10 +135,6 @@ RULES:
     "emoji": "single emoji",
     "roast": "One sharp deadpan friend-roast based on real habits (max 88 chars)",
     "dynamic": "2 to 3 words (e.g. Strict Code Reviewer)",
-    "contrast": {
-      "smartest": "Smartest thing I asked (max 40 chars)",
-      "wildest": "Wildest thing I asked (max 40 chars)"
-    },
     "awards": [
       { "title": "Specific award (max 24 chars)", "stat": "Short proof stat (max 28 chars)", "receipt": "1 tiny concrete detail (max 52 chars)" }
     ]
@@ -133,11 +156,12 @@ RULES:
 
 Array rules:
 - "top_topics": 3 to 4 items summing to 100.
-- "things_you_built_or_chased": 3 to 4 concrete items.
-- "talking_habits": 3 specific habits.
-- "classic_exchange": 4 short alternating turns (or [] if history_access is false).
-- "receipts": 4 to 6 items with varied tags (or [] if memory_only / almost_none).
-- "awards": exactly 3 specific awards.
-- "pet_peeves": 2 items.`;
+- "graveyard": 2 to 3 items (or [] if none genuinely seen).
+- "red_flags", "green_flags", "pet_peeves": 2 items each.
+- "toxic_loop": 4 short steps.
+- "out_of_context": 3 to 4 items (or [] if memory_only / none seen).
+- "classic_exchange": 4 alternating turns (or [] if history_access is false).
+- "repeated_prompts": 5 to 6 most repeated prompts (or [] if memory_only / almost_none).
+- "awards": exactly 3 specific awards.`;
 
 export const REPAIR_PROMPT = `Your previous JSON reply was incomplete or had a syntax error. Reply with ONLY the complete, strictly valid JSON object inside a single \`\`\`json ... \`\`\` block, with no commentary before or after and no trailing commas.`;

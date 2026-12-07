@@ -1,5 +1,5 @@
 export const CURRENT_YEAR = 2026;
-export const SCHEMA_VERSION = "2.1";
+export const SCHEMA_VERSION = "2.2";
 
 export type ChatbotId = "chatgpt" | "claude" | "gemini" | "other";
 export type PlanTier = "free" | "paid" | "team_enterprise" | "unknown";
@@ -14,7 +14,35 @@ export type ReceiptTag = "favorite" | "funniest" | "smartest" | "desperate" | "l
 
 export type TopicItem = {
   name: string;
+  role: string;
   share_pct: number;
+};
+
+export type RomanEmpire = {
+  topic: string;
+  why: string;
+};
+
+export type RobotUprising = {
+  survival_pct: number;
+  verdict: string;
+};
+
+export type RepeatedPrompt = {
+  prompt: string;
+  frequency: string;
+  reply: string;
+};
+
+export type LeakReport = {
+  cringe_score: number;
+  hardest_to_explain: string;
+  makes_you_look_smart: string;
+};
+
+export type DayVsNight = {
+  daytime: string;
+  midnight: string;
 };
 
 export type PromptReceipt = {
@@ -84,6 +112,8 @@ export type WrappedPayload = {
   };
   topics: {
     top_topics: TopicItem[];
+    roman_empire: RomanEmpire | null;
+    graveyard: string[];
     things_you_built_or_chased: string[];
     weirdest_rabbit_hole: string;
     eras: {
@@ -98,12 +128,20 @@ export type WrappedPayload = {
     observed_swear_hits: number;
     top_swear_word: string | null;
     pet_peeves: string[];
+    red_flags: string[];
+    green_flags: string[];
+    toxic_loop: string[];
     talking_habits: string[];
     politeness_score: number | null;
     says_please_thanks: PleaseFreq;
     apologized_to_ai: SimpleFreq;
     pushed_back: SimpleFreq;
+    robot_uprising: RobotUprising | null;
   };
+  repeated_prompts: RepeatedPrompt[];
+  out_of_context: string[];
+  leak_report: LeakReport | null;
+  day_vs_night: DayVsNight | null;
   classic_exchange: ExchangeTurn[];
   receipts: PromptReceipt[];
   identity: {
@@ -125,6 +163,11 @@ export type SubmissionRecord = {
   data: WrappedPayload;
 };
 
+export type MonthlyBar = {
+  value: number;
+  projected: boolean;
+};
+
 export type CalibratedStats = {
   hasMetrics: boolean;
   estChats: number | null;
@@ -134,8 +177,13 @@ export type CalibratedStats = {
   estSwears: number | null;
   canClaimZeroSwears: boolean;
   isRough: boolean;
+  isProjected: boolean;
+  projectionNote: string;
   spanCalendarDays: number;
   effectiveCadence: Cadence;
+  monthlyBars: MonthlyBar[];
+  hasProjectedMonths: boolean;
+  robotUprising: RobotUprising;
 };
 
 export const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];

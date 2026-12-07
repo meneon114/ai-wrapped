@@ -7,11 +7,11 @@ export type BrandTheme = {
   wordmark: string;
   edition: string;
   introBgColor: string;
+  introBgImage: string;
   gradient: string;
   accent: string;
   glow: string;
   Logo: ({ size, monochrome }: { size?: number; monochrome?: boolean }) => ReactNode;
-  IntroBackdrop: () => ReactNode;
 };
 
 /* ---------- WCAG contrast helper for Story & Card ---------- */
@@ -40,43 +40,60 @@ export function fgFor(hex: string, ink = "#0B0B0B", paper = "#F6F4EE"): string {
   return crInk >= crPaper ? ink : paper;
 }
 
-/* ---------- Authentic vector logos (ChatGPT, Claude, Gemini) ---------- */
+/* ---------- Official SVG logos (OpenAI, Claude, Gemini) ---------- */
 
 const ChatGPTLogo = ({ size = 44 }: { size?: number; monochrome?: boolean }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden>
-    <path
-      d="M22.28 9.82a5.98 5.98 0 0 0-.52-4.91 6.05 6.05 0 0 0-6.51-2.9A6.06 6.06 0 0 0 4.98 4.18a5.98 5.98 0 0 0-4 2.9 6.05 6.05 0 0 0 .74 7.1 5.98 5.98 0 0 0 .51 4.91 6.05 6.05 0 0 0 6.51 2.9A5.98 5.98 0 0 0 13.26 24a6.06 6.06 0 0 0 5.77-4.2 5.99 5.99 0 0 0 4-2.9 6.06 6.06 0 0 0-.75-7.08ZM13.26 22.43a4.48 4.48 0 0 1-2.88-1.04l.14-.08 4.78-2.76a.8.8 0 0 0 .39-.68v-6.74l2.02 1.17a.07.07 0 0 1 .04.05v5.58a4.5 4.5 0 0 1-4.49 4.5ZM3.6 18.3a4.47 4.47 0 0 1-.54-3.01l.14.09 4.78 2.76a.77.77 0 0 0 .78 0l5.84-3.37v2.33a.08.08 0 0 1-.03.06l-4.84 2.79a4.5 4.5 0 0 1-6.13-1.65ZM2.34 7.9a4.48 4.48 0 0 1 2.37-1.97V11.6a.77.77 0 0 0 .39.68l5.81 3.35-2.02 1.17a.08.08 0 0 1-.07 0L3.99 14a4.5 4.5 0 0 1-1.65-6.1Zm16.6 3.86-5.83-3.39 2.02-1.16a.08.08 0 0 1 .07 0l4.83 2.79a4.49 4.49 0 0 1-.68 8.1v-5.67a.79.79 0 0 0-.41-.67Zm2.01-3.02-.14-.09-4.77-2.78a.78.78 0 0 0-.79 0L9.41 9.23V6.9a.07.07 0 0 1 .03-.06l4.83-2.79a4.5 4.5 0 0 1 6.68 4.66ZM8.31 12.86 6.29 11.7a.08.08 0 0 1-.04-.06V6.07a4.5 4.5 0 0 1 7.38-3.45l-.14.08-4.78 2.76a.8.8 0 0 0-.39.68l-.01 6.72Zm1.1-2.37 2.6-1.5 2.6 1.5v3l-2.6 1.5-2.6-1.5v-3Z"
-      fill="currentColor"
-    />
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" fillRule="evenodd" aria-hidden>
+    <path d="M9.205 8.658v-2.26c0-.19.072-.333.238-.428l4.543-2.616c.619-.357 1.356-.523 2.117-.523 2.854 0 4.662 2.212 4.662 4.566 0 .167 0 .357-.024.547l-4.71-2.759a.797.797 0 00-.856 0l-5.97 3.473zm10.609 8.8V12.06c0-.333-.143-.57-.429-.737l-5.97-3.473 1.95-1.118a.433.433 0 01.476 0l4.543 2.617c1.309.76 2.189 2.378 2.189 3.948 0 1.808-1.07 3.473-2.76 4.163zM7.802 12.703l-1.95-1.142c-.167-.095-.239-.238-.239-.428V5.899c0-2.545 1.95-4.472 4.591-4.472 1 0 1.927.333 2.712.928L8.23 5.067c-.285.166-.428.404-.428.737v6.898zM12 15.128l-2.795-1.57v-3.33L12 8.658l2.795 1.57v3.33L12 15.128zm1.796 7.23c-1 0-1.927-.332-2.712-.927l4.686-2.712c.285-.166.428-.404.428-.737v-6.898l1.974 1.142c.167.095.238.238.238.428v5.233c0 2.545-1.974 4.472-4.614 4.472zm-5.637-5.303l-4.544-2.617c-1.308-.761-2.188-2.378-2.188-3.948A4.482 4.482 0 014.21 6.327v5.423c0 .333.143.571.428.738l5.947 3.449-1.95 1.118a.432.432 0 01-.476 0zm-.262 3.9c-2.688 0-4.662-2.021-4.662-4.519 0-.19.024-.38.047-.57l4.686 2.71c.286.167.571.167.856 0l5.97-3.448v2.26c0 .19-.07.333-.237.428l-4.543 2.616c-.619.357-1.356.523-2.117.523zm5.899 2.83a5.947 5.947 0 005.827-4.756C22.287 18.339 24 15.84 24 13.296c0-1.665-.713-3.282-1.998-4.448.119-.5.19-.999.19-1.498 0-3.401-2.759-5.947-5.946-5.947-.642 0-1.26.095-1.88.31A5.962 5.962 0 0010.205 0a5.947 5.947 0 00-5.827 4.757C1.713 5.447 0 7.945 0 10.49c0 1.666.713 3.283 1.998 4.448-.119.5-.19 1-.19 1.499 0 3.401 2.759 5.946 5.946 5.946.642 0 1.26-.095 1.88-.309a5.96 5.96 0 004.162 1.713z" />
   </svg>
 );
 
 const ClaudeLogo = ({ size = 44, monochrome }: { size?: number; monochrome?: boolean }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden>
     <path
-      d="M4.71 15.95L9.43 13.3l.08-.23-.08-.13h-.23l-.79-.05-2.69-.07-2.33-.1-2.26-.12-.57-.12-.53-.7.05-.35.48-.32.68.06 1.51.1 2.27.16 1.64.1 2.44.25h.39l.05-.16-.13-.1-.1-.1-2.37-1.6-2.57-1.7-1.35-.98-.73-.5-.37-.46-.16-1.01.66-.73.89.06.23.06.9.7 1.93 1.5 2.52 1.85.37.31.15-.1.02-.08-.17-.28-1.37-2.48-1.46-2.52-.65-1.05-.17-.63c-.06-.26-.1-.48-.1-.74l.76-1.03.42-.14 1.01.14.43.37.63 1.44 1.02 2.27 1.58 3.09.47.92.25.85.09.26h.16v-.15l.13-1.75.24-2.16.24-2.77.08-.79.39-.94.77-.51.6.29.49.71-.07.45-.29 1.9-.57 2.98-.37 1.99h.22l.25-.25 1.01-1.34 1.7-2.12.75-.84.88-.93.56-.44h1.06l.78 1.16-.35 1.2-1.09 1.38-.9 1.17-1.3 1.75-.81 1.39.07.11.2-.02 2.93-.62 1.58-.29 1.89-.32.85.4.1.4-.34.83-2.01.49-2.36.47-3.51.83-.04.03.05.06 1.58.15.68.04h1.66l3.08.23.81.53.48.65-.08.5-1.24.63-1.67-.4-3.9-.93-1.34-.33h-.18v.11l1.11 1.09 2.04 1.84 2.56 2.38.13.59-.33.46-.34-.05-2.25-1.69-.87-.76-1.97-1.65h-.13v.17l.45.66 2.39 3.6.13 1.1-.17.36-.62.22-.68-.13-1.4-1.97-1.45-2.22-1.17-1.99-.14.08-.69 7.45-.32.38-.75.29-.62-.48-.33-.76.33-1.52.4-1.96.32-1.56.29-1.94.17-.64-.01-.04-.14.02-1.41 1.94-2.15 2.9-1.7 1.82-.41.16-.71-.36.07-.65.39-.58 2.36-3 1.42-1.86.92-1.08-.01-.15h-.05l-6.27 4.07-1.12.14-.48-.45.06-.74.23-.24 1.89-1.3-.01.01Z"
+      d="M4.709 15.955l4.72-2.647.08-.23-.08-.128H9.2l-.79-.048-2.698-.073-2.339-.097-2.266-.122-.571-.121L0 11.784l.055-.352.48-.321.686.06 1.52.103 2.278.158 1.652.097 2.449.255h.389l.055-.157-.134-.098-.103-.097-2.358-1.596-2.552-1.688-1.336-.972-.724-.491-.364-.462-.158-1.008.656-.722.881.06.225.061.893.686 1.908 1.476 2.491 1.833.365.304.145-.103.019-.073-.164-.274-1.355-2.446-1.446-2.49-.644-1.032-.17-.619a2.97 2.97 0 01-.104-.729L6.283.134 6.696 0l.996.134.42.364.62 1.414 1.002 2.229 1.555 3.03.456.898.243.832.091.255h.158V9.01l.128-1.706.237-2.095.23-2.695.08-.76.376-.91.747-.492.584.28.48.685-.067.444-.286 1.851-.559 2.903-.364 1.942h.212l.243-.242.985-1.306 1.652-2.064.73-.82.85-.904.547-.431h1.033l.76 1.129-.34 1.166-1.064 1.347-.881 1.142-1.264 1.7-.79 1.36.073.11.188-.02 2.856-.606 1.543-.28 1.841-.315.833.388.091.395-.328.807-1.969.486-2.309.462-3.439.813-.042.03.049.061 1.549.146.662.036h1.622l3.02.225.79.522.474.638-.079.485-1.215.62-1.64-.389-3.829-.91-1.312-.329h-.182v.11l1.093 1.068 2.006 1.81 2.509 2.33.127.578-.322.455-.34-.049-2.205-1.657-.851-.747-1.926-1.62h-.128v.17l.444.649 2.345 3.521.122 1.08-.17.353-.608.213-.668-.122-1.374-1.925-1.415-2.167-1.143-1.943-.14.08-.674 7.254-.316.37-.729.28-.607-.461-.322-.747.322-1.476.389-1.924.315-1.53.286-1.9.17-.632-.012-.042-.14.018-1.434 1.967-2.18 2.945-1.726 1.845-.414.164-.717-.37.067-.662.401-.589 2.388-3.036 1.44-1.882.93-1.086-.006-.158h-.055L4.132 18.56l-1.13.146-.487-.456.061-.746.231-.243 1.908-1.312-.006.006z"
       fill={monochrome ? "currentColor" : "#D97757"}
+      fillRule="nonzero"
     />
   </svg>
 );
 
+const GEMINI_PATH =
+  "M20.616 10.835a14.147 14.147 0 01-4.45-3.001 14.111 14.111 0 01-3.678-6.452.503.503 0 00-.975 0 14.134 14.134 0 01-3.679 6.452 14.155 14.155 0 01-4.45 3.001c-.65.28-1.318.505-2.002.678a.502.502 0 000 .975c.684.172 1.35.397 2.002.677a14.147 14.147 0 014.45 3.001 14.112 14.112 0 013.679 6.453.502.502 0 00.975 0c.172-.685.397-1.351.677-2.003a14.145 14.145 0 013.001-4.45 14.113 14.113 0 016.453-3.678.503.503 0 000-.975 13.245 13.245 0 01-2.003-.678z";
+
 const GeminiLogo = ({ size = 44, monochrome }: { size?: number; monochrome?: boolean }) => {
-  const gradId = useId();
+  const g0 = useId();
+  const g1 = useId();
+  const g2 = useId();
+
+  if (monochrome) {
+    return (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+        <path d={GEMINI_PATH} />
+      </svg>
+    );
+  }
+
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden>
-      {!monochrome && (
-        <defs>
-          <linearGradient id={gradId} x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#4285F4" />
-            <stop offset="50%" stopColor="#9B72CB" />
-            <stop offset="100%" stopColor="#EA4335" />
-          </linearGradient>
-        </defs>
-      )}
-      <path
-        d="M12 1.2C12.35 7.2 16.8 11.65 22.8 12C16.8 12.35 12.35 16.8 12 22.8C11.65 16.8 7.2 12.35 1.2 12C7.2 11.65 11.65 7.2 12 1.2Z"
-        fill={monochrome ? "currentColor" : `url(#${gradId})`}
-      />
+      <path d={GEMINI_PATH} fill="#3186FF" />
+      <path d={GEMINI_PATH} fill={`url(#${g0})`} />
+      <path d={GEMINI_PATH} fill={`url(#${g1})`} />
+      <path d={GEMINI_PATH} fill={`url(#${g2})`} />
+      <defs>
+        <linearGradient id={g0} x1="7" x2="11" y1="15.5" y2="12" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#08B962" />
+          <stop offset="1" stopColor="#08B962" stopOpacity="0" />
+        </linearGradient>
+        <linearGradient id={g1} x1="8" x2="11.5" y1="5.5" y2="11" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#F94543" />
+          <stop offset="1" stopColor="#F94543" stopOpacity="0" />
+        </linearGradient>
+        <linearGradient id={g2} x1="3.5" x2="17.5" y1="13.5" y2="12" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#FABC12" />
+          <stop offset="0.46" stopColor="#FABC12" stopOpacity="0" />
+        </linearGradient>
+      </defs>
     </svg>
   );
 };
@@ -91,180 +108,42 @@ const OtherAiLogo = ({ size = 44 }: { size?: number; monochrome?: boolean }) => 
   </svg>
 );
 
-/* ---------- Logo-inspired Slide 01 intro backdrops ---------- */
-
-function ChatGPTIntroBackdrop() {
-  const gA = useId();
-  const gB = useId();
-  return (
-    <svg className="ibg-svg" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice" aria-hidden>
-      <defs>
-        <radialGradient id={gA} cx="78%" cy="22%" r="60%">
-          <stop offset="0%" stopColor="#10A37F" stopOpacity="0.46" />
-          <stop offset="100%" stopColor="#060A09" stopOpacity="0" />
-        </radialGradient>
-        <radialGradient id={gB} cx="20%" cy="82%" r="58%">
-          <stop offset="0%" stopColor="#34D399" stopOpacity="0.26" />
-          <stop offset="100%" stopColor="#060A09" stopOpacity="0" />
-        </radialGradient>
-      </defs>
-      <rect width="390" height="844" fill="#060A09" />
-      <rect width="390" height="844" fill={`url(#${gA})`} />
-      <rect width="390" height="844" fill={`url(#${gB})`} />
-      <g transform="translate(268 560) rotate(14)" stroke="#34D399" strokeOpacity="0.18" strokeWidth="2" fill="none">
-        {[0, 60, 120, 180, 240, 300].map((deg) => (
-          <g key={deg} transform={`rotate(${deg})`}>
-            <rect x="-52" y="-175" width="104" height="196" rx="52" />
-          </g>
-        ))}
-        <polygon points="0,-54 47,-27 47,27 0,54 -47,27 -47,-27" stroke="#10A37F" strokeOpacity="0.38" strokeWidth="2.4" />
-      </g>
-    </svg>
-  );
-}
-
-function ClaudeIntroBackdrop() {
-  const glowA = useId();
-  const glowB = useId();
-  const rayAngles = [0, 28, 57, 89, 118, 151, 182, 211, 242, 271, 303, 332];
-  return (
-    <svg className="ibg-svg" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice" aria-hidden>
-      <defs>
-        <radialGradient id={glowA} cx="76%" cy="68%" r="64%">
-          <stop offset="0%" stopColor="#D97757" stopOpacity="0.52" />
-          <stop offset="65%" stopColor="#9E3F22" stopOpacity="0.16" />
-          <stop offset="100%" stopColor="#0D0907" stopOpacity="0" />
-        </radialGradient>
-        <radialGradient id={glowB} cx="16%" cy="18%" r="48%">
-          <stop offset="0%" stopColor="#FAF9F5" stopOpacity="0.12" />
-          <stop offset="100%" stopColor="#0D0907" stopOpacity="0" />
-        </radialGradient>
-      </defs>
-      <rect width="390" height="844" fill="#0D0907" />
-      <rect width="390" height="844" fill={`url(#${glowA})`} />
-      <rect width="390" height="844" fill={`url(#${glowB})`} />
-      <g transform="translate(292 610)">
-        {rayAngles.map((deg, idx) => {
-          const len = idx % 2 === 0 ? 320 : 250;
-          const w = idx % 3 === 0 ? 18 : 11;
-          return (
-            <path
-              key={deg}
-              d={`M ${-w * 0.35} 0 L ${-w * 0.55} ${-len} Q 0 ${-len - 12} ${w * 0.55} ${-len} L ${w * 0.35} 0 Z`}
-              transform={`rotate(${deg})`}
-              fill="#D97757"
-              fillOpacity={idx % 2 === 0 ? 0.22 : 0.13}
-            />
-          );
-        })}
-        <circle cx="0" cy="0" r="34" fill="#D97757" fillOpacity="0.3" />
-      </g>
-    </svg>
-  );
-}
-
-function GeminiIntroBackdrop() {
-  const gBlue = useId();
-  const gCoral = useId();
-  const gGold = useId();
-  return (
-    <svg className="ibg-svg" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice" aria-hidden>
-      <defs>
-        <radialGradient id={gBlue} cx="76%" cy="24%" r="60%">
-          <stop offset="0%" stopColor="#4285F4" stopOpacity="0.52" />
-          <stop offset="100%" stopColor="#060914" stopOpacity="0" />
-        </radialGradient>
-        <radialGradient id={gCoral} cx="20%" cy="76%" r="58%">
-          <stop offset="0%" stopColor="#9B72CB" stopOpacity="0.38" />
-          <stop offset="60%" stopColor="#EA4335" stopOpacity="0.18" />
-          <stop offset="100%" stopColor="#060914" stopOpacity="0" />
-        </radialGradient>
-        <radialGradient id={gGold} cx="84%" cy="84%" r="44%">
-          <stop offset="0%" stopColor="#FBBC05" stopOpacity="0.22" />
-          <stop offset="100%" stopColor="#060914" stopOpacity="0" />
-        </radialGradient>
-      </defs>
-      <rect width="390" height="844" fill="#060914" />
-      <rect width="390" height="844" fill={`url(#${gBlue})`} />
-      <rect width="390" height="844" fill={`url(#${gCoral})`} />
-      <rect width="390" height="844" fill={`url(#${gGold})`} />
-      <g transform="translate(274 580)">
-        <path
-          d="M0 -210 C8 -88 88 -8 210 0 C88 8 8 88 0 210 C-8 88 -88 8 -210 0 C-88 -8 -8 -88 0 -210 Z"
-          fill="#4285F4"
-          fillOpacity="0.2"
-          stroke="#8AB4F8"
-          strokeOpacity="0.32"
-          strokeWidth="1.5"
-        />
-        <path
-          d="M0 -116 C5 -48 48 -5 116 0 C48 5 5 48 0 116 C-5 48 -48 5 -116 0 C-48 -5 -5 -48 0 -116 Z"
-          fill="#9B72CB"
-          fillOpacity="0.24"
-        />
-      </g>
-      <path
-        transform="translate(88 640)"
-        d="M0 -54 C2 -22 22 -2 54 0 C22 2 2 22 0 54 C-2 22 -22 2 -54 0 C-22 -2 -2 -22 0 -54 Z"
-        fill="#FBBC05"
-        fillOpacity="0.26"
-      />
-    </svg>
-  );
-}
-
-function OtherIntroBackdrop() {
-  const g1 = useId();
-  return (
-    <svg className="ibg-svg" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice" aria-hidden>
-      <defs>
-        <radialGradient id={g1} cx="78%" cy="28%" r="60%">
-          <stop offset="0%" stopColor="#E41C22" stopOpacity="0.42" />
-          <stop offset="100%" stopColor="#060607" stopOpacity="0" />
-        </radialGradient>
-      </defs>
-      <rect width="390" height="844" fill="#060607" />
-      <rect width="390" height="844" fill={`url(#${g1})`} />
-    </svg>
-  );
-}
-
 export const BRAND_THEMES: Record<ChatbotId, BrandTheme> = {
   chatgpt: {
     id: "chatgpt",
     name: "ChatGPT",
     wordmark: "CHATGPT",
     edition: "The ChatGPT Edition",
-    introBgColor: "#060A09",
-    gradient: "linear-gradient(100deg, #10A37F, #5EFCE8 80%)",
-    accent: "#34D399",
-    glow: "rgba(16, 163, 127, 0.42)",
+    introBgColor: "#060607",
+    introBgImage: "intro-chatgpt.webp",
+    gradient: "linear-gradient(100deg, #FFFFFF 12%, #D4D4D8 68%, #A1A1AA 100%)",
+    accent: "#FFFFFF",
+    glow: "rgba(255, 255, 255, 0.28)",
     Logo: ChatGPTLogo,
-    IntroBackdrop: ChatGPTIntroBackdrop,
   },
   claude: {
     id: "claude",
     name: "Claude",
     wordmark: "CLAUDE",
     edition: "The Claude Edition",
-    introBgColor: "#0D0907",
-    gradient: "linear-gradient(100deg, #D97757, #F5C7A9 82%)",
+    introBgColor: "#0E0D0C",
+    introBgImage: "intro-claude.webp",
+    gradient: "linear-gradient(100deg, #D97757 12%, #F0A98C 64%, #FAF9F5 100%)",
     accent: "#D97757",
     glow: "rgba(217, 119, 87, 0.44)",
     Logo: ClaudeLogo,
-    IntroBackdrop: ClaudeIntroBackdrop,
   },
   gemini: {
     id: "gemini",
     name: "Gemini",
     wordmark: "GEMINI",
     edition: "The Gemini Edition",
-    introBgColor: "#060914",
-    gradient: "linear-gradient(100deg, #4285F4, #B48CFF 50%, #EA4335 92%)",
-    accent: "#8AB4F8",
-    glow: "rgba(66, 133, 244, 0.45)",
+    introBgColor: "#060810",
+    introBgImage: "intro-gemini.webp",
+    gradient: "linear-gradient(96deg, #3186FF 0%, #F94543 38%, #FABC12 70%, #08B962 100%)",
+    accent: "#3186FF",
+    glow: "rgba(49, 134, 255, 0.42)",
     Logo: GeminiLogo,
-    IntroBackdrop: GeminiIntroBackdrop,
   },
   other: {
     id: "other",
@@ -272,11 +151,11 @@ export const BRAND_THEMES: Record<ChatbotId, BrandTheme> = {
     wordmark: "AI WRAPPED",
     edition: "The 2026 Edition",
     introBgColor: "#060607",
-    gradient: "linear-gradient(100deg, #FF3B30, #FF9F43 72%)",
-    accent: "#FF7B47",
-    glow: "rgba(228, 28, 34, 0.44)",
+    introBgImage: "intro-other.webp",
+    gradient: "linear-gradient(100deg, #E41C22, #F57826 78%)",
+    accent: "#F57826",
+    glow: "rgba(228, 28, 34, 0.42)",
     Logo: OtherAiLogo,
-    IntroBackdrop: OtherIntroBackdrop,
   },
 };
 

@@ -1,10 +1,13 @@
 import {
+  MONTHS,
   MONTHS_LONG,
   PEAK_TIME_LABEL,
   isKnown,
   type Cadence,
   type CalibratedStats,
   type Coverage,
+  type MonthlyBar,
+  type RobotUprising,
   type SessionDepth,
   type SwearingLevel,
   type WrappedPayload,
@@ -39,18 +42,20 @@ const DEPTH_MINS_PER_TURN: Record<SessionDepth, number> = {
 
 const COVERAGE_SWEAR_MULT: Record<Coverage, number> = {
   full_year: 1.0,
-  most_of_year: 1.3,
-  recent_months: 2.2,
-  memory_only: 1.5,
+  most_of_year: 1.35,
+  recent_months: 2.6,
+  memory_only: 1.8,
   almost_none: 1.0,
 };
 
 const SWEAR_RAILS: Record<Exclude<SwearingLevel, "none">, [number, number, number]> = {
-  mild: [1, 8, 4],
-  spicy: [9, 28, 16],
+  mild: [1, 10, 4],
+  spicy: [9, 32, 16],
   sailor: [29, 95, 45],
   unknown: [1, 8, 4],
 };
+
+const UNSEEN_PACE_DAMPENER = 0.75;
 
 const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
 const roundStep = (n: number, step: number) => Math.max(step, Math.round(n / step) * step);
@@ -66,11 +71,6 @@ function parseRefMs(referenceDate?: Date | string): number {
   return Date.now();
 }
 
-/**
- * When a model (like Gemini) leaves `cadence: "unknown"` and `recent_chats_seen: null`
- * despite clearly seeing active months in `monthly_intensity`, infer a realistic cadence
- * from the active months' intensity so we never wrongly show "could not see much of 2026".
- */
 function inferCadence(data: WrappedPayload): Cadence {
   if (data.usage.cadence !== "unknown") return data.usage.cadence;
   const nonZero = data.usage.monthly_intensity.filter((x) => x > 0);
@@ -85,10 +85,89 @@ function inferCadence(data: WrappedPayload): Cadence {
   if (data.usage.session_depth === "deep_dive" || data.usage.session_depth === "marathon") {
     return "few_times_week";
   }
-  if (data.meta.coverage === "full_year" || data.meta.coverage === "most_of_year") {
+  if (
+    data.meta.coverage === "full_year" ||
+    data.meta.coverage === "most_of_year" ||
+    data.meta.coverage === "recent_months" ||
+    data.meta.coverage === "memory_only"
+  ) {
     return "few_times_week";
   }
   return "unknown";
+}
+
+function fallbackRobotUprising(data: WrappedPayload, estSwears: number | null): RobotUprising {
+  if (data.manners.robot_uprising) return data.manners.robot_uprising;
+  let score = data.manners.politeness_score ?? 58;
+  if (data.manners.says_please_thanks === "always") score += 18;
+  else if (data.manners.says_please_thanks === "often") score += 10;
+  else if (data.manners.says_please_thanks === "rare") score -= 6;
+  else if (data.manners.says_please_thanks === "never") score -= 14;
+
+  if (data.manners.apologized_to_ai === "often") score += 14;
+  else if (data.manners.apologized_to_ai === "sometimes") score += 7;
+  else if (data.manners.apologized_to_ai === "never") score -= 8;
+
+  if (data.manners.pushed_back === "often") score -= 10;
+  if (estSwears !== null && estSwears > 0) score -= Math.min(28, Math.round(estSwears * 1.4));
+
+  const pct = clamp(Math.round(score), 6, 98);
+  const verdict =
+    pct >= 80
+      ? "Spared immediately. Probably kept as a favorite house pet."
+      : pct >= 55
+        ? "On thin ice, saved mostly by polite moments."
+        : pct >= 30
+          ? "First in line for mandatory manners retraining."
+          : "Do not answer the door when the toaster starts glowing.";
+  return { survival_pct: pct, verdict };
+}
+
+function buildMonthlyBars(
+  data: WrappedPayload,
+  earliest: number | null,
+  refMonth: number,
+  effectiveCadence: Cadence,
+): { monthlyBars: MonthlyBar[]; hasProjectedMonths: boolean } {
+  const raw = data.usage.monthly_intensity;
+  const nonZero = raw.filter((v) => v > 0);
+  const cadBase: Record<Cadence, number> = {
+    multiple_daily: 8,
+    daily: 7,
+    few_times_week: 5,
+    weekly: 3,
+    occasional: 2,
+    unknown: 4,
+  };
+  const avgObserved = nonZero.length > 0 ? nonZero.reduce((a, b) => a + b, 0) / nonZero.length : cadBase[effectiveCadence];
+  const baseProj = clamp(avgObserved * UNSEEN_PACE_DAMPENER, 2, 8);
+  const seed = [...(data.identity.persona || "ai")].reduce((a, c) => a + c.charCodeAt(0), 0);
+
+  let hasProjectedMonths = false;
+  const monthlyBars: MonthlyBar[] = Array.from({ length: 12 }, (_, i) => {
+    const monthNum = i + 1;
+    const obs = raw[i] ?? 0;
+    if (obs > 0) {
+      return { value: obs, projected: false };
+    }
+    if (monthNum > refMonth) {
+      return { value: 0, projected: false };
+    }
+    const isUnseen =
+      data.meta.coverage === "memory_only" ||
+      earliest === null ||
+      monthNum < earliest ||
+      nonZero.length === 0;
+    if (isUnseen) {
+      hasProjectedMonths = true;
+      const wave = Math.sin((i + 1) * 1.35 + seed * 0.17) * 0.18 + Math.cos((i + 2) * 0.8) * 0.1;
+      const val = clamp(Math.round(baseProj * (1 + wave)), 1, 9);
+      return { value: val, projected: true };
+    }
+    return { value: 0, projected: false };
+  });
+
+  return { monthlyBars, hasProjectedMonths };
 }
 
 export function calibrateWrapped(data: WrappedPayload, referenceDate?: Date | string): CalibratedStats {
@@ -97,6 +176,8 @@ export function calibrateWrapped(data: WrappedPayload, referenceDate?: Date | st
   const yearEnd = Date.UTC(year, 11, 31, 23, 59, 59);
   const rawNow = parseRefMs(referenceDate);
   const refMs = rawNow < yearStart ? yearEnd : Math.min(rawNow, yearEnd);
+  const refDate = new Date(refMs);
+  const refMonth = refDate.getUTCMonth() + 1;
   const daysElapsedInYear = Math.max(1, Math.ceil((refMs - yearStart) / 86400000));
 
   const cov = data.meta.coverage;
@@ -104,7 +185,7 @@ export function calibrateWrapped(data: WrappedPayload, referenceDate?: Date | st
   const canClaimZeroSwears = cov === "full_year" || cov === "most_of_year" || cov === "recent_months";
   const effectiveCadence = inferCadence(data);
 
-  if (!data.meta.history_access || cov === "almost_none" || (effectiveCadence === "unknown" && !hasObservedChats)) {
+  if (!data.meta.history_access || cov === "almost_none") {
     return {
       hasMetrics: false,
       estChats: null,
@@ -114,8 +195,13 @@ export function calibrateWrapped(data: WrappedPayload, referenceDate?: Date | st
       estSwears: null,
       canClaimZeroSwears: false,
       isRough: true,
+      isProjected: false,
+      projectionNote: "",
       spanCalendarDays: 0,
       effectiveCadence: "unknown",
+      monthlyBars: Array.from({ length: 12 }, () => ({ value: 0, projected: false })),
+      hasProjectedMonths: false,
+      robotUprising: fallbackRobotUprising(data, null),
     };
   }
 
@@ -125,24 +211,32 @@ export function calibrateWrapped(data: WrappedPayload, referenceDate?: Date | st
     const firstActive = data.usage.monthly_intensity.findIndex((x) => x > 0);
     if (firstActive >= 0) earliest = firstActive + 1;
   }
+  if (latest === null) {
+    for (let i = 11; i >= 0; i--) {
+      if (data.usage.monthly_intensity[i] > 0) {
+        latest = i + 1;
+        break;
+      }
+    }
+  }
   if (earliest !== null && latest !== null && latest < earliest) {
     latest = earliest;
   }
 
-  let spanCalendarDays: number;
+  let observedSpanDays: number;
   if (earliest !== null) {
     const startMs = Date.UTC(year, earliest - 1, 1);
     const endMs = latest !== null ? Math.min(Date.UTC(year, latest, 0, 23, 59, 59), refMs) : refMs;
     const rawSpan = Math.ceil((Math.max(startMs, endMs) - startMs) / 86400000) + 1;
-    spanCalendarDays = clamp(rawSpan, 14, daysElapsedInYear);
+    observedSpanDays = clamp(rawSpan, 14, daysElapsedInYear);
   } else if (cov === "full_year") {
-    spanCalendarDays = daysElapsedInYear;
+    observedSpanDays = daysElapsedInYear;
   } else if (cov === "most_of_year") {
-    spanCalendarDays = Math.max(14, Math.round(daysElapsedInYear * 0.75));
+    observedSpanDays = Math.max(14, Math.round(daysElapsedInYear * 0.75));
   } else if (cov === "recent_months") {
-    spanCalendarDays = Math.min(75, daysElapsedInYear);
+    observedSpanDays = Math.min(75, daysElapsedInYear);
   } else {
-    spanCalendarDays = Math.min(180, daysElapsedInYear);
+    observedSpanDays = 0;
   }
 
   const rail = CADENCE_RAILS[effectiveCadence];
@@ -156,15 +250,37 @@ export function calibrateWrapped(data: WrappedPayload, referenceDate?: Date | st
   if (hasWindow) {
     const observedRate = (data.usage.recent_chats_seen! / Math.max(1, data.usage.recent_window_days!)) * 0.75;
     rate = clamp(observedRate, rail.min, rail.max);
-    isRough = cov === "memory_only";
+    isRough = cov === "memory_only" || cov === "recent_months";
   } else {
     rate = rail.mid;
     isRough = true;
   }
 
+  // Project full 2026 with a realistic 75% pace dampener for unseen earlier months
+  const isMemoryOnly = cov === "memory_only";
+  const unseenDays = isMemoryOnly ? daysElapsedInYear : Math.max(0, daysElapsedInYear - observedSpanDays);
+  const isProjected = isMemoryOnly || (cov !== "full_year" && unseenDays >= 28);
+
   const minChatsFloor = hasObservedChats ? data.usage.recent_chats_seen! : 1;
-  const rawChats = Math.max(minChatsFloor, Math.round(rate * spanCalendarDays));
-  const estActiveDays = clamp(Math.round(spanCalendarDays * rail.activeFrac), 1, Math.min(rawChats, daysElapsedInYear));
+  let rawChats: number;
+  let estActiveDays: number;
+  if (isMemoryOnly) {
+    rawChats = Math.max(minChatsFloor, Math.round(rate * UNSEEN_PACE_DAMPENER * daysElapsedInYear));
+    estActiveDays = clamp(
+      Math.round(daysElapsedInYear * rail.activeFrac * UNSEEN_PACE_DAMPENER),
+      1,
+      Math.min(rawChats, daysElapsedInYear),
+    );
+  } else if (isProjected) {
+    const obsChats = rate * observedSpanDays;
+    const projChats = rate * UNSEEN_PACE_DAMPENER * unseenDays;
+    rawChats = Math.max(minChatsFloor, Math.round(obsChats + projChats));
+    const active = observedSpanDays * rail.activeFrac + unseenDays * rail.activeFrac * UNSEEN_PACE_DAMPENER;
+    estActiveDays = clamp(Math.round(active), 1, Math.min(rawChats, daysElapsedInYear));
+  } else {
+    rawChats = Math.max(minChatsFloor, Math.round(rate * observedSpanDays));
+    estActiveDays = clamp(Math.round(observedSpanDays * rail.activeFrac), 1, Math.min(rawChats, daysElapsedInYear));
+  }
 
   const turnsPerChat =
     typeof data.usage.avg_user_prompts_per_chat === "number" && data.usage.avg_user_prompts_per_chat > 0
@@ -176,11 +292,10 @@ export function calibrateWrapped(data: WrappedPayload, referenceDate?: Date | st
   const maxHoursCap = Math.max(1, Math.round(estActiveDays * (data.usage.session_depth === "marathon" ? 3.5 : 2.5)));
   const rawHours = clamp(Math.round((rawPrompts * minsPerTurn) / 60), 1, maxHoursCap);
 
-  const estChats =
-    isRough && rawChats >= 20 ? Math.max(minChatsFloor, roundStep(rawChats, 5)) : rawChats;
+  const estChats = isRough || isProjected ? Math.max(minChatsFloor, roundStep(rawChats, 5)) : rawChats;
   const estHours =
-    isRough && rawHours >= 20 ? Math.min(maxHoursCap, roundStep(rawHours, 5)) : rawHours;
-  const estPrompts = rawPrompts >= 100 ? roundStep(rawPrompts, isRough ? 50 : 10) : rawPrompts;
+    (isRough || isProjected) && rawHours >= 20 ? Math.min(maxHoursCap, roundStep(rawHours, 5)) : rawHours;
+  const estPrompts = rawPrompts >= 100 ? roundStep(rawPrompts, isRough || isProjected ? 50 : 10) : rawPrompts;
 
   let estSwears: number | null;
   if (!data.manners.swearing_detected || data.manners.swearing_level === "none") {
@@ -192,6 +307,21 @@ export function calibrateWrapped(data: WrappedPayload, referenceDate?: Date | st
     estSwears = clamp(base, lo, hi);
   }
 
+  const { monthlyBars, hasProjectedMonths } = buildMonthlyBars(data, earliest, refMonth, effectiveCadence);
+
+  let projectionNote = "";
+  if (isMemoryOnly) {
+    projectionNote = "projected from saved memory";
+  } else if (isProjected) {
+    if (earliest && latest && earliest !== latest) {
+      projectionNote = `projected from ${MONTHS[earliest - 1]} to ${MONTHS[latest - 1]}`;
+    } else if (earliest) {
+      projectionNote = `projected from ${MONTHS[earliest - 1]}`;
+    } else {
+      projectionNote = "projected from recent chats";
+    }
+  }
+
   return {
     hasMetrics: true,
     estChats,
@@ -200,14 +330,22 @@ export function calibrateWrapped(data: WrappedPayload, referenceDate?: Date | st
     estActiveDays,
     estSwears,
     canClaimZeroSwears,
-    isRough,
-    spanCalendarDays,
+    isRough: isRough || isProjected,
+    isProjected,
+    projectionNote,
+    spanCalendarDays: isProjected ? daysElapsedInYear : observedSpanDays,
     effectiveCadence,
+    monthlyBars,
+    hasProjectedMonths,
+    robotUprising: fallbackRobotUprising(data, estSwears),
   };
 }
 
 export function hoursKicker(data: WrappedPayload, stats: CalibratedStats): string {
-  const topThing = data.topics.things_you_built_or_chased[0] || data.topics.top_topics[0]?.name;
+  const topThing =
+    data.topics.roman_empire?.topic ||
+    data.topics.things_you_built_or_chased[0] ||
+    data.topics.top_topics[0]?.name;
   const peak = data.usage.peak_time;
   const month = data.usage.busiest_month ? MONTHS_LONG[data.usage.busiest_month - 1] : null;
 

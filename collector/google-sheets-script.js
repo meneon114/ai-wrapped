@@ -6,7 +6,7 @@
  * 3. Click Deploy -> New deployment -> Web app -> Execute as: Me -> Who has access: Anyone -> Deploy.
  * 4. Copy the Web App URL and set it as PUBLIC_COLLECT_URL when building/deploying AI Wrapped.
  *
- * Supports v2.1, v2.0, and legacy v1.2 fallback fields.
+ * Supports v2.2, v2.1, v2.0, and legacy v1.2 fallback fields.
  */
 function doPost(e) {
   try {

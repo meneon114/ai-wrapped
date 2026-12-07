@@ -7,7 +7,6 @@ import {
   CADENCE_LABEL,
   CURRENT_YEAR,
   DEPTH_LABEL,
-  MONTHS,
   MONTHS_LONG,
   PEAK_TIME_LABEL,
   SWEAR_LEVEL_LABEL,
@@ -112,7 +111,7 @@ function Bento({ sub, t }: CardProps) {
   const bot = chatbotLabel(sub.detected_chatbot, d.meta.chatbot_name).toUpperCase();
   const plan = planShortLabel(sub.plan_tier, d.meta.plan_note).toUpperCase();
   const topTopic = d.topics.top_topics[0];
-  const bestMonth = d.usage.busiest_month ? MONTHS_LONG[d.usage.busiest_month - 1] : activeSpanLabel(d);
+  const uprising = stats.robotUprising;
 
   const primary =
     stats.hasMetrics && stats.estHours !== null
@@ -138,11 +137,11 @@ function Bento({ sub, t }: CardProps) {
           }
         : { k: "Manners", v: stats.estSwears === 0 ? "0 swears" : "Direct", s: "2026 vibe" };
 
-  const fourthTile = isKnown(d.usage.peak_time)
-    ? { k: "Peak hour", v: PEAK_TIME_LABEL[d.usage.peak_time], s: bestMonth }
-    : d.usage.busiest_month
-      ? { k: "Loudest", v: MONTHS[d.usage.busiest_month - 1].toUpperCase(), s: CADENCE_LABEL[stats.effectiveCadence] }
-      : { k: "Sessions", v: DEPTH_LABEL[d.usage.session_depth], s: activeSpanLabel(d) };
+  const fourthTile = {
+    k: "Uprising odds",
+    v: `${uprising.survival_pct}%`,
+    s: uprising.survival_pct >= 75 ? "spared" : uprising.survival_pct >= 45 ? "on probation" : "high risk",
+  };
 
   const tile = (i: number): CSSProperties => {
     const bg = t.tiles[i % t.tiles.length];
@@ -190,9 +189,9 @@ function Bento({ sub, t }: CardProps) {
           <small>{fourthTile.s}</small>
         </div>
         <div className="tl span2" style={tile(5)}>
-          <span className="label">#1 Topic</span>
-          <b style={{ fontSize: 21 }}>{topTopic?.name ?? "Everything"}</b>
-          <small>{topTopic ? `${topTopic.share_pct}% of your year` : "Top topic"}</small>
+          <span className="label">{topTopic?.role ? "#1 AI Job" : "#1 Topic"}</span>
+          <b style={{ fontSize: 21 }}>{topTopic?.role || topTopic?.name || "Everything"}</b>
+          <small>{topTopic ? `${topTopic.share_pct}% · ${topTopic.name}` : "Top topic"}</small>
         </div>
         <div className="tl span2" style={tile(0)}>
           <span className="label">Top award</span>

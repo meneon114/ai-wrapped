@@ -5,13 +5,18 @@ import {
   type Cadence,
   type ChatbotId,
   type Coverage,
+  type DayVsNight,
   type ExchangeTurn,
+  type LeakReport,
   type PeakTime,
   type PlanTier,
   type PleaseFreq,
   type PromptReceipt,
   type ReceiptTag,
+  type RepeatedPrompt,
   type ResearchSignals,
+  type RobotUprising,
+  type RomanEmpire,
   type SessionDepth,
   type SimpleFreq,
   type SwearingLevel,
@@ -120,9 +125,10 @@ function normalizeTopics(raw: unknown): TopicItem[] {
   const parsed = arr
     .map((item) => {
       const t = rec(item);
-      const name = sanitizeHumanText(t.name, "", 30);
+      const name = sanitizeHumanText(t.name, "", 32);
       if (!name) return null;
-      return { name, share_pct: num(t.share_pct, 1, 100) ?? 20 };
+      const role = sanitizeHumanText(t.role, "", 28);
+      return { name, role, share_pct: num(t.share_pct, 1, 100) ?? 20 };
     })
     .filter((x): x is TopicItem => !!x)
     .slice(0, 4);
@@ -158,7 +164,6 @@ function extractJsonObject(raw: string): Record<string, unknown> {
   try {
     parsed = JSON.parse(slice);
   } catch (firstErr) {
-    // Only replace smart quotes as a fallback if structural quotes were smart-quoted by a clipboard/editor.
     const normalized = slice.replace(/[\u201C\u201D]/g, '"').replace(/[\u2018\u2019]/g, "'");
     if (normalized === slice) throw firstErr;
     parsed = JSON.parse(normalized);
@@ -220,6 +225,14 @@ function mapLegacyTag(raw: unknown, idx: number): ReceiptTag {
     if (s.includes("fav")) return "favorite";
   }
   return TAG_VALS[idx % TAG_VALS.length];
+}
+
+function strArray(raw: unknown, maxLen: number, maxItems: number): string[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((x) => sanitizeHumanText(x, "", maxLen))
+    .filter(Boolean)
+    .slice(0, maxItems);
 }
 
 function parseResearch(raw: Record<string, unknown>, legacyTopics?: Record<string, unknown>): ResearchSignals {
@@ -389,14 +402,15 @@ export function normalizeWrappedObject(root: Record<string, unknown>): {
   const busiest_month = num(usageR.busiest_month, 1, 12) ?? derivedBusiest;
 
   const erasR = rec(topR.eras ?? topR.year_evolution);
+  const allowQuotes = coverage !== "memory_only" && coverage !== "almost_none" && historyAccess;
+
   const rawReceipts = Array.isArray(root.receipts)
     ? root.receipts
     : Array.isArray(root.prompts_hall_of_fame)
       ? root.prompts_hall_of_fame
       : [];
 
-  const allowReceipts = coverage !== "memory_only" && coverage !== "almost_none" && historyAccess;
-  const receipts: PromptReceipt[] = allowReceipts
+  const receipts: PromptReceipt[] = allowQuotes
     ? rawReceipts
         .map((item, idx) => {
           const p = rec(item);
@@ -407,13 +421,57 @@ export function normalizeWrappedObject(root: Record<string, unknown>): {
             tag,
             label: sanitizeHumanText(p.label, RECEIPT_TAG_LABEL[tag], 32),
             prompt,
-            reply: sanitizeHumanText(p.reply ?? p.ai_commentary, "", 64),
+            reply: sanitizeHumanText(p.reply ?? p.ai_commentary, "", 68),
             month: sanitizeHumanText(p.month ?? p.approx_month, "", 20),
           };
         })
         .filter((x): x is PromptReceipt => !!x)
         .slice(0, 6)
     : [];
+
+  const rawRepeated = Array.isArray(root.repeated_prompts) ? root.repeated_prompts : [];
+  const repeated_prompts: RepeatedPrompt[] = allowQuotes
+    ? rawRepeated
+        .map((item) => {
+          const p = rec(item);
+          const prompt = sanitizeHumanText(p.prompt, "", 140);
+          if (!prompt) return null;
+          return {
+            prompt,
+            frequency: sanitizeHumanText(p.frequency, "On repeat", 24),
+            reply: sanitizeHumanText(p.reply, "", 68),
+          };
+        })
+        .filter((x): x is RepeatedPrompt => !!x)
+        .slice(0, 6)
+    : [];
+
+  const out_of_context = allowQuotes ? strArray(root.out_of_context, 120, 4) : [];
+
+  const leakR = rec(root.leak_report);
+  const leakHardest = sanitizeHumanText(leakR.hardest_to_explain, "", 115);
+  const leakSmart = sanitizeHumanText(leakR.makes_you_look_smart, "", 115);
+  const leakScore = num(leakR.cringe_score, 1, 10);
+  const leak_report: LeakReport | null =
+    allowQuotes && (leakHardest || leakSmart)
+      ? {
+          cringe_score: leakScore ?? 6,
+          hardest_to_explain: leakHardest,
+          makes_you_look_smart: leakSmart,
+        }
+      : null;
+
+  const dvnR = rec(root.day_vs_night);
+  const daytime = sanitizeHumanText(dvnR.daytime, "", 74);
+  const midnight = sanitizeHumanText(dvnR.midnight, "", 74);
+  const day_vs_night: DayVsNight | null = daytime && midnight ? { daytime, midnight } : null;
+
+  const romanR = rec(topR.roman_empire);
+  const romanTopic = sanitizeHumanText(romanR.topic, "", 54);
+  const romanWhy = sanitizeHumanText(romanR.why, "", 88);
+  const roman_empire: RomanEmpire | null = romanTopic ? { topic: romanTopic, why: romanWhy } : null;
+
+  const graveyard = strArray(topR.graveyard, 56, 3);
 
   const rawExchange = Array.isArray(root.classic_exchange) ? root.classic_exchange : [];
   const classic_exchange: ExchangeTurn[] = rawExchange
@@ -452,22 +510,21 @@ export function normalizeWrappedObject(root: Record<string, unknown>): {
     : Array.isArray(mannersR.frustration_triggers)
       ? mannersR.frustration_triggers
       : [];
-  const pet_peeves = rawPeeves
-    .map((x) => sanitizeHumanText(x, "", 42))
-    .filter(Boolean)
-    .slice(0, 3);
+  const pet_peeves = strArray(rawPeeves, 42, 3);
+  const red_flags = strArray(mannersR.red_flags, 58, 2);
+  const green_flags = strArray(mannersR.green_flags, 58, 2);
+  const toxic_loop = strArray(mannersR.toxic_loop, 44, 4);
+  const talking_habits = strArray(mannersR.talking_habits, 62, 3);
 
-  const rawHabits = Array.isArray(mannersR.talking_habits) ? mannersR.talking_habits : [];
-  const talking_habits = rawHabits
-    .map((x) => sanitizeHumanText(x, "", 62))
-    .filter(Boolean)
-    .slice(0, 3);
+  const uprisingR = rec(mannersR.robot_uprising);
+  const uprisingPct = num(uprisingR.survival_pct, 0, 100);
+  const uprisingVerdict = sanitizeHumanText(uprisingR.verdict, "", 86);
+  const robot_uprising: RobotUprising | null =
+    uprisingPct !== null && uprisingVerdict
+      ? { survival_pct: uprisingPct, verdict: uprisingVerdict }
+      : null;
 
-  const rawBuilt = Array.isArray(topR.things_you_built_or_chased) ? topR.things_you_built_or_chased : [];
-  const things_you_built_or_chased = rawBuilt
-    .map((x) => sanitizeHumanText(x, "", 48))
-    .filter(Boolean)
-    .slice(0, 4);
+  const things_you_built_or_chased = strArray(topR.things_you_built_or_chased, 48, 4);
 
   const rawAwards = Array.isArray(idR.awards)
     ? idR.awards
@@ -489,8 +546,8 @@ export function normalizeWrappedObject(root: Record<string, unknown>): {
     .slice(0, 3);
 
   const contrastR = rec(idR.contrast ?? idR.contrast_pair);
-  const smartest = sanitizeHumanText(contrastR.smartest ?? contrastR.highbrow, "", 44);
-  const wildest = sanitizeHumanText(contrastR.wildest ?? contrastR.unhinged, "", 44);
+  const smartest = sanitizeHumanText(contrastR.smartest ?? contrastR.highbrow, "", 48);
+  const wildest = sanitizeHumanText(contrastR.wildest ?? contrastR.unhinged, "", 48);
 
   const chatbot_id = inferChatbotId(
     metaR.chatbot_id ?? metaR.chatbot_self_id,
@@ -526,6 +583,8 @@ export function normalizeWrappedObject(root: Record<string, unknown>): {
     },
     topics: {
       top_topics: normalizeTopics(topR.top_topics),
+      roman_empire,
+      graveyard,
       things_you_built_or_chased,
       weirdest_rabbit_hole: sanitizeHumanText(topR.weirdest_rabbit_hole ?? topR.biggest_rabbit_hole, "", 90),
       eras: {
@@ -540,12 +599,20 @@ export function normalizeWrappedObject(root: Record<string, unknown>): {
       observed_swear_hits: swearing_detected ? observed_swear_hits : 0,
       top_swear_word: swearing_detected ? sanitizeHumanText(mannersR.top_swear_word, "", 16) || null : null,
       pet_peeves,
+      red_flags,
+      green_flags,
+      toxic_loop,
       talking_habits,
       politeness_score: num(mannersR.politeness_score, 0, 100),
       says_please_thanks: pick(mannersR.says_please_thanks ?? mannersR.please_thanks_frequency, PLEASE_VALS, "unknown"),
       apologized_to_ai: normalizeSimpleFreq(mannersR.apologized_to_ai),
       pushed_back: normalizeSimpleFreq(mannersR.pushed_back ?? mannersR.argued_or_corrected),
+      robot_uprising,
     },
+    repeated_prompts,
+    out_of_context,
+    leak_report,
+    day_vs_night,
     classic_exchange,
     receipts,
     identity: {

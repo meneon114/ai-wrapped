@@ -48,13 +48,13 @@ export function ResearchPage() {
     const avgHours = hoursVals.length
       ? Math.round(hoursVals.reduce((a, b) => a + b, 0) / hoursVals.length)
       : null;
-    const prompts = records.flatMap((r) =>
-      r.data.receipts.map((p) => ({
-        bot: chatbotLabel(r.detected_chatbot, r.data.meta.chatbot_name),
-        label: p.label,
-        text: p.prompt,
-      })),
-    );
+    const prompts = records.flatMap((r) => {
+      const bot = chatbotLabel(r.detected_chatbot, r.data.meta.chatbot_name);
+      if (r.data.repeated_prompts.length > 0) {
+        return r.data.repeated_prompts.map((p) => ({ bot, label: p.frequency, text: p.prompt }));
+      }
+      return r.data.receipts.map((p) => ({ bot, label: p.label, text: p.prompt }));
+    });
     return { n, bots, plans, coverage, swears, dep, avgPoliteness, avgHours, prompts };
   }, [records]);
 
