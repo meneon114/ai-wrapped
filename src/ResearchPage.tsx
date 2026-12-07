@@ -68,9 +68,6 @@ export function ResearchPage() {
       </div>
 
       <main className="wrap about-main">
-        <div className="label" style={{ opacity: 0.7 }}>
-          RESEARCH VAULT · ANONYMOUS DATASET ({CURRENT_YEAR})
-        </div>
         <h1 className="display about-h1">Collected Research Data</h1>
         <p style={{ fontSize: 17, maxWidth: "44em", lineHeight: 1.5, margin: "12px 0 24px" }}>
           Every unwrapped submission (excluding empty-history replies) is logged anonymously here with calibrated stats
@@ -121,8 +118,7 @@ export function ResearchPage() {
 
         {!stats ? (
           <div className="about-card">
-            <div className="label">NO SUBMISSIONS IN THIS BROWSER YET</div>
-            <h2 className="display">Ready to collect.</h2>
+            <h2 className="display">No submissions in this browser yet.</h2>
             <p>
               Go to the homepage, paste an AI reply, and unwrap it. It will appear right here ready to export to CSV or
               JSONL.
@@ -132,11 +128,11 @@ export function ResearchPage() {
           <div className="rv-grid">
             <div className="about-card accent-lime">
               <div className="label">TOTAL SUBMISSIONS</div>
-              <div className="display" style={{ fontSize: 64, marginTop: 8 }}>
+              <div className="display num" style={{ fontSize: 64, marginTop: 8 }}>
                 {stats.n}
               </div>
               <div className="label" style={{ marginTop: 10 }}>
-                Avg est. hours: {stats.avgHours !== null ? `~${stats.avgHours}h` : "N/A"} · Avg politeness:{" "}
+                Avg hours: {stats.avgHours !== null ? `${stats.avgHours}h` : "N/A"} · Avg politeness:{" "}
                 {stats.avgPoliteness !== null ? `${stats.avgPoliteness}/100` : "N/A"}
               </div>
             </div>

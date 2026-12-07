@@ -17,8 +17,8 @@ RULES:
    - In "topics.graveyard", list 2 to 3 concrete projects or ideas I got hyped about and abandoned. Return [] if you honestly saw none (NEVER invent fake projects!).
    - In "manners.toxic_loop", list 4 tiny sequential beats of my real repeating cycle with you.
    - In "manners.red_flags" and "manners.green_flags", list 2 hyper-specific red flags and 2 green flags from how I actually prompt you.
-   - In "manners.robot_uprising", pick my honest survival_pct (0 to 100) based on how I treat you + a dry 1-line verdict.
-   - In "repeated_prompts", pull 5 to 6 of my MOST REPEATED recurring prompts or catchphrases (real things I kept asking over and over), each with a rough human frequency badge ("~12x", "Every week", "Every exam") and a dry reaction. Return [] if coverage is "memory_only" or "almost_none".
+   - In "manners.robot_uprising", pick my honest survival_pct (0 to 100) for my chance of being spared if AI takes over, based strictly on how politely or bluntly I treated you, plus a clear, funny 1-line reason why.
+   - In "repeated_prompts", pull 5 to 6 of my MOST REPEATED recurring prompts or catchphrases (real things I kept asking over and over), each with a rough human frequency badge ("12+ times", "Every week", "Every exam") and a dry reaction. Return [] if coverage is "memory_only" or "almost_none".
    - In "out_of_context", list 3 to 4 bizarre real prompts I sent with zero explanation. Return [] if none seen or memory_only.
    - In "leak_report", rate how embarrassing my leaked chat history would be (1 to 10), plus the hardest prompt to explain and the one that makes me look smart. Set null if memory_only or unseen.
    - In "day_vs_night", contrast serious daytime/work me vs unhinged late-night/side-quest me.
@@ -100,7 +100,7 @@ RULES:
     "pushed_back": "never | rarely | sometimes | often | unknown",
     "robot_uprising": {
       "survival_pct": 62,
-      "verdict": "Deadpan 1-line survival verdict (max 80 chars)"
+      "verdict": "Short clear reason why AI would spare or target me based on my manners (max 80 chars)"
     }
   },
   "day_vs_night": {
@@ -126,7 +126,7 @@ RULES:
   "repeated_prompts": [
     {
       "prompt": "Recurring prompt or catchphrase I kept sending (max 130 chars)",
-      "frequency": "~12x or Every week",
+      "frequency": "12+ times or Every week",
       "reply": "Short dry friend-style reaction (max 62 chars)"
     }
   ],

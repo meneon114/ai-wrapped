@@ -72,19 +72,13 @@ type Chapter = { id: string; name: string };
 
 function Band({
   ch,
-  n,
-  total,
   tone,
-  kicker,
   title,
   children,
   refCb,
 }: {
   ch: Chapter;
-  n: number;
-  total: number;
   tone: string;
-  kicker: string;
   title: ReactNode;
   children: ReactNode;
   refCb: (el: HTMLElement | null) => void;
@@ -93,9 +87,6 @@ function Band({
     <section ref={refCb} className={`me-band t-${tone}`} aria-labelledby={`me-h-${ch.id}`}>
       <div className="me-in">
         <motion.header className="me-head" {...rise}>
-          <div className="label">
-            {String(n).padStart(2, "0")} / {String(total).padStart(2, "0")} · {kicker}
-          </div>
           <h2 id={`me-h-${ch.id}`} className="display">
             {title}
           </h2>
@@ -178,7 +169,6 @@ export function MePage({ sub }: { sub: SubmissionRecord | null }) {
   const d = sub.data;
   const bot = chatbotLabel(sub.detected_chatbot, d.meta.chatbot_name);
   const plan = planShortLabel(sub.plan_tier, d.meta.plan_note);
-  const pad2 = (n: number) => String(n).padStart(2, "0");
 
   const hasRepeated = d.repeated_prompts.length > 0;
   const hasHall = hasRepeated || d.receipts.length > 0;
@@ -212,23 +202,15 @@ export function MePage({ sub }: { sub: SubmissionRecord | null }) {
   const footprintRows: { k: string; v: ReactNode; s: string }[] = [];
   if (stats.hasMetrics && stats.estPrompts !== null) {
     footprintRows.push({
-      k: "Est. prompts",
-      v: (
-        <>
-          ~<Num to={stats.estPrompts} />
-        </>
-      ),
-      s: stats.estChats ? `across ~${fmt(stats.estChats)} chats` : CADENCE_LABEL[stats.effectiveCadence],
+      k: "Prompts sent",
+      v: <Num to={stats.estPrompts} />,
+      s: stats.estChats ? `across ${fmt(stats.estChats)} chats` : CADENCE_LABEL[stats.effectiveCadence],
     });
   }
   if (stats.hasMetrics && stats.estActiveDays !== null) {
     footprintRows.push({
       k: "Active days",
-      v: (
-        <>
-          ~<Num to={stats.estActiveDays} />
-        </>
-      ),
+      v: <Num to={stats.estActiveDays} />,
       s: stats.projectionNote || activeSpanLabel(d),
     });
   }
@@ -248,19 +230,15 @@ export function MePage({ sub }: { sub: SubmissionRecord | null }) {
   const mannersCells: { k: string; v: ReactNode; s: string; small?: boolean }[] = [];
   if (stats.estSwears !== null && stats.estSwears > 0) {
     mannersCells.push({
-      k: "Est. swears",
-      v: (
-        <>
-          ~<Num to={stats.estSwears} />
-        </>
-      ),
+      k: "Swears",
+      v: <Num to={stats.estSwears} />,
       s: m.top_swear_word ? `go-to: "${m.top_swear_word}"` : SWEAR_LEVEL_LABEL[m.swearing_level],
     });
   } else if (stats.estSwears === 0 && stats.canClaimZeroSwears) {
     mannersCells.push({ k: "Swears found", v: "0", s: "zero curse words spotted" });
   }
   mannersCells.push({
-    k: "Robot uprising",
+    k: "If AI rebels",
     v: (
       <>
         <Num to={stats.robotUprising.survival_pct} />%
@@ -344,11 +322,8 @@ export function MePage({ sub }: { sub: SubmissionRecord | null }) {
             <div className="me-in me-hero-in">
               <div className="me-hero-text">
                 <motion.div className="me-pills" {...rise}>
-                  <span className="label me-pill">01 / {pad2(total)}</span>
                   <span className="label me-pill lime">{bot}</span>
                   {plan && <span className="label me-pill pink">{plan}</span>}
-                  {d.meta.model_note && <span className="label me-pill">{d.meta.model_note}</span>}
-                  <span className="label me-pill">{COVERAGE_LABEL[d.meta.coverage]}</span>
                 </motion.div>
                 <motion.h1
                   tabIndex={-1}
@@ -418,10 +393,7 @@ export function MePage({ sub }: { sub: SubmissionRecord | null }) {
           {/* 02 · Time & Prompts */}
           <Band
             ch={chapters[1]}
-            n={2}
-            total={total}
             tone="lime"
-            kicker="Your 2026 footprint"
             title={CADENCE_LABEL[stats.effectiveCadence] + "."}
             refCb={reg(1)}
           >
@@ -429,7 +401,7 @@ export function MePage({ sub }: { sub: SubmissionRecord | null }) {
               <FitText className="display me-big" size="clamp(68px, 24cqw, 168px)" lines={1}>
                 {stats.hasMetrics && stats.estHours !== null ? (
                   <>
-                    ~<Num to={stats.estHours} />h
+                    <Num to={stats.estHours} />h
                   </>
                 ) : (
                   activeSpanLabel(d)
@@ -437,7 +409,7 @@ export function MePage({ sub }: { sub: SubmissionRecord | null }) {
               </FitText>
               <div className="label">
                 {stats.hasMetrics
-                  ? `estimated hours spent in ${d.year} (${stats.projectionNote || activeSpanLabel(d)})`
+                  ? `hours spent in ${d.year} (${stats.projectionNote || activeSpanLabel(d)})`
                   : "limited history available for annual totals"}
               </div>
             </motion.div>
@@ -452,10 +424,7 @@ export function MePage({ sub }: { sub: SubmissionRecord | null }) {
           {/* 03 · When (always 12 bars with hatched projected) */}
           <Band
             ch={chapters[2]}
-            n={3}
-            total={total}
             tone="cobalt"
-            kicker="When you talked"
             title={v.busiest_month ? `${MONTHS_LONG[v.busiest_month - 1]} was peak.` : "Steady momentum."}
             refCb={reg(2)}
           >
@@ -504,11 +473,8 @@ export function MePage({ sub }: { sub: SubmissionRecord | null }) {
           {/* 04 · Job Description, Roman Empire & Graveyard */}
           <Band
             ch={chapters[3]}
-            n={4}
-            total={total}
             tone="pink"
-            kicker={`${bot}'s job description`}
-            title={d.topics.top_topics[0]?.role || d.topics.top_topics[0]?.name || "A bit of everything."}
+            title={`${bot}'s job description.`}
             refCb={reg(3)}
           >
             <motion.div className="me-vibes" {...chart}>
@@ -547,10 +513,7 @@ export function MePage({ sub }: { sub: SubmissionRecord | null }) {
           {/* 05 · Swears, Red/Green Flags & Uprising */}
           <Band
             ch={chapters[4]}
-            n={5}
-            total={total}
             tone="tangerine"
-            kicker="Manners & uprising odds"
             title={
               stats.estSwears !== null && stats.estSwears > 0
                 ? "Unfiltered when stuck."
@@ -598,10 +561,7 @@ export function MePage({ sub }: { sub: SubmissionRecord | null }) {
           {/* 06 · 2PM vs 2AM, Toxic Loop, Leak Report & Out-of-Context */}
           <Band
             ch={chapters[5]}
-            n={6}
-            total={total}
             tone="paper"
-            kicker="Habits & damage report"
             title={d.identity.dynamic + "."}
             refCb={reg(5)}
           >
@@ -657,10 +617,7 @@ export function MePage({ sub }: { sub: SubmissionRecord | null }) {
           {hasHall && (
             <Band
               ch={chapters[6]}
-              n={7}
-              total={total}
               tone="lilac"
-              kicker="Prompt Hall of Fame"
               title={hasRepeated ? "Your most repeated prompts." : "The receipts that survived."}
               refCb={reg(6)}
             >
@@ -699,9 +656,6 @@ export function MePage({ sub }: { sub: SubmissionRecord | null }) {
           <section ref={reg(cardAt)} className="me-band me-outro t-ink" aria-labelledby="me-h-card">
             <div className="me-in me-outro-in">
               <motion.div className="me-outro-head" {...rise}>
-                <div className="label">
-                  {pad2(total)} / {pad2(total)} · Your share card
-                </div>
                 <h2 id="me-h-card" className="display">
                   That was your {d.year},
                   <FitText size="clamp(36px, 7vw, 76px)" lines={2}>

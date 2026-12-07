@@ -141,7 +141,7 @@ export const BRAND_THEMES: Record<ChatbotId, BrandTheme> = {
     introBgColor: "#060810",
     introBgImage: "intro-gemini.webp",
     gradient: "linear-gradient(96deg, #3186FF 0%, #F94543 38%, #FABC12 70%, #08B962 100%)",
-    accent: "#3186FF",
+    accent: "#5CA4FF",
     glow: "rgba(49, 134, 255, 0.42)",
     Logo: GeminiLogo,
   },

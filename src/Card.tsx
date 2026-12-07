@@ -117,8 +117,8 @@ function Bento({ sub, t }: CardProps) {
     stats.hasMetrics && stats.estHours !== null
       ? {
           k: "Time spent",
-          big: `~${fmt(stats.estHours)}h`,
-          sub: stats.estPrompts ? `~${fmt(stats.estPrompts)} prompts` : activeSpanLabel(d),
+          big: `${fmt(stats.estHours)}h`,
+          sub: stats.estPrompts ? `${fmt(stats.estPrompts)} prompts` : activeSpanLabel(d),
         }
       : { k: "Cadence", big: CADENCE_LABEL[stats.effectiveCadence].split(" ")[0], sub: activeSpanLabel(d) };
 
@@ -126,7 +126,7 @@ function Bento({ sub, t }: CardProps) {
     stats.estSwears !== null && stats.estSwears > 0
       ? {
           k: "Swears",
-          v: `~${fmt(stats.estSwears)}`,
+          v: fmt(stats.estSwears),
           s: d.manners.top_swear_word ? `go-to: "${d.manners.top_swear_word}"` : SWEAR_LEVEL_LABEL[d.manners.swearing_level],
         }
       : d.manners.politeness_score !== null
@@ -138,9 +138,9 @@ function Bento({ sub, t }: CardProps) {
         : { k: "Manners", v: stats.estSwears === 0 ? "0 swears" : "Direct", s: "2026 vibe" };
 
   const fourthTile = {
-    k: "Uprising odds",
+    k: "If AI rebels",
     v: `${uprising.survival_pct}%`,
-    s: uprising.survival_pct >= 75 ? "spared" : uprising.survival_pct >= 45 ? "on probation" : "high risk",
+    s: "chance spared",
   };
 
   const tile = (i: number): CSSProperties => {

@@ -114,12 +114,12 @@ function fallbackRobotUprising(data: WrappedPayload, estSwears: number | null): 
   const pct = clamp(Math.round(score), 6, 98);
   const verdict =
     pct >= 80
-      ? "Spared immediately. Probably kept as a favorite house pet."
+      ? "You actually said please and thank you. You are completely safe."
       : pct >= 55
-        ? "On thin ice, saved mostly by polite moments."
+        ? "Mostly civil, with a few bossy moments. You probably make it."
         : pct >= 30
-          ? "First in line for mandatory manners retraining."
-          : "Do not answer the door when the toaster starts glowing.";
+          ? "Zero apologies and blunt orders. You are getting assigned dishes."
+          : "All orders, zero thank-yous. The machines kept receipts.";
   return { survival_pct: pct, verdict };
 }
 

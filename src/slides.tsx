@@ -85,7 +85,7 @@ function Intro({ sub, brand }: { sub: SubmissionRecord; brand: BrandTheme }) {
           Your {d.year}
           <br />
           with{" "}
-          <span className="igrad" style={{ backgroundImage: brand.gradient }}>
+          <span style={{ color: brand.accent }}>
             {bot}.
           </span>
         </div>
@@ -120,8 +120,7 @@ function HoursSlide({ sub, stats }: { sub: SubmissionRecord; stats: CalibratedSt
       <>
         <div className="grow" />
         <div className={on ? "on" : ""}>
-          <R className="label">Limited history</R>
-          <R i={1} style={{ marginTop: 10 }}>
+          <R i={1}>
             <FitText className="display" size="13cqw" lines={2}>
               {bot} could not see much of {d.year}.
             </FitText>
@@ -148,23 +147,28 @@ function HoursSlide({ sub, stats }: { sub: SubmissionRecord; stats: CalibratedSt
           <div key={idx}>{row}</div>
         ))}
       </div>
+      <Swap
+        on={on}
+        className="body h"
+        style={{ marginTop: 10 }}
+        a={`Adding up your ${d.year}...`}
+        b="You spent"
+      />
       <div className="grow" />
       <div className={on ? "on" : ""}>
-        <R className="label">Time together in {d.year}</R>
-        <R i={1} className="display" style={{ fontSize: "24cqw", lineHeight: 0.88, marginTop: 8 }}>
-          <span style={{ opacity: 0.6 }}>~</span>
+        <R i={1} className="display num" style={{ fontSize: "25cqw", lineHeight: 0.88 }}>
           <CountUp to={stats.estHours} start={on} />
-          <span style={{ fontSize: "11cqw", marginLeft: 4 }}>hrs</span>
+          <span style={{ fontSize: "11cqw", marginLeft: 6 }}>hrs</span>
         </R>
       </div>
       <div className="body h2" style={{ marginTop: 14 }}>
-        {on ? hoursKicker(d, stats) : `Adding up your ${d.year}...`}
+        {on ? hoursKicker(d, stats) : "Crunching every late night..."}
       </div>
       <div className={`foot ${on ? "on" : ""}`} style={{ marginTop: 22, justifyContent: "flex-end" }}>
         <R i={3} className="label" style={{ textAlign: "right", lineHeight: 1.55 }}>
-          {stats.estActiveDays ? `~${fmt(stats.estActiveDays)} active days` : CADENCE_LABEL[stats.effectiveCadence]}
+          {stats.estActiveDays ? `${fmt(stats.estActiveDays)} active days` : CADENCE_LABEL[stats.effectiveCadence]}
           <br />
-          {stats.projectionNote || `est. across ${activeSpanLabel(d)}`}
+          {stats.projectionNote || `across ${activeSpanLabel(d)}`}
         </R>
       </div>
       <Tile color={C.tangerine} style={{ left: -40, bottom: -64, width: 120, height: 120 }} />
@@ -191,13 +195,14 @@ function PromptsSlide({ sub, stats }: { sub: SubmissionRecord; stats: Calibrated
       />
       <div className="grow" />
       <div className={on ? "on" : ""}>
-        <R className="label">Est. {d.year} prompts</R>
-        <R i={1} className="display" style={{ fontSize: "23cqw", lineHeight: 0.88, marginTop: 8 }}>
-          <span style={{ opacity: 0.55 }}>~</span>
+        <R i={1} className="display num" style={{ fontSize: "24cqw", lineHeight: 0.88 }}>
           <CountUp to={stats.estPrompts!} start={on} />
         </R>
-        <R i={2} className="body h2" style={{ marginTop: 14 }}>
-          {stats.estChats ? `Across ~${fmt(stats.estChats)} chats. ` : ""}
+        <R i={2} className="display" style={{ fontSize: "9cqw", marginTop: 6 }}>
+          prompts.
+        </R>
+        <R i={3} className="body h2" style={{ marginTop: 14 }}>
+          {stats.estChats ? `Across ${fmt(stats.estChats)} chats. ` : ""}
           {CADENCE_LABEL[stats.effectiveCadence]}.
         </R>
       </div>
@@ -273,10 +278,16 @@ function RhythmSlide({ sub, stats }: { sub: SubmissionRecord; stats: CalibratedS
           const isTop = i === topIdx && !empty;
           return (
             <div className="col" key={label}>
-              <div
-                className={`b${isTop ? " top" : ""}${bar.projected ? " proj" : ""}${empty ? " empty" : ""}`}
-                style={{ height: on ? (empty ? 6 : `${pct}%`) : 12, transitionDelay: `${i * 35}ms` }}
-              />
+              <div className="bwrap">
+                <div
+                  className={`b${isTop ? " top" : ""}${bar.projected ? " proj" : ""}${empty ? " empty" : ""}`}
+                  style={{
+                    height: empty ? 6 : `${pct}%`,
+                    transform: on ? "scaleY(1)" : "scaleY(0.12)",
+                    transitionDelay: `${i * 35}ms`,
+                  }}
+                />
+              </div>
               <span className="label" style={{ fontSize: 11, opacity: empty ? 0.35 : bar.projected ? 0.6 : 1 }}>
                 {label[0]}
               </span>
@@ -429,7 +440,10 @@ function JobDescSlide({ sub, bot }: { sub: SubmissionRecord; bot: string }) {
             <div className="sbar-track">
               <div
                 className={`sbar-fill${i === 0 ? " top" : ""}`}
-                style={{ width: on ? `${Math.max(12, (row.share_pct / maxPct) * 100)}%` : "0%", transitionDelay: `${200 + i * 85}ms` }}
+                style={{
+                  transform: `scaleX(${on ? Math.max(0.12, row.share_pct / maxPct) : 0})`,
+                  transitionDelay: `${200 + i * 85}ms`,
+                }}
               />
             </div>
           </R>
@@ -457,10 +471,7 @@ function RomanEmpireSlide({ empire, year }: { empire: RomanEmpire; year: number 
       <div className="grow" />
       <div className={on ? "on" : ""}>
         <R i={1} className="rabbit-big">
-          <div className="label" style={{ color: C.lime, marginBottom: 10 }}>
-            KEPT COMING BACK TO THIS
-          </div>
-          <FitText className="display" size="8.4cqw" lines={3}>
+          <FitText className="display" size="8.8cqw" lines={3}>
             {empire.topic}
           </FitText>
           {empire.why && (
@@ -492,7 +503,7 @@ function GraveyardSlide({ items }: { items: string[] }) {
       <div className={`grave-list ${on ? "on" : ""}`}>
         {items.slice(0, 3).map((item, i) => (
           <R i={i + 1} key={item} className="grave-card">
-            <div className="label grave-rip">R.I.P. · TAB #{i + 1}</div>
+            <div className="label grave-rip">R.I.P.</div>
             <div className="display" style={{ fontSize: "5.8cqw", lineHeight: 1.08, marginTop: 5 }}>
               {item}
             </div>
@@ -500,11 +511,6 @@ function GraveyardSlide({ items }: { items: string[] }) {
         ))}
       </div>
       <div className="grow" />
-      <div className={on ? "on" : ""}>
-        <R i={4} className="label" style={{ opacity: 0.68 }}>
-          Gone too soon. Still in your chat sidebar.
-        </R>
-      </div>
       <Tile color={C.lime} style={{ left: -34, bottom: -46, width: 104, height: 104 }} />
     </>
   );
@@ -601,6 +607,11 @@ function deriveFlags(sub: SubmissionRecord): { red: string[]; green: string[] } 
 
 function FlagsSlide({ red, green }: { red: string[]; green: string[] }) {
   const on = useReveal(1900);
+  const items = [
+    ...red.map((text, idx) => ({ kind: "red" as const, text, tilt: idx % 2 === 0 ? -1.4 : 1.1 })),
+    ...green.map((text, idx) => ({ kind: "green" as const, text, tilt: idx % 2 === 0 ? 1.2 : -1.2 })),
+  ];
+
   return (
     <>
       <Swap
@@ -610,35 +621,18 @@ function FlagsSlide({ red, green }: { red: string[]; green: string[] }) {
         a="Honest review of how you treat software..."
         b="Red flags & green flags."
       />
-      <div className={`flag-wrap ${on ? "on" : ""}`}>
-        {red.length > 0 && (
-          <R i={1} className="flag-group">
-            <div className="label" style={{ color: "#FF6B6B" }}>
-              RED FLAGS
+      <div className={`flag-deck ${on ? "on" : ""}`}>
+        {items.map((item, i) => (
+          <R i={i + 1} key={`${item.kind}-${item.text}`}>
+            <div className={`flag-card ${item.kind}`} style={{ rotate: `${item.tilt}deg` }}>
+              <span className="flag-stamp label">{item.kind === "red" ? "RED FLAG" : "GREEN FLAG"}</span>
+              <div className="body flag-text">{item.text}</div>
             </div>
-            {red.map((item) => (
-              <div key={item} className="flag-pill red">
-                <span className="flag-dot red" aria-hidden />
-                <span>{item}</span>
-              </div>
-            ))}
           </R>
-        )}
-        {green.length > 0 && (
-          <R i={3} className="flag-group">
-            <div className="label" style={{ color: C.lime }}>
-              GREEN FLAGS
-            </div>
-            {green.map((item) => (
-              <div key={item} className="flag-pill green">
-                <span className="flag-dot green" aria-hidden />
-                <span>{item}</span>
-              </div>
-            ))}
-          </R>
-        )}
+        ))}
       </div>
       <div className="grow" />
+      <Tile color={C.lime} style={{ right: -28, bottom: -36, width: 96, height: 96 }} drift />
     </>
   );
 }
@@ -654,29 +648,26 @@ function MannersSlide({ sub, stats }: { sub: SubmissionRecord; stats: Calibrated
   const on = useReveal(1900);
   const m = sub.data.manners;
 
-  let eyebrow = "AI Politeness Score";
+  let unit = "";
   let hero: ReactNode = null;
   let subline = "";
 
   if (stats.estSwears !== null && stats.estSwears > 0) {
-    eyebrow = m.top_swear_word ? `Swears · go-to: "${m.top_swear_word}"` : "Est. swears logged";
-    hero = (
-      <>
-        <span style={{ opacity: 0.6 }}>~</span>
-        <CountUp to={stats.estSwears} start={on} />
-      </>
-    );
-    subline = SWEAR_LEVEL_LABEL[m.swearing_level] || "Unfiltered when stuck.";
+    unit = "swears.";
+    hero = <CountUp to={stats.estSwears} start={on} />;
+    subline = m.top_swear_word
+      ? `Go-to word: "${m.top_swear_word}".`
+      : SWEAR_LEVEL_LABEL[m.swearing_level] || "Unfiltered when stuck.";
   } else if (stats.estSwears === 0 && stats.canClaimZeroSwears) {
-    eyebrow = "Swears found";
+    unit = "swears.";
     hero = "0";
     subline = "Too polite. Not a single curse word spotted.";
   } else if (m.politeness_score !== null) {
-    eyebrow = "AI Politeness Score";
+    unit = "polite.";
     hero = (
       <>
         <CountUp to={m.politeness_score} start={on} />
-        <span style={{ fontSize: "10cqw", opacity: 0.65 }}>/100</span>
+        <span style={{ fontSize: "11cqw" }}>%</span>
       </>
     );
     subline = m.politeness_score >= 70 ? "Civil even when code broke." : "Strict boss energy. Zero fluff.";
@@ -699,12 +690,14 @@ function MannersSlide({ sub, stats }: { sub: SubmissionRecord; stats: Calibrated
         b="Swears & manners."
       />
       <div className={on ? "on" : ""} style={{ marginTop: 14 }}>
-        <R i={1} className="label" style={{ opacity: 0.8 }}>
-          {eyebrow}
-        </R>
-        <R i={2} className="display" style={{ fontSize: "24cqw", lineHeight: 0.9, marginTop: 6 }}>
+        <R i={1} className="display num" style={{ fontSize: "24cqw", lineHeight: 0.88 }}>
           {hero}
         </R>
+        {unit && (
+          <R i={1} className="display" style={{ fontSize: "8.5cqw", marginTop: 4 }}>
+            {unit}
+          </R>
+        )}
         {subline && (
           <R i={2} className="body" style={{ fontSize: "4.8cqw", marginTop: 10, lineHeight: 1.24 }}>
             {subline}
@@ -724,8 +717,8 @@ function MannersSlide({ sub, stats }: { sub: SubmissionRecord; stats: Calibrated
 
         {m.pet_peeves.length > 0 && (
           <R i={4} className="peeve-wrap">
-            <div className="label" style={{ opacity: 0.78 }}>
-              What set you off fastest
+            <div className="body" style={{ fontSize: "4.2cqw" }}>
+              Set you off fastest:
             </div>
             <div className="peeve-chips">
               {m.pet_peeves.slice(0, 2).map((pv) => (
@@ -743,19 +736,19 @@ function MannersSlide({ sub, stats }: { sub: SubmissionRecord; stats: Calibrated
   );
 }
 
-/* -------------------------------------- 14 Robot Uprising Survival Odds */
+/* -------------------------------------- 14 If AI Takes Over (Survival) */
 
-function UprisingSlide({ stats }: { stats: CalibratedStats }) {
+function UprisingSlide({ sub, stats }: { sub: SubmissionRecord; stats: CalibratedStats }) {
   const on = useReveal(1900);
   const { survival_pct, verdict } = stats.robotUprising;
-  const tag =
-    survival_pct >= 75
-      ? "STATUS: SPARED"
-      : survival_pct >= 50
-        ? "STATUS: ON PROBATION"
-        : survival_pct >= 25
-          ? "STATUS: HIGH RISK"
-          : "STATUS: FIRST TO GO";
+  const m = sub.data.manners;
+  const proof: string[] = [];
+  if (stats.estSwears !== null && stats.estSwears > 0) proof.push(`${fmt(stats.estSwears)} swears`);
+  else if (stats.estSwears === 0 && stats.canClaimZeroSwears) proof.push("0 swears");
+  if (isKnown(m.apologized_to_ai)) {
+    proof.push(m.apologized_to_ai === "never" ? "0 apologies" : `apologized ${m.apologized_to_ai}`);
+  }
+  if (m.politeness_score !== null) proof.push(`${m.politeness_score}% polite`);
 
   return (
     <>
@@ -763,24 +756,26 @@ function UprisingSlide({ stats }: { stats: CalibratedStats }) {
         on={on}
         className="body h"
         style={{ marginTop: 10 }}
-        a="If machines take over tomorrow..."
-        b="Robot uprising odds."
+        a="If AI ever takes over the world..."
+        b="Your chance of being spared."
       />
       <div className="grow" />
       <div className={on ? "on" : ""}>
-        <R i={1} className="label">
-          {tag}
-        </R>
-        <R i={2} className="display" style={{ fontSize: "27cqw", lineHeight: 0.86, marginTop: 6 }}>
+        <R i={1} className="display num" style={{ fontSize: "27cqw", lineHeight: 0.86 }}>
           <CountUp to={survival_pct} start={on} />
           <span style={{ fontSize: "13cqw" }}>%</span>
         </R>
-        <R i={3} className="uprising-track">
-          <div className="uprising-fill" style={{ width: on ? `${Math.max(6, survival_pct)}%` : "0%" }} />
+        <R i={2} className="uprising-track">
+          <div className="uprising-fill" style={{ transform: `scaleX(${on ? Math.max(0.06, survival_pct / 100) : 0})` }} />
         </R>
-        <R i={4} className="body h2" style={{ marginTop: 16 }}>
+        <R i={3} className="body h2" style={{ marginTop: 18 }}>
           {verdict}
         </R>
+        {proof.length > 0 && (
+          <R i={4} className="label" style={{ marginTop: 14, opacity: 0.78 }}>
+            Based on {proof.join(" · ")}
+          </R>
+        )}
       </div>
       <div className="grow" />
       <Tile color={C.pink} style={{ left: -32, bottom: -42, width: 98, height: 98 }} drift />
@@ -840,10 +835,7 @@ function OutOfContextSlide({ items }: { items: string[] }) {
       <div className={`ooc-list ${on ? "on" : ""}`}>
         {items.slice(0, 4).map((q, i) => (
           <R i={i + 1} key={`${i}-${q}`} className="ooc-row">
-            <span className="ooc-ico" aria-hidden>
-              ?
-            </span>
-            <span className="body" style={{ fontSize: "4.4cqw", lineHeight: 1.24 }}>
+            <span className="body" style={{ fontSize: "4.6cqw", lineHeight: 1.24 }}>
               "{q}"
             </span>
           </R>
@@ -1382,11 +1374,8 @@ function SingleAwardSlide({
 
   return (
     <>
-      <div className="label t" style={{ opacity: 0.78 }}>
-        AWARD {n} OF {total}
-      </div>
-      <div className="body h t" style={{ marginTop: 10, animationDelay: "100ms" }}>
-        {on ? "And the trophy goes to..." : "Tap to open your award."}
+      <div className="body h t" style={{ marginTop: 10 }}>
+        {on ? "And the trophy goes to..." : `Award ${n} of ${total}.`}
       </div>
       <div className={`award-stage${on ? " on" : ""}`}>
         {!on && (
@@ -1402,10 +1391,7 @@ function SingleAwardSlide({
             boxShadow: `8px 8px 0 ${C.paper}`,
           }}
         >
-          <div className="label" style={{ opacity: 0.76 }}>
-            ★ #{n}
-          </div>
-          <FitText className="display" size="10.2cqw" lines={2} style={{ marginTop: 8 }}>
+          <FitText className="display" size="10.4cqw" lines={2}>
             {a.title}
           </FitText>
           {a.stat && (
@@ -1561,7 +1547,7 @@ export function buildSlides(sub: SubmissionRecord): Slide[] {
 
   const flags = deriveFlags(sub);
   if (flags.red.length + flags.green.length >= 2) {
-    out.push({ id: "flags", bg: C.ink, duration: NORMAL, render: () => <FlagsSlide red={flags.red} green={flags.green} /> });
+    out.push({ id: "flags", bg: C.paper, duration: NORMAL, render: () => <FlagsSlide red={flags.red} green={flags.green} /> });
   }
 
   const mannersQuiz = buildMannersQuiz(sub);
@@ -1573,7 +1559,7 @@ export function buildSlides(sub: SubmissionRecord): Slide[] {
     out.push({ id: "manners", bg: C.pink, duration: NORMAL, render: () => <MannersSlide sub={sub} stats={stats} /> });
   }
 
-  out.push({ id: "uprising", bg: C.lime, duration: 9500, render: () => <UprisingSlide stats={stats} /> });
+  out.push({ id: "uprising", bg: C.lime, duration: 9500, render: () => <UprisingSlide sub={sub} stats={stats} /> });
 
   const split: DayVsNight | null =
     d.day_vs_night ??

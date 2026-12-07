@@ -360,23 +360,23 @@ export function pickTopCardMetrics(d: WrappedPayload, stats: CalibratedStats): C
 
   if (stats.hasMetrics && stats.estHours !== null) {
     out.push({
-      big: `~${fmt(stats.estHours)}h`,
+      big: `${fmt(stats.estHours)}h`,
       label: `spent in ${d.year}`,
-      sub: stats.estActiveDays ? `~${fmt(stats.estActiveDays)} active days` : activeSpanLabel(d),
+      sub: stats.estActiveDays ? `${fmt(stats.estActiveDays)} active days` : activeSpanLabel(d),
     });
   }
 
   if (stats.hasMetrics && stats.estPrompts !== null) {
     out.push({
-      big: `~${fmt(stats.estPrompts)}`,
+      big: fmt(stats.estPrompts),
       label: "prompts sent",
-      sub: stats.estChats ? `across ~${fmt(stats.estChats)} chats` : CADENCE_LABEL[stats.effectiveCadence],
+      sub: stats.estChats ? `across ${fmt(stats.estChats)} chats` : CADENCE_LABEL[stats.effectiveCadence],
     });
   }
 
   if (stats.estSwears !== null && stats.estSwears > 0) {
     out.push({
-      big: `~${fmt(stats.estSwears)}`,
+      big: fmt(stats.estSwears),
       label: "swears logged",
       sub: d.manners.top_swear_word ? `go-to: "${d.manners.top_swear_word}"` : SWEAR_LEVEL_LABEL[d.manners.swearing_level],
     });

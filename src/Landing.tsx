@@ -119,7 +119,7 @@ export function Landing({
     { bg: "var(--cobalt)", fg: "var(--paper)", k: "Awards", v: "3", s: "nobody voted, your chats decided" },
     { bg: "var(--tangerine)", fg: "var(--ink)", k: "Swears", v: "14", s: "and zero apologies" },
     { bg: "var(--ink)", fg: "var(--lime)", k: "Peak hour", v: "2AM", s: "when the real questions hit" },
-    { bg: "var(--pink)", fg: "var(--ink)", k: "Prompts", v: "~1.9k", s: "and counting" },
+    { bg: "var(--pink)", fg: "var(--ink)", k: "Prompts", v: "1.9k", s: "and counting" },
   ];
 
   return (
@@ -144,14 +144,13 @@ export function Landing({
 
       <main className="wrap lhero">
         <div className="lcopy">
-          <div className="label kicker">AI WRAPPED · {CURRENT_YEAR}</div>
           <h1 className="display">
             One year.
             <br />
             Zero filter.
           </h1>
           <p className="lead">
-            Every 2 AM panic prompt, argument with a bot, weird rabbit hole and apology to software from{" "}
+            Every 2 AM panic prompt, argument with a bot, unfinished side project, and apology to software from{" "}
             <b>{CURRENT_YEAR}</b>, packed into one story. Your own card waits at the end.
           </p>
           <div className="lctas">
@@ -191,9 +190,8 @@ export function Landing({
       <section ref={studioRef} id="unwrap" className="wrap studio-section" aria-labelledby="unwrap-heading">
         <div className="unwrap-grid">
           <div className="step-card step-one">
-            <div className="label step-tag">STEP 01 · COPY THE PROMPT</div>
             <h2 id="unwrap-heading" className="display step-h">
-              Ask your AI for the receipts.
+              1. Copy the prompt.
             </h2>
             <p className="step-copy">
               Paste this into <b>ChatGPT, Claude, or Gemini</b>, then drop the JSON reply on the right.
@@ -219,7 +217,7 @@ export function Landing({
                 {showPrompt ? "Hide prompt" : "View prompt"}
               </button>
             </div>
-            <div className="label step-tip">Tip: Make sure chat history or memory is turned on in settings.</div>
+            <div className="step-tip">Make sure chat history or memory is on in settings.</div>
             {showPrompt && (
               <pre className="prompt-preview" tabIndex={0}>
                 {WRAPPED_PROMPT}
@@ -228,12 +226,11 @@ export function Landing({
           </div>
 
           <form className="step-card step-two" onSubmit={handleSubmit}>
-            <div className="label step-tag">STEP 02 · PASTE THE REPLY</div>
-            <h2 className="display step-h">Drop it here.</h2>
+            <h2 className="display step-h">2. Paste the reply.</h2>
 
-            <label className="paste-wrap">
-              <span className="label">AI reply</span>
+            <div className="paste-wrap">
               <textarea
+                aria-label="Paste your AI JSON reply"
                 className="paste-area"
                 rows={7}
                 placeholder='Paste everything your AI returned (```json { ... } ```).'
@@ -244,7 +241,7 @@ export function Landing({
                   setLimitedPrompt(null);
                 }}
               />
-            </label>
+            </div>
 
             {hasDetected && (
               <div className="detect-bar">
@@ -311,9 +308,7 @@ export function Landing({
 
       <section className="band">
         <div className="wrap">
-          <div className="label" style={{ color: "var(--lime)" }}>
-            Every day of {CURRENT_YEAR}
-          </div>
+          <h2 className="display band-h">Every day of {CURRENT_YEAR}.</h2>
           <p className="sub">One square per day. The brighter it is, the more you asked.</p>
           <YearHeat />
         </div>
