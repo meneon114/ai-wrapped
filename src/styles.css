@@ -1030,7 +1030,7 @@ img, video { display: block; max-width: 100%; }
 .lhero { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 40px; align-items: center; min-height: calc(100dvh - 72px - 120px); padding-top: 20px; padding-bottom: 40px; }
 .lhero h1 { font-size: clamp(48px, 5vw, 84px); margin: 0 0 22px; }
 .lhero .lead { font-size: 19px; line-height: 1.5; max-width: 28em; margin: 0 0 28px; color: #2b2b2b; }
-.btn.big { font-size: 20px; min-height: 60px; padding: 0 28px; box-shadow: 5px 5px 0 var(--pink); }
+.btn.big { font-size: 20px; min-height: 60px; padding: 0 28px; box-shadow: 0 10px 24px -8px rgba(11, 11, 11, 0.34); }
 .lctas { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 14px; }
 .btn.big2 { font-size: 17px; min-height: 60px; padding: 0 24px; }
 .lhero .hint { margin-top: 16px; opacity: 0.6; font-size: 11px; }
@@ -1048,7 +1048,7 @@ button.fan { position: relative; height: 470px; width: 100%; display: block; bor
   overflow: hidden;
   contain: strict;
   background: var(--ink);
-  box-shadow: 0 0 0 2px var(--ink), 8px 8px 0 var(--ink);
+  box-shadow: 0 0 0 1px rgba(11, 11, 11, 0.12), 0 20px 38px -14px rgba(11, 11, 11, 0.32);
   transition: transform 0.5s var(--ease);
 }
 .mini-card-scale {
@@ -1071,7 +1071,7 @@ button.fan { position: relative; height: 470px; width: 100%; display: block; bor
   .fan:hover .mini.m2 { transform: translate(66px, -6px) rotate(5deg); }
   .fan:hover .mini.m3 { transform: translate(196px, 12px) rotate(14deg); }
 }
-.fan .play { position: absolute; left: 50%; bottom: 0; translate: -50% 0; width: 64px; height: 64px; border-radius: 50%; background: var(--lime); color: var(--ink); display: grid; place-items: center; border: 2.5px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); z-index: 5; }
+.fan .play { position: absolute; left: 50%; bottom: 0; translate: -50% 0; width: 64px; height: 64px; border-radius: 50%; background: var(--lime); color: var(--ink); display: grid; place-items: center; border: 1.5px solid var(--ink); box-shadow: 0 10px 24px -6px rgba(11, 11, 11, 0.32); z-index: 5; }
 .fan .playlab { display: none; }
 
 /* ---------- single side-by-side 2-step unwrap studio (transitions.dev page-side-by-side) ---------- */
