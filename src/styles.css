@@ -695,10 +695,27 @@ img, video { display: block; max-width: 100%; }
 }
 .cv.poster .stk { align-self: flex-start; margin-top: 12px; padding: 8px 12px; border-radius: 10px; rotate: -3deg; font-size: 11px; position: relative; }
 .cv.poster .stk small { display: block; margin-top: 4px; font-size: 8.5px; color: var(--paper); opacity: 0.75; }
-.cv.poster .sub { margin-top: 12px; font-weight: 600; font-size: 14px; line-height: 1.35; max-width: 245px; position: relative; }
-.cv.poster .big3 { display: grid; gap: 9px; position: relative; }
-.cv.poster .big3 > div { display: flex; align-items: baseline; gap: 10px; border-top: 2px solid currentColor; padding-top: 7px; }
-.cv.poster .big3 b { font-family: var(--display); font-weight: 900; font-stretch: 125%; font-size: 38px; letter-spacing: -0.05em; line-height: 1; }
+.cv.poster .sub { margin-top: 10px; font-weight: 600; font-size: 14px; line-height: 1.32; max-width: 245px; position: relative; }
+.cv-prompts { position: relative; display: flex; flex-direction: column; gap: 4px; margin: 6px 0 8px; min-width: 0; }
+.cv-prompts-lbl { font-size: 8.5px; letter-spacing: 0.1em; opacity: 0.68; }
+.cv-prompts-list { display: flex; flex-wrap: wrap; gap: 5px; min-width: 0; }
+.cv-prompt-chip {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 3.5px 8px;
+  border-radius: 8px;
+  border: 1.5px solid transparent;
+  font-family: var(--text);
+  font-weight: 700;
+  font-size: 10.5px;
+  line-height: 1.15;
+}
+.cv.poster .big3 { display: grid; gap: 8px; position: relative; }
+.cv.poster .big3 > div { display: flex; align-items: baseline; gap: 10px; border-top: 2px solid currentColor; padding-top: 6px; }
+.cv.poster .big3 b { font-family: var(--display); font-weight: 900; font-stretch: 125%; font-size: 35px; letter-spacing: -0.05em; line-height: 1; }
 .cv.poster .big3 span { font-family: var(--mono); font-weight: 700; font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; }
 .cv.poster .aws { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
 .cv.poster .aws span { font-family: var(--mono); font-weight: 700; font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; padding: 5px 9px; border-radius: 999px; }
@@ -717,6 +734,23 @@ img, video { display: block; max-width: 100%; }
 .cv.bento .tl .label { font-size: 9.5px; }
 .cv.bento .emo { justify-content: flex-start; }
 .cv.bento .emo b { display: flex; align-items: center; justify-content: center; align-self: center; margin: auto 0; line-height: 1; }
+.bento-prompts-tl { justify-content: flex-start !important; gap: 5px; }
+.bento-prompt-list { display: flex; flex-direction: column; gap: 3px; min-width: 0; margin: auto 0; }
+.bento-prompt-list.inline { flex-direction: row; flex-wrap: wrap; gap: 4px; align-items: center; }
+.bento-prompt-pill {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 2.5px 7px;
+  border-radius: 7px;
+  background: color-mix(in srgb, currentColor 13%, transparent);
+  font-family: var(--text);
+  font-weight: 700;
+  font-size: 10px;
+  line-height: 1.18;
+}
 
 /* Grainy editorial gradient share card (1080px snapdom-safe) */
 .cv.grain { padding: 0; }
@@ -765,27 +799,37 @@ img, video { display: block; max-width: 100%; }
 .cv.poster.ratio-feed .cv-name-badge { margin-top: 7px; padding: 4px 11px; font-size: 13px; }
 .cv.poster.ratio-feed .stk { margin-top: 7px; padding: 5px 10px; font-size: 10px; }
 .cv.poster.ratio-feed .stk small { margin-top: 2px; font-size: 8px; }
-.cv.poster.ratio-feed .sub { margin-top: 7px; line-height: 1.28; max-width: 256px; }
+.cv.poster.ratio-feed .sub { margin-top: 6px; line-height: 1.24; max-width: 256px; }
+.cv.poster.ratio-feed .cv-prompts,
+.cv.grain.ratio-feed .cv-prompts { margin: 4px 0 6px; gap: 3px; }
+.cv.poster.ratio-feed .cv-prompt-chip,
+.cv.grain.ratio-feed .cv-prompt-chip { font-size: 9.5px; padding: 2.5px 7px; max-width: calc(50% - 3px); }
 .cv.poster.ratio-feed .big3,
 .cv.poster.ratio-square .big3 { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .cv.poster.ratio-feed .big3 > div,
-.cv.poster.ratio-square .big3 > div { flex-direction: column; align-items: flex-start; gap: 3px; padding-top: 6px; }
-.cv.poster.ratio-feed .big3 b { font-size: 26px; }
+.cv.poster.ratio-square .big3 > div { flex-direction: column; align-items: flex-start; gap: 3px; padding-top: 5px; }
+.cv.poster.ratio-feed .big3 b { font-size: 23px; }
 .cv.poster.ratio-feed .big3 span { font-size: 8.5px; line-height: 1.2; }
-.cv.poster.ratio-feed .aws { margin-top: 9px; gap: 5px; }
-.cv.poster.ratio-feed .aws span { font-size: 9px; padding: 4px 8px; }
-.cv.poster.ratio-feed .foot { margin-top: 10px; }
+.cv.poster.ratio-feed .aws { margin-top: 7px; gap: 5px; }
+.cv.poster.ratio-feed .aws span { font-size: 8.5px; padding: 3.5px 8px; }
+.cv.poster.ratio-feed .foot { margin-top: 8px; }
 .cv.poster.ratio-feed .sig { font-size: 22px; }
 
-.cv.poster.ratio-square { padding: 14px 19px 13px; }
-.cv.poster.ratio-square .cv-name-badge { margin-top: 5px; padding: 3px 10px; font-size: 11.5px; }
-.cv.poster.ratio-square .stk { margin-top: 6px; padding: 4px 9px; font-size: 9px; }
-.cv.poster.ratio-square .sub { margin-top: 5px; line-height: 1.24; max-width: 266px; }
-.cv.poster.ratio-square .big3 b { font-size: 22px; }
-.cv.poster.ratio-square .big3 span { font-size: 8px; line-height: 1.18; }
-.cv.poster.ratio-square .aws { margin-top: 6px; gap: 5px; }
-.cv.poster.ratio-square .aws span { font-size: 8px; padding: 3px 8px; }
-.cv.poster.ratio-square .foot { margin-top: 6px; }
+.cv.poster.ratio-square { padding: 12px 18px 11px; }
+.cv.poster.ratio-square .cv-name-badge { margin-top: 4px; padding: 2.5px 9px; font-size: 11px; }
+.cv.poster.ratio-square .stk { margin-top: 5px; padding: 3.5px 8px; font-size: 8.5px; }
+.cv.poster.ratio-square .sub { margin-top: 4px; line-height: 1.2; max-width: 266px; }
+.cv.poster.ratio-square .cv-prompts,
+.cv.grain.ratio-square .cv-prompts { margin: 3px 0 5px; gap: 2px; }
+.cv.poster.ratio-square .cv-prompts-lbl,
+.cv.grain.ratio-square .cv-prompts-lbl { font-size: 7.5px; }
+.cv.poster.ratio-square .cv-prompt-chip,
+.cv.grain.ratio-square .cv-prompt-chip { font-size: 8.5px; padding: 2px 6px; border-radius: 6px; max-width: calc(50% - 3px); }
+.cv.poster.ratio-square .big3 b { font-size: 20px; }
+.cv.poster.ratio-square .big3 span { font-size: 7.5px; line-height: 1.15; }
+.cv.poster.ratio-square .aws { margin-top: 5px; gap: 4px; }
+.cv.poster.ratio-square .aws span { font-size: 7.5px; padding: 2.5px 7px; }
+.cv.poster.ratio-square .foot { margin-top: 5px; }
 .cv.poster.ratio-square .sig { font-size: 20px; }
 
 .cv.bento.ratio-feed { padding: 13px; gap: 6px; }
@@ -796,6 +840,8 @@ img, video { display: block; max-width: 100%; }
 .cv.bento.ratio-feed .tl .label { font-size: 8.5px; }
 .cv.bento.ratio-feed .emo b { font-size: 36px; }
 .cv.bento.ratio-feed .bento-name-tag { padding: 2px 8px; font-size: 9px; }
+.cv.bento.ratio-feed .bento-prompt-pill,
+.cv.bento.ratio-square .bento-prompt-pill { font-size: 9px; padding: 2px 6px; }
 
 .cv.bento.ratio-square { padding: 12px; gap: 5px; }
 .cv.bento.ratio-square .bg { grid-template-rows: 1.38fr 1fr 0.92fr; gap: 6px; }
@@ -824,17 +870,17 @@ img, video { display: block; max-width: 100%; }
 .cv.grain.ratio-feed .grain-foot { margin-top: 8px; }
 .cv.grain.ratio-feed .grain-foot .sig { font-size: 20px; }
 
-.cv.grain.ratio-square .cv-grain-inner { padding: 13px 18px 12px; }
-.cv.grain.ratio-square .grain-head-block { margin-top: 5px; gap: 4px; }
-.cv.grain.ratio-square .grain-name-pill { padding: 2px 9px; font-size: 11.5px; }
-.cv.grain.ratio-square .grain-chip { padding: 3px 8px; font-size: 8px; }
-.cv.grain.ratio-square .grain-roast { margin-top: 5px; line-height: 1.24; max-width: 100%; }
-.cv.grain.ratio-square .grain-stats { padding: 7px 10px; gap: 6px; border-radius: 13px; }
-.cv.grain.ratio-square .grain-stat b { font-size: 20px; }
-.cv.grain.ratio-square .grain-stat span { font-size: 7.5px; text-align: left; line-height: 1.18; }
-.cv.grain.ratio-square .grain-awards { margin-top: 5px; gap: 5px; }
-.cv.grain.ratio-square .grain-awards span { font-size: 7.5px; padding: 2.5px 7px; }
-.cv.grain.ratio-square .grain-foot { margin-top: 5px; }
+.cv.grain.ratio-square .cv-grain-inner { padding: 11px 17px 10px; }
+.cv.grain.ratio-square .grain-head-block { margin-top: 4px; gap: 3px; }
+.cv.grain.ratio-square .grain-name-pill { padding: 2px 8px; font-size: 11px; }
+.cv.grain.ratio-square .grain-chip { padding: 2.5px 7px; font-size: 7.5px; }
+.cv.grain.ratio-square .grain-roast { margin-top: 4px; line-height: 1.2; max-width: 100%; }
+.cv.grain.ratio-square .grain-stats { padding: 6px 9px; gap: 6px; border-radius: 12px; }
+.cv.grain.ratio-square .grain-stat b { font-size: 19px; }
+.cv.grain.ratio-square .grain-stat span { font-size: 7.5px; text-align: left; line-height: 1.15; }
+.cv.grain.ratio-square .grain-awards { margin-top: 4px; gap: 4px; }
+.cv.grain.ratio-square .grain-awards span { font-size: 7.5px; padding: 2px 6.5px; }
+.cv.grain.ratio-square .grain-foot { margin-top: 4px; }
 .cv.grain.ratio-square .grain-foot .sig { font-size: 19px; }
 
 /* ---------- landing hero (exact sec-a-boys-wrapped proportions) ---------- */
