@@ -343,7 +343,6 @@ export function ToxicLoopDiagram({
 
   const stageRef = useRef<HTMLDivElement>(null);
   const cardRefs = useRef<(HTMLButtonElement | null)[]>([]);
-  const ringRef = useRef<SVGSVGElement>(null);
   const tickRef = useRef(0);
   tickRef.current = tick;
 
@@ -394,7 +393,7 @@ export function ToxicLoopDiagram({
       const depth01 = (cosA + 1) * 0.5;
 
       const x = sinA * rx;
-      const y = cosA * ry - (compact ? 18 : 20);
+      const y = cosA * ry;
       const sc = 0.63 + 0.43 * Math.pow(depth01, 1.35);
       const rotY = -sinA * 31;
       const rotZ = sinA * 2.2;
@@ -408,11 +407,6 @@ export function ToxicLoopDiagram({
       el.style.filter = depth01 > 0.92 ? "none" : `brightness(${bright.toFixed(3)})`;
       el.style.pointerEvents = depth01 > 0.22 ? "auto" : "none";
       el.style.transform = `translate3d(calc(-50% + ${x.toFixed(1)}px), calc(-50% + ${y.toFixed(1)}px), 0) perspective(900px) rotateY(${rotY.toFixed(2)}deg) rotateZ(${rotZ.toFixed(2)}deg) scale(${sc.toFixed(3)})`;
-    }
-
-    if (ringRef.current) {
-      const deg = (angle * 180) / Math.PI;
-      ringRef.current.style.transform = `rotate(${(-deg).toFixed(2)}deg)`;
     }
   };
 
@@ -574,41 +568,6 @@ export function ToxicLoopDiagram({
         onPointerUp={finishDrag}
         onPointerCancel={finishDrag}
       >
-        {/* 3D Perspective Orbital Track + Sweeping Anticlockwise Ring */}
-        {!isReduced && (
-          <div className="loop-orbit-floor" aria-hidden>
-            <div className="loop-orbit-tilt">
-              <div className="loop-orbit-saucer" />
-              <svg ref={ringRef} className="loop-orbit-svg" viewBox="0 0 240 240" fill="none">
-                <circle
-                  cx="120"
-                  cy="120"
-                  r="102"
-                  stroke="rgba(246, 244, 238, 0.24)"
-                  strokeWidth="3"
-                  strokeDasharray="7 8"
-                />
-                <circle cx="120" cy="120" r="78" stroke="rgba(246, 244, 238, 0.14)" strokeWidth="2" />
-                {/* Active anticlockwise lime energy arc sweeping from 9 o'clock through 6 o'clock to 3 o'clock */}
-                <path
-                  d="M 22 120 A 98 98 0 0 0 189 189"
-                  stroke="#D4FF3F"
-                  strokeWidth="6.5"
-                  strokeLinecap="round"
-                />
-                {/* Anticlockwise directional arrowhead at leading edge */}
-                <polygon points="198,181 191,199 179,188" fill="#D4FF3F" />
-                {/* 4 orbital anchor nodes matching the 4 card stations */}
-                <circle cx="120" cy="222" r="6" fill="#D4FF3F" stroke="#0B0B0B" strokeWidth="2.5" />
-                <circle cx="18" cy="120" r="5" fill="#F6F4EE" stroke="#0B0B0B" strokeWidth="2" />
-                <circle cx="120" cy="18" r="4.5" fill="rgba(246,244,238,0.55)" />
-                <circle cx="222" cy="120" r="5" fill="#F6F4EE" stroke="#0B0B0B" strokeWidth="2" />
-              </svg>
-            </div>
-            <div className="loop-orbit-shadow" />
-          </div>
-        )}
-
         {items.map((text, idx) => {
           const isFront = idx === cur;
           return (

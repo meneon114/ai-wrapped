@@ -189,65 +189,16 @@ img, video { display: block; max-width: 100%; }
 .loop-carousel-stage {
   position: relative;
   width: 100%;
-  height: 332px;
+  height: 270px;
   touch-action: pan-y;
   cursor: grab;
   user-select: none;
   overflow: visible;
 }
 .loop-wheel.is-dragging .loop-carousel-stage { cursor: grabbing; }
-.loop-wheel.compact .loop-carousel-stage { height: min(344px, 54cqh); min-height: 274px; }
+.loop-wheel.compact .loop-carousel-stage { height: min(286px, 48cqh); min-height: 236px; }
 @container (max-height: 640px) {
-  .loop-wheel.compact .loop-carousel-stage { height: 258px; min-height: 236px; }
-}
-.loop-orbit-floor {
-  position: absolute;
-  left: 50%;
-  top: 66%;
-  width: min(98%, 356px);
-  height: 156px;
-  transform: translate(-50%, -50%);
-  pointer-events: none;
-  z-index: 38;
-  perspective: 680px;
-}
-.loop-wheel.compact .loop-orbit-floor { width: min(98%, 290px); height: 132px; top: 68%; }
-.loop-orbit-tilt {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 266px;
-  height: 266px;
-  margin: -133px 0 0 -133px;
-  transform: rotateX(70deg);
-  transform-style: preserve-3d;
-}
-.loop-wheel.compact .loop-orbit-tilt { width: 238px; height: 238px; margin: -119px 0 0 -119px; }
-.loop-orbit-saucer {
-  position: absolute;
-  inset: 14px;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(11, 11, 11, 0.34) 0%, rgba(11, 11, 11, 0.14) 64%, rgba(212, 255, 63, 0.08) 100%);
-  border: 2px solid rgba(246, 244, 238, 0.24);
-  box-shadow: 0 0 28px rgba(11, 11, 11, 0.34);
-}
-.loop-orbit-svg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  will-change: transform;
-  filter: drop-shadow(0 0 8px rgba(212, 255, 63, 0.32));
-}
-.loop-orbit-shadow {
-  position: absolute;
-  left: 50%;
-  bottom: -6px;
-  width: 66%;
-  height: 24px;
-  transform: translateX(-50%);
-  border-radius: 50%;
-  background: radial-gradient(ellipse at center, rgba(11, 11, 11, 0.44) 0%, transparent 72%);
+  .loop-wheel.compact .loop-carousel-stage { height: 224px; min-height: 204px; }
 }
 .loop-card {
   position: absolute;
@@ -265,7 +216,7 @@ img, video { display: block; max-width: 100%; }
   border: 2.5px solid var(--ink);
   background: var(--paper);
   color: var(--ink);
-  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.28), 4px 4px 0 var(--ink);
+  box-shadow: 4px 4px 0 var(--ink);
   transform-origin: center center;
   will-change: transform, opacity;
   overflow: hidden;
@@ -278,7 +229,7 @@ img, video { display: block; max-width: 100%; }
 .loop-card.is-front {
   background: var(--lime);
   color: var(--ink);
-  box-shadow: 0 22px 42px rgba(0, 0, 0, 0.44), 6px 6px 0 var(--ink);
+  box-shadow: 6px 6px 0 var(--ink);
 }
 .loop-card-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .loop-step-pill {
