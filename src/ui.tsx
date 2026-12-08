@@ -59,13 +59,19 @@ export function FitText({
     };
     fit();
     let alive = true;
+    let raf = 0;
     document.fonts?.ready.then(() => alive && fit());
     const ro = new ResizeObserver(() => {
-      if (el.clientWidth !== lastW) fit();
+      if (!alive || el.clientWidth === lastW) return;
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        if (alive && el.clientWidth !== lastW) fit();
+      });
     });
     ro.observe(el);
     return () => {
       alive = false;
+      cancelAnimationFrame(raf);
       ro.disconnect();
     };
   }, [children, size, lines, min]);
@@ -484,6 +490,7 @@ export function ToxicLoopDiagram({
   };
 
   const onStagePointerDown = (e: React.PointerEvent) => {
+    e.stopPropagation();
     if (isReduced || !e.isPrimary || (e.pointerType === "mouse" && e.button !== 0)) return;
     const st = animRef.current;
     st.pointerId = e.pointerId;
@@ -496,6 +503,7 @@ export function ToxicLoopDiagram({
   };
 
   const onStagePointerMove = (e: React.PointerEvent) => {
+    e.stopPropagation();
     const st = animRef.current;
     if (st.pointerId !== e.pointerId) return;
     const dx = e.clientX - st.dragStartX;
@@ -521,6 +529,7 @@ export function ToxicLoopDiagram({
   };
 
   const finishDrag = (e: React.PointerEvent) => {
+    e.stopPropagation();
     const st = animRef.current;
     if (st.pointerId !== e.pointerId) return;
     st.pointerId = -1;
@@ -552,7 +561,6 @@ export function ToxicLoopDiagram({
     <div
       className={`loop-wheel${compact ? " compact" : ""}${isReduced ? " static" : ""}${draggingUi ? " is-dragging" : ""}`}
       data-no-nav
-      data-swipe-x
       onPointerEnter={(e) => {
         if (e.pointerType === "mouse") setHovered(true);
       }}

@@ -628,7 +628,7 @@ export function pickTopCardMetrics(d: WrappedPayload, stats: CalibratedStats): C
   if (stats.hasMetrics && stats.estHours !== null) {
     out.push({
       big: `${fmt(stats.estHours)}h`,
-      label: `spent in ${d.year}`,
+      label: "hours spent",
       sub: stats.estActiveDays ? `${fmt(stats.estActiveDays)} active days` : activeSpanLabel(d),
     });
   }

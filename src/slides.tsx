@@ -4,7 +4,6 @@ import { calibrateWrapped, hoursKicker } from "./calibrate";
 import { CardStudio } from "./Card";
 import {
   CADENCE_LABEL,
-  COVERAGE_LABEL,
   DEPTH_LABEL,
   MONTHS,
   MONTHS_LONG,
@@ -18,7 +17,6 @@ import {
   isKnown,
   isRealEra,
   languagesList,
-  planShortLabel,
   titleize,
   type ArchiveEntry,
   type CalibratedStats,
@@ -38,7 +36,7 @@ export type Ctx = {
   intercept: (fn: (() => boolean) | null) => void;
   restart: () => void;
 };
-export type Slide = { id: string; bg: string; duration: number; render: (c: Ctx) => ReactNode };
+export type Slide = { id: string; bg: string; duration: number; noNextBtn?: boolean; render: (c: Ctx) => ReactNode };
 
 const C = {
   ink: "#0B0B0B",
@@ -58,11 +56,7 @@ function Intro({ sub, brand }: { sub: SubmissionRecord; brand: BrandTheme }) {
   const d = sub.data;
   const userName = displayNameOrNull(d);
   const bot = chatbotLabel(sub.detected_chatbot, d.meta.chatbot_name);
-  const plan = planShortLabel(sub.plan_tier, d.meta.plan_note);
-  const model = d.meta.model_note;
-  const cov = COVERAGE_LABEL[d.meta.coverage];
   const Logo = brand.Logo;
-  const metaParts = [plan, model, cov].filter(Boolean);
 
   return (
     <>
@@ -70,6 +64,7 @@ function Intro({ sub, brand }: { sub: SubmissionRecord; brand: BrandTheme }) {
         <img className="ibg-img" src={brand.introBgImage} alt="" />
       </div>
 
+      <div className="grow" />
       <div className="ihead">
         <div
           className="ai-emblem"
@@ -80,15 +75,12 @@ function Intro({ sub, brand }: { sub: SubmissionRecord; brand: BrandTheme }) {
             } as CSSProperties
           }
         >
-          <Logo size={36} />
+          <Logo size={38} />
         </div>
-        <FitText className="iword display" size="10.4cqw" lines={1} min={18}>
-          {brand.wordmark}
-        </FitText>
       </div>
 
       <div className="icopy">
-        <div className="display h ifade" style={{ fontSize: userName ? "13.2cqw" : "15cqw", animationDelay: "320ms" }}>
+        <div className="display h ifade" style={{ fontSize: userName ? "13.2cqw" : "15cqw", animationDelay: "260ms" }}>
           {userName ? `${userName}, your ${d.year}` : `Your ${d.year}`}
           <br />
           with{" "}
@@ -96,21 +88,11 @@ function Intro({ sub, brand }: { sub: SubmissionRecord; brand: BrandTheme }) {
             {bot}.
           </span>
         </div>
-        <div className="body ifade isub" style={{ animationDelay: "560ms" }}>
+        <div className="body ifade isub" style={{ animationDelay: "520ms" }}>
           Hours, red flags, repeated prompts, and everything you would hate leaked.
         </div>
       </div>
-
       <div className="grow" />
-      <div className="label ifade" style={{ animationDelay: "800ms", opacity: 0.86, lineHeight: 1.55 }}>
-        {brand.edition} · {d.year}
-        {metaParts.length > 0 && (
-          <>
-            <br />
-            {metaParts.join(" · ")}
-          </>
-        )}
-      </div>
     </>
   );
 }
@@ -341,7 +323,7 @@ function buildTopicQuiz(sub: SubmissionRecord): QuizDef | null {
   const seed = [...sub.data.identity.persona].reduce((a, c) => a + c.charCodeAt(0), 0);
   opts.sort((a, b) => ((a.charCodeAt(0) + seed) % 17) - ((b.charCodeAt(0) + seed) % 17));
   return {
-    question: `Before we show you: what was your #1 topic in ${sub.data.year}?`,
+    question: `Guess what was your #1 topic in ${sub.data.year}`,
     answer,
     options: opts,
     rightMsg: `Spot on. ${topics[0].share_pct}% of your year lived right there.`,
@@ -363,7 +345,7 @@ function buildMannersQuiz(sub: SubmissionRecord): QuizDef | null {
     const seed = answer.length * 7 + sub.data.year;
     opts.sort((a, b) => ((a.charCodeAt(0) + seed) % 19) - ((b.charCodeAt(0) + seed) % 19));
     return {
-      question: "Self-awareness test: what set you off fastest?",
+      question: "Guess what annoyed you fastest in chats",
       answer,
       options: opts,
       rightMsg: "Correct. You knew that immediately.",
@@ -372,33 +354,48 @@ function buildMannersQuiz(sub: SubmissionRecord): QuizDef | null {
   }
   const score = sub.data.manners.politeness_score;
   if (score === null) return null;
-  const bucket = score >= 80 ? "80 to 100 (Saint)" : score >= 60 ? "60 to 79 (Mostly civil)" : score >= 40 ? "40 to 59 (Strict boss)" : "Under 40 (Zero mercy)";
+  const bot = chatbotLabel(sub.detected_chatbot, sub.data.meta.chatbot_name);
+  const bucket =
+    score >= 80
+      ? "Polite & appreciative"
+      : score >= 60
+        ? "Friendly, mostly chill"
+        : score >= 40
+          ? "Strict boss mode"
+          : "Zero filter, pure chaos";
   return {
-    question: "Quick guess: how polite did your AI rate you?",
+    question: `Guess how ${bot} described your tone`,
     answer: bucket,
-    options: ["80 to 100 (Saint)", "60 to 79 (Mostly civil)", "40 to 59 (Strict boss)", "Under 40 (Zero mercy)"],
-    rightMsg: `Right on the money (${score}/100).`,
-    wrongMsg: `It gave you ${score}/100 (${bucket}).`,
+    options: [
+      "Polite & appreciative",
+      "Friendly, mostly chill",
+      "Strict boss mode",
+      "Zero filter, pure chaos",
+    ],
+    rightMsg: `Dead on. ${bot} scored your politeness at ${score}%.`,
+    wrongMsg: `Close! ${bot} scored you ${score}% polite (${bucket}).`,
   };
 }
 
+const QUIZ_KEYS = ["A", "B", "C", "D"];
+
 function QuizSlide({ q, c }: { q: QuizDef; c: Ctx }) {
   const [pick, setPick] = useState<string | null>(null);
-  const timer = useRef<number>(0);
   const pressed = useRef<string | null>(null);
   useEffect(() => {
-    c.hold(!pick);
-    if (pick) timer.current = window.setTimeout(c.next, 2800);
-    return () => clearTimeout(timer.current);
-  }, [pick, c]);
+    c.hold(true);
+  }, [c]);
 
   return (
     <>
-      <div className="body h t" style={{ marginTop: 10 }}>
+      <div className="quiz-qmark-bg display" aria-hidden>
+        ?
+      </div>
+      <div className="body h t quiz-head" style={{ marginTop: 10 }}>
         {q.question}
       </div>
-      <div style={{ display: "grid", gap: 10, marginTop: 22 }} data-no-nav>
-        {q.options.map((opt) => (
+      <div className="quiz-opts" data-no-nav>
+        {q.options.map((opt, idx) => (
           <button
             key={opt}
             className={`opt${pick && opt === q.answer ? " right" : ""}${pick === opt && opt !== q.answer ? " wrong" : ""}`}
@@ -408,13 +405,21 @@ function QuizSlide({ q, c }: { q: QuizDef; c: Ctx }) {
               if (e.detail === 0 || pressed.current === opt) setPick(opt);
             }}
           >
-            {opt}
+            <span className="opt-key label">{QUIZ_KEYS[idx] ?? idx + 1}</span>
+            <span className="opt-txt">{opt}</span>
           </button>
         ))}
       </div>
       <div className="grow" />
-      <div className="body" style={{ fontSize: 16, minHeight: 42 }}>
-        {pick ? (pick === q.answer ? q.rightMsg : q.wrongMsg) : "Tap your guess to continue."}
+      <div className="quiz-foot" data-no-nav>
+        <div className="body quiz-verdict">
+          {pick ? (pick === q.answer ? q.rightMsg : q.wrongMsg) : "Pick A, B, C, or D."}
+        </div>
+        {pick && (
+          <button type="button" className="btn quiz-next-btn" onClick={c.next}>
+            Next <Arrow size={16} />
+          </button>
+        )}
       </div>
     </>
   );
@@ -786,7 +791,7 @@ function ErasSlide({ sub }: { sub: SubmissionRecord }) {
 
 /* --------------------------------------- 10 Your Toxic 4-Step Prompt Loop */
 
-function ToxicLoopSlide({ steps }: { steps: string[] }) {
+function ToxicLoopSlide({ steps, c }: { steps: string[]; c: Ctx }) {
   const on = useReveal(1450);
   return (
     <>
@@ -802,10 +807,13 @@ function ToxicLoopSlide({ steps }: { steps: string[] }) {
           <ToxicLoopDiagram steps={steps} compact active={on} />
         </R>
       </div>
-      <div className={on ? "on" : ""}>
+      <div className={`loop-slide-foot${on ? " on" : ""}`} data-no-nav>
         <R i={2} className="label" style={{ color: C.lime, opacity: 0.92 }}>
-          ON REPEAT ALL YEAR · DRAG OR TAP ANY CARD
+          DRAG OR TAP ANY CARD
         </R>
+        <button type="button" className="loop-next-pill label" onClick={c.next}>
+          Next <Arrow size={13} />
+        </button>
       </div>
     </>
   );
@@ -1137,22 +1145,15 @@ const dealDelay = (i: number) => Math.max(0, DEAL_DEPTH - 1 - i) * DEAL_GAP;
 
 const DeckCard = memo(function DeckCard({
   item,
-  bot,
-  brand,
   n,
   total,
   color,
 }: {
   item: ArchiveEntry;
-  bot: string;
-  brand: BrandTheme;
   n: number;
   total: number;
   color: string;
 }) {
-  const Logo = brand.Logo;
-  const aiAvBg = brand.id === "chatgpt" ? C.ink : "#FFFFFF";
-  const hasReply = Boolean(item.reply?.trim());
   return (
     <div className="lcard" style={{ background: color }}>
       <div className="arc-top">
@@ -1171,22 +1172,12 @@ const DeckCard = memo(function DeckCard({
           </span>
           <FitText
             className="body arc-quote"
-            size={item.prompt.length > 48 ? "18px" : item.prompt.length > 26 ? "21px" : "24px"}
-            lines={4}
-            min={13}
+            size={item.prompt.length > 56 ? "20px" : item.prompt.length > 30 ? "24px" : "28px"}
+            lines={5}
+            min={14}
           >
             {item.prompt}
           </FitText>
-        </div>
-      </div>
-
-      <div className="arc-foot">
-        <span className="arc-bot-av" style={{ background: aiAvBg, color: brand.id === "chatgpt" ? C.paper : C.ink }} aria-hidden>
-          <Logo size={15} />
-        </span>
-        <div className="arc-foot-col">
-          <div className="arc-foot-who label">{hasReply ? `${bot} verdict` : item.kicker}</div>
-          <div className="arc-foot-txt">{hasReply ? item.reply : item.meta || `Archived from your ${bot} history`}</div>
         </div>
       </div>
     </div>
@@ -1195,13 +1186,9 @@ const DeckCard = memo(function DeckCard({
 
 function HallOfFameSlide({
   entries,
-  bot,
-  brand,
   c,
 }: {
   entries: ArchiveEntry[];
-  bot: string;
-  brand: BrandTheme;
   c: Ctx;
 }) {
   const n = entries.length;
@@ -1272,8 +1259,7 @@ function HallOfFameSlide({
         const el = slideRefs.current[i];
         if (!el) continue;
         let raw = (((pos - i) % n) + n) % n;
-        const wrapLimit = n <= 5 ? n / 2 : 2;
-        if (raw > wrapLimit) raw -= n;
+        if (raw >= 1.001) raw -= n;
         const hidden = raw > 1.001 || raw < -4.5;
         if (hidden !== prevHidden[i]) {
           prevHidden[i] = hidden;
@@ -1282,20 +1268,20 @@ function HallOfFameSlide({
         if (hidden) continue;
         const progress = Math.min(Math.max(raw, -4), 4);
         const absP = Math.abs(progress);
-        const tZ = -90 * absP;
+        const tZ = -100 * absP;
         let tX = 0;
-        let scale = 1 - Math.min(absP, 3.5) * 0.032;
+        let scale = 1;
         let rotate = 0;
-        let tYAdd = 6 - absP * 0.5;
+        let tYAdd = 9.8 - absP * 0.65;
         if (inMotion && raw > 0 && raw < 1) {
           const subVal = Math.sqrt(1 - Math.abs((absP - 0.5) / 0.5));
-          rotate = -22 * progress * subVal;
-          scale = 1 - 0.36 * subVal * absP;
-          tYAdd += 90 * subVal;
-          tX = -20 * subVal * absP;
+          rotate = -26 * progress * subVal;
+          scale = 1 - 0.45 * subVal * absP;
+          tYAdd += 96 * subVal;
+          tX = -24 * subVal * absP;
         }
         const tY = progress < 0 ? tYAdd * absP : -tYAdd * absP;
-        const z = Math.round((n - absP) * 10) + (raw >= 0 ? 1 : 0);
+        const z = n - Math.abs(Math.round(raw));
         if (z !== prevZ[i]) {
           prevZ[i] = z;
           el.style.zIndex = String(z);
@@ -1506,7 +1492,7 @@ function HallOfFameSlide({
                 className={i < DEAL_DEPTH ? "ldeal" : "ldeal nod"}
                 style={i < DEAL_DEPTH ? { animationDelay: `${dealDelay(i)}ms` } : undefined}
               >
-                <DeckCard item={item} bot={bot} brand={brand} n={i + 1} total={n} color={DECK_COLORS[i % DECK_COLORS.length]} />
+                <DeckCard item={item} n={i + 1} total={n} color={DECK_COLORS[i % DECK_COLORS.length]} />
               </div>
             </div>
           ))}
@@ -1709,7 +1695,7 @@ export function buildSlides(sub: SubmissionRecord, onUpdateSub?: (next: Submissi
 
   const topicQuiz = buildTopicQuiz(sub);
   if (topicQuiz) {
-    out.push({ id: "quiz-topic", bg: C.cobalt, duration: Infinity, render: (c) => <QuizSlide q={topicQuiz} c={c} /> });
+    out.push({ id: "quiz-topic", bg: C.cobalt, duration: Infinity, noNextBtn: true, render: (c) => <QuizSlide q={topicQuiz} c={c} /> });
   }
 
   if (d.topics.top_topics.length > 0) {
@@ -1743,7 +1729,13 @@ export function buildSlides(sub: SubmissionRecord, onUpdateSub?: (next: Submissi
   }
 
   if (d.manners.toxic_loop.length >= 3) {
-    out.push({ id: "toxic-loop", bg: C.cobalt, duration: NORMAL, render: () => <ToxicLoopSlide steps={d.manners.toxic_loop} /> });
+    out.push({
+      id: "toxic-loop",
+      bg: C.cobalt,
+      duration: Infinity,
+      noNextBtn: true,
+      render: (c) => <ToxicLoopSlide steps={d.manners.toxic_loop} c={c} />,
+    });
   }
 
   const flags = deriveFlags(sub);
@@ -1753,7 +1745,7 @@ export function buildSlides(sub: SubmissionRecord, onUpdateSub?: (next: Submissi
 
   const mannersQuiz = buildMannersQuiz(sub);
   if (mannersQuiz) {
-    out.push({ id: "quiz-manners", bg: C.tangerine, duration: Infinity, render: (c) => <QuizSlide q={mannersQuiz} c={c} /> });
+    out.push({ id: "quiz-manners", bg: C.tangerine, duration: Infinity, noNextBtn: true, render: (c) => <QuizSlide q={mannersQuiz} c={c} /> });
   }
 
   if (hasMannersSignal(sub, stats)) {
@@ -1793,8 +1785,8 @@ export function buildSlides(sub: SubmissionRecord, onUpdateSub?: (next: Submissi
     out.push({
       id: "hall-of-fame",
       bg: C.green,
-      duration: DEAL_DEPTH * DEAL_GAP + 12000,
-      render: (c) => <HallOfFameSlide entries={deckEntries} bot={bot} brand={brand} c={c} />,
+      duration: Infinity,
+      render: (c) => <HallOfFameSlide entries={deckEntries} c={c} />,
     });
   }
 
@@ -1806,7 +1798,8 @@ export function buildSlides(sub: SubmissionRecord, onUpdateSub?: (next: Submissi
       out.push({
         id: `award-${i}`,
         bg,
-        duration: 8000,
+        duration: Infinity,
+        noNextBtn: true,
         render: (c) => <SingleAwardSlide a={a} n={i + 1} total={awards.length} bg={bg} c={c} />,
       });
     });

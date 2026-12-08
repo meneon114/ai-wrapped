@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { fgFor, getBrandTheme } from "./brands";
+import { fgFor } from "./brands";
 import type { SubmissionRecord } from "./schema";
 import { buildSlides, type Ctx } from "./slides";
 import { Arrow, SlideIntercept } from "./ui";
@@ -16,7 +16,6 @@ export function Story({
   onUpdateSub?: (next: SubmissionRecord) => void;
 }) {
   const slides = useMemo(() => buildSlides(sub, onUpdateSub), [sub, onUpdateSub]);
-  const brand = getBrandTheme(sub.detected_chatbot);
   const [idx, setIdx] = useState(() => Math.max(0, slides.findIndex((x) => x.id === initialSlide)));
   const [prev, setPrev] = useState<number | null>(null);
   const [userPaused, setUserPaused] = useState(false);
@@ -109,10 +108,11 @@ export function Story({
   const [showNext, setShowNext] = useState(false);
   useEffect(() => {
     setShowNext(false);
-    if (!slideHold || idx >= slides.length - 1) return;
-    const t = setTimeout(() => setShowNext(true), NEXT_AFTER);
+    if (slide.noNextBtn || idx >= slides.length - 1) return;
+    if (!slideHold && isFinite(slide.duration)) return;
+    const t = setTimeout(() => setShowNext(true), slideHold ? NEXT_AFTER : 1200);
     return () => clearTimeout(t);
-  }, [slideHold, idx, slides.length]);
+  }, [slideHold, idx, slides.length, slide.duration, slide.noNextBtn]);
 
   useEffect(() => {
     const id = slides[idx]?.id;
@@ -327,7 +327,7 @@ export function Story({
         <div className="topbar" style={{ color: fg }}>
           <a href="#/" className="brand label" style={{ color: fg, textDecoration: "none" }} title="Home" data-no-nav>
             <Arrow dir="left" size={14} />
-            {brand.wordmark}
+            HOME
           </a>
           <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
             {isFinite(slide.duration) ? (

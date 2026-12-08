@@ -13,11 +13,9 @@ import {
   DEPTH_LABEL,
   MONTHS_LONG,
   PEAK_TIME_LABEL,
-  SWEAR_LEVEL_LABEL,
   activeSpanLabel,
   chatbotLabel,
   displayNameOrNull,
-  fmt,
   isKnown,
   pickTopCardMetrics,
   type DonationReceipt,
@@ -103,26 +101,40 @@ function wrappedBrandLabel(botUpper: string): string {
   return `${clean || "AI"} WRAPPED`;
 }
 
-function pickCardRepeatedPrompts(d: SubmissionRecord["data"], max: number): string[] {
-  const out: string[] = [];
-  const seen = new Set<string>();
-  const add = (raw?: string) => {
-    const s = (raw ?? "").trim().replace(/^["'“”]+|["'“”]+$/g, "").trim();
-    if (!s || s.length < 2) return;
-    const key = s.toLowerCase();
-    if (seen.has(key)) return;
-    seen.add(key);
-    out.push(s);
-  };
-  for (const r of d.repeated_prompts) {
-    add(r.prompt);
-    if (out.length >= max) return out;
+type UsageTier = {
+  pct: string;
+  tier: string;
+  kicker: string;
+};
+
+function computeUsageTier(stats: ReturnType<typeof calibrateWrapped>, d: SubmissionRecord["data"]): UsageTier {
+  const hours = stats.estHours ?? 0;
+  const prompts = stats.estPrompts ?? 0;
+  const score = hours * 1.4 + prompts / 35;
+
+  if (stats.hasMetrics && (hours > 0 || prompts > 0)) {
+    if (score >= 420) return { pct: "TOP 1%", tier: "POWER USER", kicker: "Usage rank" };
+    if (score >= 280) return { pct: "TOP 2%", tier: "SUPER USER", kicker: "Usage rank" };
+    if (score >= 180) return { pct: "TOP 5%", tier: "HEAVY USER", kicker: "Usage rank" };
+    if (score >= 100) return { pct: "TOP 10%", tier: "DAILY DRIVER", kicker: "Usage rank" };
+    if (score >= 45) return { pct: "TOP 25%", tier: "REGULAR USER", kicker: "Usage rank" };
+    return { pct: "TOP 40%", tier: "STEADY USER", kicker: "Usage rank" };
   }
-  for (const h of d.manners.talking_habits) {
-    add(h);
-    if (out.length >= max) return out;
+  const cad = stats.effectiveCadence;
+  if (cad === "multiple_daily") return { pct: "TOP 2%", tier: "POWER USER", kicker: "Usage rank" };
+  if (cad === "daily") return { pct: "TOP 10%", tier: "DAILY DRIVER", kicker: "Usage rank" };
+  if (cad === "few_times_week") return { pct: "TOP 25%", tier: "REGULAR USER", kicker: "Usage rank" };
+  return { pct: "RISING", tier: "AI EXPLORER", kicker: "Usage rank" };
+}
+
+function peakContext(d: SubmissionRecord["data"]): { label: string; value: string } {
+  if (isKnown(d.usage.peak_time)) {
+    return { label: "Peak hours", value: PEAK_TIME_LABEL[d.usage.peak_time] };
   }
-  return out;
+  if (d.usage.busiest_month) {
+    return { label: "Peak month", value: MONTHS_LONG[d.usage.busiest_month - 1] };
+  }
+  return { label: "Session style", value: DEPTH_LABEL[d.usage.session_depth] };
 }
 
 function Poster({ sub, f, t, displayName }: CardProps) {
@@ -133,20 +145,16 @@ function Poster({ sub, f, t, displayName }: CardProps) {
   const bot = chatbotLabel(sub.detected_chatbot, d.meta.chatbot_name).toUpperCase();
   const wrappedTitle = wrappedBrandLabel(bot);
   const metrics = pickTopCardMetrics(d, stats);
-  const awards = d.identity.awards.slice(0, 2);
+  const tier = computeUsageTier(stats, d);
+  const peak = peakContext(d);
   const name = cleanCardName(displayName);
   const isSquare = f.id === "square";
   const isFeed = f.id === "feed";
-  const topPrompts = pickCardRepeatedPrompts(d, isSquare ? 2 : 3);
   const dark = Boolean(t.isDark);
-  const lift = awards.length > 1 ? 26 : 0;
-  const decoShadow = t.bg === INK ? "6px 6px 0 rgba(246, 244, 238, 0.22)" : "6px 6px 0 #0b0b0b";
-
-  const subSticker = isKnown(d.usage.peak_time)
-    ? `PEAK: ${PEAK_TIME_LABEL[d.usage.peak_time].toUpperCase()}`
-    : d.usage.busiest_month
-      ? `PEAK MONTH: ${MONTHS_LONG[d.usage.busiest_month - 1].toUpperCase()}`
-      : DEPTH_LABEL[d.usage.session_depth].toUpperCase();
+  const badgeBg = dark ? t.accent : INK;
+  const badgeFg = dark ? INK : t.accent;
+  const decoShadow = t.bg === INK ? "5px 5px 0 rgba(246, 244, 238, 0.22)" : "5px 5px 0 #0b0b0b";
+  const emojiSize = isSquare ? 42 : isFeed ? 52 : 66;
 
   return (
     <div className={`cv poster ratio-${f.id}${dark ? " is-dark" : ""}`} style={{ background: t.bg, color: t.fg }}>
@@ -155,10 +163,10 @@ function Poster({ sub, f, t, displayName }: CardProps) {
         style={{
           background: t.tiles[0],
           boxShadow: decoShadow,
-          right: isSquare ? -48 : isFeed ? -44 : -34,
-          top: isSquare ? 68 : isFeed ? 98 : 172 - lift,
-          width: isSquare ? 68 : isFeed ? 80 : 92,
-          height: isSquare ? 68 : isFeed ? 80 : 92,
+          right: -66,
+          top: isSquare ? 82 : 124,
+          width: 78,
+          height: 78,
           rotate: "-10deg",
         }}
       />
@@ -167,75 +175,53 @@ function Poster({ sub, f, t, displayName }: CardProps) {
         style={{
           background: t.tiles[1],
           boxShadow: decoShadow,
-          right: isSquare ? 10 : isFeed ? 18 : 42,
-          top: isSquare ? 124 : isFeed ? 162 : 250 - lift,
-          width: isSquare ? 36 : isFeed ? 44 : 52,
-          height: isSquare ? 36 : isFeed ? 44 : 52,
+          right: -34,
+          top: isSquare ? 142 : 196,
+          width: 44,
+          height: 44,
           rotate: "12deg",
         }}
       />
-      <div className="row label">
-        <span>{name ? `${name.toUpperCase()}'S ${d.year}` : `${d.year} EDITION`}</span>
+
+      <div className="row label cv-top-brand">
+        <span>
+          {wrappedTitle} {d.year}
+        </span>
         <span className="cv-brand" aria-label={bot}>
           <Logo size={16} monochrome />
         </span>
       </div>
 
-      <div className="poster-hero">
-        <FitText
-          className="display nm"
-          size={isSquare ? "30px" : isFeed ? "38px" : "46px"}
-          lines={2}
-          style={{ marginTop: isSquare ? 2 : isFeed ? 4 : 6 }}
-        >
-          {d.identity.persona}
-        </FitText>
-        <div
-          className="stk label"
-          style={{
-            background: dark ? t.accent : INK,
-            color: dark ? INK : t.accent,
-          }}
-        >
-          {d.identity.dynamic}
-          {!isSquare && (
-            <small style={dark ? { color: INK, opacity: 0.78 } : undefined}>{subSticker}</small>
-          )}
+      <div className="cv-hero is-center">
+        <div className="display cv-you-line" style={{ fontSize: isSquare ? 15 : isFeed ? 17.5 : 21.5 }}>
+          {name ? `${name}, you are` : "You are"}
         </div>
+        <FitText className="display nm" size={isSquare ? "28px" : isFeed ? "35px" : "46px"} lines={2}>
+          {d.identity.persona}.
+        </FitText>
         <FitText
-          className="sub"
-          size={isSquare ? "11px" : isFeed ? "13px" : "14.5px"}
-          lines={isSquare ? 2 : isFeed ? 3 : 4}
+          className="cv-roast-line"
+          size={isSquare ? "11px" : isFeed ? "12.5px" : "15px"}
+          lines={isSquare ? 2 : 3}
           min={8.5}
         >
           {d.identity.roast}
         </FitText>
       </div>
 
-      {topPrompts.length > 0 && (
-        <div className="cv-prompts poster-prompts">
-          <span className="label cv-prompts-lbl">Most repeated prompts</span>
-          <div className="cv-prompt-rows">
-            {topPrompts.map((p, idx) => (
-              <div
-                key={p}
-                className="cv-prompt-row"
-                style={
-                  idx > 0
-                    ? { borderColor: dark ? "rgba(246, 244, 238, 0.16)" : "rgba(11, 11, 11, 0.16)" }
-                    : undefined
-                }
-              >
-                <span className="label cv-prompt-num">0{idx + 1}</span>
-                <span className="cv-prompt-txt">&ldquo;{p}&rdquo;</span>
-              </div>
-            ))}
-          </div>
+      <div className="cv-flex-pair">
+        <div className="cv-rank-badge" style={{ background: badgeBg, color: badgeFg }}>
+          <span className="label cv-rank-k">{tier.kicker}</span>
+          <b className="display cv-rank-pct">{tier.pct}</b>
+          <span className="label cv-rank-sub">{tier.tier}</span>
         </div>
-      )}
+        <div className="cv-emoji-spot">
+          <EmojiImg emoji={d.identity.emoji} size={emojiSize} />
+        </div>
+      </div>
 
       <div className="poster-bottom">
-        <div className="big3">
+        <div className="big3 is-horiz">
           {metrics.map((m) => (
             <div key={m.label}>
               <b>{m.big}</b>
@@ -243,26 +229,15 @@ function Poster({ sub, f, t, displayName }: CardProps) {
             </div>
           ))}
         </div>
-        {awards.length > 0 && (
-          <div className="aws">
-            {awards.map((a) => (
-              <span
-                key={a.title}
-                style={{
-                  background: dark ? t.accent : INK,
-                  color: dark ? INK : t.accent,
-                }}
-              >
-                ★ {a.title}
-              </span>
-            ))}
+        <div className="cv-meta-row is-center">
+          <div className="cv-meta-item">
+            <span className="label cv-meta-k">Your role</span>
+            <b className="cv-meta-v">{d.identity.dynamic}</b>
           </div>
-        )}
-        <div className="row label foot">
-          <span>{wrappedTitle}</span>
-          <span className="sig">
-            <EmojiImg emoji={d.identity.emoji} size={isSquare ? 24 : isFeed ? 26 : 30} />
-          </span>
+          <div className="cv-meta-item">
+            <span className="label cv-meta-k">{peak.label}</span>
+            <b className="cv-meta-v">{peak.value}</b>
+          </div>
         </div>
       </div>
     </div>
@@ -276,42 +251,12 @@ function Bento({ sub, f, t, displayName }: CardProps) {
   const Logo = brand.Logo;
   const bot = chatbotLabel(sub.detected_chatbot, d.meta.chatbot_name).toUpperCase();
   const wrappedTitle = wrappedBrandLabel(bot);
-  const topTopic = d.topics.top_topics[0];
-  const uprising = stats.robotUprising;
+  const metrics = pickTopCardMetrics(d, stats);
+  const tier = computeUsageTier(stats, d);
+  const peak = peakContext(d);
   const name = cleanCardName(displayName);
   const isSquare = f.id === "square";
   const isFeed = f.id === "feed";
-  const topPrompts = pickCardRepeatedPrompts(d, isSquare || isFeed ? 2 : 3);
-
-  const primary =
-    stats.hasMetrics && stats.estHours !== null
-      ? {
-          k: "Time spent",
-          big: `${fmt(stats.estHours)}h`,
-          sub: stats.estPrompts ? `${fmt(stats.estPrompts)} prompts` : activeSpanLabel(d),
-        }
-      : { k: "Cadence", big: CADENCE_LABEL[stats.effectiveCadence].split(" ")[0], sub: activeSpanLabel(d) };
-
-  const manners =
-    stats.estSwears !== null && stats.estSwears > 0
-      ? {
-          k: "Swears remembered",
-          v: fmt(stats.estSwears),
-          s: d.manners.top_swear_word ? `go-to: "${d.manners.top_swear_word}"` : SWEAR_LEVEL_LABEL[d.manners.swearing_level],
-        }
-      : d.manners.politeness_score !== null
-        ? {
-            k: "Politeness",
-            v: `${d.manners.politeness_score}%`,
-            s: stats.estSwears === 0 ? "0 swears remembered" : "overall tone",
-          }
-        : { k: "Manners", v: stats.estSwears === 0 ? "0 swears" : "Direct", s: "2026 vibe" };
-
-  const fourthTile = {
-    k: "If AI rebels",
-    v: `${uprising.survival_pct}%`,
-    s: "chance spared",
-  };
 
   const tile = (i: number): CSSProperties => {
     const bg = t.tiles[i % t.tiles.length];
@@ -321,127 +266,76 @@ function Bento({ sub, f, t, displayName }: CardProps) {
     };
   };
 
+  const m0 = metrics[0] ?? { big: CADENCE_LABEL[stats.effectiveCadence].split(" ")[0], label: "cadence" };
+  const m1 = metrics[1] ?? { big: activeSpanLabel(d), label: "active span" };
+  const m2 =
+    metrics[2] ??
+    (d.manners.politeness_score !== null
+      ? { big: `${d.manners.politeness_score}%`, label: "politeness" }
+      : { big: stats.estSwears === 0 ? "0" : "Direct", label: "manners" });
+
   return (
     <div className={`cv bento ratio-${f.id}`} style={{ background: t.bg, color: t.fg }}>
-      <div className="row label" style={{ padding: "0 4px" }}>
-        <span>{name ? `${name.toUpperCase()}'S ${d.year}` : `${d.year} EDITION`}</span>
+      <div className="row label cv-top-brand" style={{ padding: "0 4px" }}>
+        <span>
+          {wrappedTitle} {d.year}
+        </span>
         <span className="cv-brand" aria-label={bot}>
           <Logo size={16} monochrome />
         </span>
       </div>
+
       <div className="bg">
         <div className="tl span2 bento-hero-tl" style={tile(0)}>
-          <FitText
-            className="display nm"
-            size={isSquare ? "23px" : isFeed ? "26px" : "31px"}
-            lines={2}
-          >
-            {d.identity.persona}
+          <div className="display bento-you">{name ? `${name}, you are` : "You are"}</div>
+          <FitText className="display nm" size={isSquare ? "25px" : isFeed ? "25px" : "30px"} lines={2}>
+            {d.identity.persona}.
           </FitText>
-          <div className="label bento-dyn" style={{ opacity: 0.85 }}>
-            {d.identity.dynamic}
-          </div>
+          {!isSquare && (
+            <FitText className="bento-roast" size={isFeed ? "10.5px" : "11.5px"} lines={2} min={8.5}>
+              {d.identity.roast}
+            </FitText>
+          )}
         </div>
-        <div className="tl" style={tile(1)}>
-          <span className="label">{primary.k}</span>
-          <b>{primary.big}</b>
-          <small>{primary.sub}</small>
+
+        <div className="tl span2 bento-strip3" style={tile(3)}>
+          {[m0, m1, m2].map((m, k) => (
+            <div
+              key={m.label}
+              className="bento-s3-col"
+              style={k > 0 ? { borderColor: "color-mix(in srgb, currentColor 25%, transparent)" } : undefined}
+            >
+              <b className="display">{m.big}</b>
+              <span className="label">{m.label}</span>
+            </div>
+          ))}
         </div>
+
+        <div className="tl bento-rank-tl" style={tile(1)}>
+          <span className="label">{tier.kicker}</span>
+          <b className="display bento-rank-pct">{tier.pct}</b>
+          <small className="label">{tier.tier}</small>
+        </div>
+
         <div className="tl emo" style={tile(2)}>
-          <span className="label">Vibe</span>
+          <span className="label">Mood</span>
           <b>
-            <EmojiImg emoji={d.identity.emoji} size={isSquare ? 42 : isFeed ? 46 : 56} />
+            <EmojiImg emoji={d.identity.emoji} size={isSquare ? 40 : isFeed ? 46 : 56} />
           </b>
         </div>
+
         {!isSquare && (
           <>
-            <div className="tl" style={tile(3)}>
-              <span className="label">{manners.k}</span>
-              <b style={{ fontSize: isFeed ? 20 : 24 }}>{manners.v}</b>
-              <small>{manners.s}</small>
-            </div>
             <div className="tl" style={tile(4)}>
-              <span className="label">{fourthTile.k}</span>
-              <b style={{ fontSize: isFeed ? 19 : 21 }}>{fourthTile.v}</b>
-              <small>{fourthTile.s}</small>
+              <span className="label">Your role</span>
+              <b className="bento-meta-b">{d.identity.dynamic}</b>
+            </div>
+            <div className="tl" style={tile(5)}>
+              <span className="label">{peak.label}</span>
+              <b className="bento-meta-b">{peak.value}</b>
             </div>
           </>
         )}
-        {topPrompts.length > 0 ? (
-          isSquare ? (
-            <>
-              <div className="tl" style={tile(5)}>
-                <span className="label">Top award</span>
-                <b style={{ fontSize: 14 }}>{d.identity.awards[0]?.title ?? d.identity.persona}</b>
-              </div>
-              <div className="tl bento-prompts-tl" style={tile(3)}>
-                <span className="label">Most repeated</span>
-                <div className="bento-prompt-list">
-                  {topPrompts.map((p) => (
-                    <span key={p} className="bento-prompt-pill">
-                      &ldquo;{p}&rdquo;
-                    </span>
-                  ))}
-                </div>
-              </div>
-            </>
-          ) : isFeed ? (
-            <>
-              <div className="tl" style={tile(5)}>
-                <span className="label">{topTopic?.role ? "#1 AI Job" : "#1 Topic"}</span>
-                <b style={{ fontSize: 15 }}>{topTopic?.role || topTopic?.name || "Everything"}</b>
-                <small>{topTopic ? `${topTopic.share_pct}% · ${topTopic.name}` : "Top topic"}</small>
-              </div>
-              <div className="tl bento-prompts-tl" style={tile(2)}>
-                <span className="label">Most repeated</span>
-                <div className="bento-prompt-list">
-                  {topPrompts.map((p) => (
-                    <span key={p} className="bento-prompt-pill">
-                      &ldquo;{p}&rdquo;
-                    </span>
-                  ))}
-                </div>
-              </div>
-            </>
-          ) : (
-            <>
-              <div className="tl" style={tile(5)}>
-                <span className="label">{topTopic?.role ? "#1 AI Job" : "#1 Topic"}</span>
-                <b style={{ fontSize: 16 }}>{topTopic?.role || topTopic?.name || "Everything"}</b>
-                <small>{topTopic ? `${topTopic.share_pct}% · ${topTopic.name}` : "Top topic"}</small>
-              </div>
-              <div className="tl" style={tile(2)}>
-                <span className="label">Top award</span>
-                <b style={{ fontSize: 16 }}>{d.identity.awards[0]?.title ?? d.identity.persona}</b>
-              </div>
-              <div className="tl span2 bento-prompts-tl" style={tile(1)}>
-                <span className="label">Most repeated prompts</span>
-                <div className="bento-prompt-list inline">
-                  {topPrompts.map((p) => (
-                    <span key={p} className="bento-prompt-pill">
-                      &ldquo;{p}&rdquo;
-                    </span>
-                  ))}
-                </div>
-              </div>
-            </>
-          )
-        ) : (
-          <>
-            <div className={`tl${isFeed || isSquare ? "" : " span2"}`} style={tile(5)}>
-              <span className="label">{topTopic?.role ? "#1 AI Job" : "#1 Topic"}</span>
-              <b style={{ fontSize: isFeed || isSquare ? 15 : 21 }}>{topTopic?.role || topTopic?.name || "Everything"}</b>
-              {!isSquare && <small>{topTopic ? `${topTopic.share_pct}% · ${topTopic.name}` : "Top topic"}</small>}
-            </div>
-            <div className={`tl${isFeed || isSquare ? "" : " span2"}`} style={tile(isSquare ? 3 : 2)}>
-              <span className="label">Top award</span>
-              <b style={{ fontSize: isFeed || isSquare ? 15 : 21 }}>{d.identity.awards[0]?.title ?? d.identity.persona}</b>
-            </div>
-          </>
-        )}
-      </div>
-      <div className="row label" style={{ padding: "0 4px", opacity: 0.78 }}>
-        <span>{wrappedTitle}</span>
       </div>
     </div>
   );
@@ -455,21 +349,17 @@ function GrainCard({ sub, f, t, displayName }: CardProps) {
   const bot = chatbotLabel(sub.detected_chatbot, d.meta.chatbot_name).toUpperCase();
   const wrappedTitle = wrappedBrandLabel(bot);
   const metrics = pickTopCardMetrics(d, stats);
-  const awards = d.identity.awards.slice(0, 2);
+  const tier = computeUsageTier(stats, d);
+  const peak = peakContext(d);
   const name = cleanCardName(displayName);
   const isSquare = f.id === "square";
   const isFeed = f.id === "feed";
-  const topPrompts = pickCardRepeatedPrompts(d, isSquare ? 2 : 3);
   const grainUrl = useMemo(() => getGrainDataUrl(), []);
   const dark = Boolean(t.isDark);
   const glassBg = dark ? "rgba(11, 11, 11, 0.38)" : "rgba(255, 255, 255, 0.48)";
   const glassBorder = dark ? "rgba(255, 255, 255, 0.22)" : "rgba(11, 11, 11, 0.18)";
-
-  const subSticker = isKnown(d.usage.peak_time)
-    ? PEAK_TIME_LABEL[d.usage.peak_time].toUpperCase()
-    : d.usage.busiest_month
-      ? `PEAK: ${MONTHS_LONG[d.usage.busiest_month - 1].toUpperCase()}`
-      : DEPTH_LABEL[d.usage.session_depth].toUpperCase();
+  const emojiSize = isSquare ? 42 : isFeed ? 50 : 62;
+  const statsHoriz = isSquare || isFeed;
 
   return (
     <div
@@ -492,59 +382,48 @@ function GrainCard({ sub, f, t, displayName }: CardProps) {
       )}
 
       <div className="cv-grain-inner">
-        <div className="row label">
-          <span>{name ? `${name.toUpperCase()}'S ${d.year}` : `${d.year} EDITION`}</span>
+        <div className="row label cv-top-brand">
+          <span>
+            {wrappedTitle} {d.year}
+          </span>
           <span className="cv-brand" aria-label={bot}>
             <Logo size={16} monochrome />
           </span>
         </div>
 
-        <div className="grain-head-block">
-          <FitText
-            className="display nm grain-persona"
-            size={isSquare ? "31px" : isFeed ? "39px" : "47px"}
-            lines={2}
-          >
-            {d.identity.persona}
-          </FitText>
-
-          <div className="grain-sub-pills">
-            <span className="label grain-chip" style={{ background: t.fg, color: t.bg }}>
-              {d.identity.dynamic}
-            </span>
-            {!isSquare && <span className="label grain-peak-txt">· {subSticker}</span>}
+        <div className="grain-head-block is-center">
+          <div className="display cv-you-line" style={{ fontSize: isSquare ? 15 : isFeed ? 17 : 20, opacity: 0.9 }}>
+            {name ? `${name}, you are` : "You are"}
           </div>
-
+          <FitText className="display nm grain-persona" size={isSquare ? "28px" : isFeed ? "35px" : "43px"} lines={2}>
+            {d.identity.persona}.
+          </FitText>
           <FitText
             className="grain-roast"
-            size={isSquare ? "11px" : isFeed ? "13px" : "14.5px"}
-            lines={isSquare ? 2 : isFeed ? 3 : 4}
+            size={isSquare ? "11px" : isFeed ? "12.5px" : "14px"}
+            lines={isSquare ? 2 : 3}
             min={8.5}
           >
             {d.identity.roast}
           </FitText>
         </div>
 
-        {topPrompts.length > 0 && (
-          <div className="cv-prompts grain-prompts" style={{ background: glassBg, borderColor: glassBorder }}>
-            <span className="label cv-prompts-lbl">Most repeated prompts</span>
-            <div className="cv-prompt-rows">
-              {topPrompts.map((p, idx) => (
-                <div
-                  key={p}
-                  className="cv-prompt-row"
-                  style={idx > 0 ? { borderColor: glassBorder } : undefined}
-                >
-                  <span className="label cv-prompt-num">0{idx + 1}</span>
-                  <span className="cv-prompt-txt">&ldquo;{p}&rdquo;</span>
-                </div>
-              ))}
-            </div>
+        <div className="grain-flex-band is-center" style={{ background: glassBg, borderColor: glassBorder }}>
+          <div className="cv-emoji-spot">
+            <EmojiImg emoji={d.identity.emoji} size={emojiSize} />
           </div>
-        )}
+          <div className="grain-rank-col">
+            <span className="label cv-rank-k">{tier.kicker}</span>
+            <b className="display cv-rank-pct">{tier.pct}</b>
+            <span className="label cv-rank-sub">{tier.tier}</span>
+          </div>
+        </div>
 
         <div className="grain-bottom">
-          <div className="grain-stats" style={{ background: glassBg, borderColor: glassBorder }}>
+          <div
+            className={`grain-stats${statsHoriz ? " is-horiz" : ""}`}
+            style={{ background: glassBg, borderColor: glassBorder }}
+          >
             {metrics.map((m, idx) => (
               <div
                 key={m.label}
@@ -556,22 +435,15 @@ function GrainCard({ sub, f, t, displayName }: CardProps) {
               </div>
             ))}
           </div>
-
-          {awards.length > 0 && (
-            <div className="grain-awards">
-              {awards.map((a) => (
-                <span key={a.title} className="label" style={{ background: glassBg, borderColor: glassBorder }}>
-                  ★ {a.title}
-                </span>
-              ))}
+          <div className="cv-meta-row grain-meta-row is-center">
+            <div className="cv-meta-item">
+              <span className="label cv-meta-k">Your role</span>
+              <b className="cv-meta-v">{d.identity.dynamic}</b>
             </div>
-          )}
-
-          <div className="row label grain-foot">
-            <span>{wrappedTitle}</span>
-            <span className="sig">
-              <EmojiImg emoji={d.identity.emoji} size={isSquare ? 23 : isFeed ? 25 : 28} />
-            </span>
+            <div className="cv-meta-item">
+              <span className="label cv-meta-k">{peak.label}</span>
+              <b className="cv-meta-v">{peak.value}</b>
+            </div>
           </div>
         </div>
       </div>
@@ -784,7 +656,13 @@ export const STYLES: Style[] = [
 export const ShareCard = memo(
   forwardRef<
     HTMLDivElement,
-    { sub: SubmissionRecord; style: number; theme: number; format: Format; displayName?: string | null }
+    {
+      sub: SubmissionRecord;
+      style: number;
+      theme: number;
+      format: Format;
+      displayName?: string | null;
+    }
   >(function ShareCard({ sub, style, theme, format, displayName = null }, ref) {
     const st = STYLES[style % STYLES.length];
     const Card = st.Card;
