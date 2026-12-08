@@ -175,32 +175,18 @@ function Poster({ sub, f, t, displayName }: CardProps) {
         }}
       />
       <div className="row label">
-        <span>
-          {wrappedTitle} · {d.year}
-        </span>
+        <span>{name ? `${name.toUpperCase()}'S ${d.year}` : `${d.year} EDITION`}</span>
         <span className="cv-brand" aria-label={bot}>
           <Logo size={16} monochrome />
         </span>
       </div>
 
       <div className="poster-hero">
-        {name && (
-          <div
-            className="cv-name-badge display"
-            style={{
-              background: dark ? PAPER : INK,
-              color: dark ? INK : t.accent,
-            }}
-          >
-            {name}&apos;s {d.year}
-          </div>
-        )}
-
         <FitText
           className="display nm"
-          size={isSquare ? (name ? "27px" : "32px") : isFeed ? (name ? "35px" : "40px") : name ? "43px" : "48px"}
+          size={isSquare ? "30px" : isFeed ? "38px" : "46px"}
           lines={2}
-          style={{ marginTop: isSquare ? 5 : isFeed ? 7 : name ? 9 : 14 }}
+          style={{ marginTop: isSquare ? 2 : isFeed ? 4 : 6 }}
         >
           {d.identity.persona}
         </FitText>
@@ -218,7 +204,7 @@ function Poster({ sub, f, t, displayName }: CardProps) {
         </div>
         <FitText
           className="sub"
-          size={isSquare ? "10.5px" : isFeed ? "13px" : "14.5px"}
+          size={isSquare ? "11px" : isFeed ? "13px" : "14.5px"}
           lines={isSquare ? 2 : isFeed ? 3 : 4}
           min={8.5}
         >
@@ -227,26 +213,22 @@ function Poster({ sub, f, t, displayName }: CardProps) {
       </div>
 
       {topPrompts.length > 0 && (
-        <div
-          className="cv-prompts poster-prompts"
-          style={{
-            background: dark ? "rgba(246, 244, 238, 0.06)" : "rgba(11, 11, 11, 0.06)",
-            borderColor: dark ? "rgba(246, 244, 238, 0.22)" : "rgba(11, 11, 11, 0.22)",
-          }}
-        >
+        <div className="cv-prompts poster-prompts">
           <span className="label cv-prompts-lbl">Most repeated prompts</span>
-          <div className="cv-prompts-list">
-            {topPrompts.map((p) => (
-              <span
+          <div className="cv-prompt-rows">
+            {topPrompts.map((p, idx) => (
+              <div
                 key={p}
-                className="cv-prompt-chip"
-                style={{
-                  background: dark ? "rgba(246, 244, 238, 0.12)" : "rgba(11, 11, 11, 0.09)",
-                  borderColor: dark ? "rgba(246, 244, 238, 0.3)" : "rgba(11, 11, 11, 0.28)",
-                }}
+                className="cv-prompt-row"
+                style={
+                  idx > 0
+                    ? { borderColor: dark ? "rgba(246, 244, 238, 0.16)" : "rgba(11, 11, 11, 0.16)" }
+                    : undefined
+                }
               >
-                &ldquo;{p}&rdquo;
-              </span>
+                <span className="label cv-prompt-num">0{idx + 1}</span>
+                <span className="cv-prompt-txt">&ldquo;{p}&rdquo;</span>
+              </div>
             ))}
           </div>
         </div>
@@ -277,7 +259,7 @@ function Poster({ sub, f, t, displayName }: CardProps) {
           </div>
         )}
         <div className="row label foot">
-          <span>{name ? `${name.toUpperCase()} · ${wrappedTitle} ${CURRENT_YEAR}` : `${wrappedTitle} · ${CURRENT_YEAR}`}</span>
+          <span>{wrappedTitle}</span>
           <span className="sig">
             <EmojiImg emoji={d.identity.emoji} size={isSquare ? 24 : isFeed ? 26 : 30} />
           </span>
@@ -339,34 +321,19 @@ function Bento({ sub, f, t, displayName }: CardProps) {
     };
   };
 
-  const heroFg = fgFor(t.tiles[0], INK, PAPER);
-
   return (
     <div className={`cv bento ratio-${f.id}`} style={{ background: t.bg, color: t.fg }}>
       <div className="row label" style={{ padding: "0 4px" }}>
-        <span>
-          {wrappedTitle} · {d.year}
-        </span>
+        <span>{name ? `${name.toUpperCase()}'S ${d.year}` : `${d.year} EDITION`}</span>
         <span className="cv-brand" aria-label={bot}>
           <Logo size={16} monochrome />
         </span>
       </div>
       <div className="bg">
         <div className="tl span2 bento-hero-tl" style={tile(0)}>
-          {name && (
-            <span
-              className="bento-name-tag label"
-              style={{
-                background: heroFg,
-                color: t.tiles[0],
-              }}
-            >
-              {name}&apos;s {d.year}
-            </span>
-          )}
           <FitText
             className="display nm"
-            size={isSquare ? (name ? "19px" : "23px") : isFeed ? (name ? "21px" : "26px") : name ? "24px" : "30px"}
+            size={isSquare ? "23px" : isFeed ? "26px" : "31px"}
             lines={2}
           >
             {d.identity.persona}
@@ -474,7 +441,7 @@ function Bento({ sub, f, t, displayName }: CardProps) {
         )}
       </div>
       <div className="row label" style={{ padding: "0 4px", opacity: 0.78 }}>
-        <span>{name ? `${name.toUpperCase()}'S ${wrappedTitle} · ${CURRENT_YEAR}` : `${wrappedTitle} · ${CURRENT_YEAR}`}</span>
+        <span>{wrappedTitle}</span>
       </div>
     </div>
   );
@@ -526,41 +493,16 @@ function GrainCard({ sub, f, t, displayName }: CardProps) {
 
       <div className="cv-grain-inner">
         <div className="row label">
-          <span>
-            {wrappedTitle} · {d.year}
-          </span>
+          <span>{name ? `${name.toUpperCase()}'S ${d.year}` : `${d.year} EDITION`}</span>
           <span className="cv-brand" aria-label={bot}>
             <Logo size={16} monochrome />
           </span>
         </div>
 
         <div className="grain-head-block">
-          {name && (
-            <div className="grain-name-row">
-              <span
-                className="grain-name-pill display"
-                style={{
-                  background: dark ? "rgba(255, 255, 255, 0.14)" : "rgba(11, 11, 11, 0.1)",
-                  borderColor: glassBorder,
-                }}
-              >
-                {name}
-              </span>
-              <span
-                className="label grain-ed"
-                style={{
-                  background: dark ? "rgba(11, 11, 11, 0.32)" : "rgba(11, 11, 11, 0.08)",
-                  borderColor: glassBorder,
-                }}
-              >
-                {d.year} EDITION
-              </span>
-            </div>
-          )}
-
           <FitText
             className="display nm grain-persona"
-            size={isSquare ? (name ? "27px" : "32px") : isFeed ? (name ? "35px" : "40px") : name ? "43px" : "48px"}
+            size={isSquare ? "31px" : isFeed ? "39px" : "47px"}
             lines={2}
           >
             {d.identity.persona}
@@ -570,16 +512,12 @@ function GrainCard({ sub, f, t, displayName }: CardProps) {
             <span className="label grain-chip" style={{ background: t.fg, color: t.bg }}>
               {d.identity.dynamic}
             </span>
-            {!isSquare && (
-              <span className="label grain-chip ghost" style={{ borderColor: glassBorder, background: glassBg }}>
-                {subSticker}
-              </span>
-            )}
+            {!isSquare && <span className="label grain-peak-txt">· {subSticker}</span>}
           </div>
 
           <FitText
             className="grain-roast"
-            size={isSquare ? "10.5px" : isFeed ? "13px" : "14.5px"}
+            size={isSquare ? "11px" : isFeed ? "13px" : "14.5px"}
             lines={isSquare ? 2 : isFeed ? 3 : 4}
             min={8.5}
           >
@@ -590,18 +528,16 @@ function GrainCard({ sub, f, t, displayName }: CardProps) {
         {topPrompts.length > 0 && (
           <div className="cv-prompts grain-prompts" style={{ background: glassBg, borderColor: glassBorder }}>
             <span className="label cv-prompts-lbl">Most repeated prompts</span>
-            <div className="cv-prompts-list">
-              {topPrompts.map((p) => (
-                <span
+            <div className="cv-prompt-rows">
+              {topPrompts.map((p, idx) => (
+                <div
                   key={p}
-                  className="cv-prompt-chip"
-                  style={{
-                    background: dark ? "rgba(255, 255, 255, 0.08)" : "rgba(11, 11, 11, 0.06)",
-                    borderColor: glassBorder,
-                  }}
+                  className="cv-prompt-row"
+                  style={idx > 0 ? { borderColor: glassBorder } : undefined}
                 >
-                  &ldquo;{p}&rdquo;
-                </span>
+                  <span className="label cv-prompt-num">0{idx + 1}</span>
+                  <span className="cv-prompt-txt">&ldquo;{p}&rdquo;</span>
+                </div>
               ))}
             </div>
           </div>
@@ -632,7 +568,7 @@ function GrainCard({ sub, f, t, displayName }: CardProps) {
           )}
 
           <div className="row label grain-foot">
-            <span>{name ? `${name.toUpperCase()} · ${wrappedTitle}` : `${wrappedTitle} · ${CURRENT_YEAR}`}</span>
+            <span>{wrappedTitle}</span>
             <span className="sig">
               <EmojiImg emoji={d.identity.emoji} size={isSquare ? 23 : isFeed ? 25 : 28} />
             </span>

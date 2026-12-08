@@ -168,7 +168,7 @@
 .me-empire-topic { font-size: clamp(24px, 4.5vw, 34px); line-height: 1.05; }
 .me-empire-why { margin: 0; font-size: 15.5px; line-height: 1.45; opacity: 0.88; }
 
-.me-grave-panel { position: relative; overflow: hidden; background: #0f1326; color: var(--paper); border: 2.5px solid var(--ink); border-radius: 22px; padding: 18px 18px 28px; box-shadow: 6px 6px 0 var(--ink); display: grid; gap: 14px; }
+.me-grave-panel { position: relative; overflow: hidden; background: #0f1326; color: var(--paper); border: 0; border-radius: 22px; padding: 20px 20px 32px; box-shadow: none; display: grid; gap: 14px; }
 .me-grave-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; position: relative; z-index: 2; }
 .me-graves { position: relative; z-index: 2; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; align-items: end; }
 .me-grave-stone { background: #efece4; color: var(--ink); border: 2.5px solid var(--ink); border-radius: 36px 36px 6px 6px; padding: 16px 14px 12px; box-shadow: 4px 4px 0 var(--ink); display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; }
@@ -189,11 +189,11 @@
 .me-split-card.night { background: var(--ink); color: var(--paper); box-shadow: 6px 6px 0 var(--lime); }
 .me-split-txt { font-size: clamp(20px, 3.6vw, 26px); line-height: 1.12; }
 
-.me-loop-stage { position: relative; isolation: isolate; z-index: 0; background: var(--cobalt); color: var(--paper); border: 2.5px solid var(--ink); border-radius: 22px; padding: 20px; box-shadow: 6px 6px 0 var(--ink); display: grid; gap: 16px; }
+.me-loop-stage { position: relative; isolation: isolate; z-index: 0; background: var(--cobalt); color: var(--paper); border: 0; border-radius: 22px; padding: 22px 20px; box-shadow: none; display: grid; gap: 14px; }
 .me-loop-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
 .me-loop-hint { opacity: 0.82; font-size: 10.5px; }
 
-.me-leak-panel { background: #fff; color: var(--ink); border: 2.5px solid var(--ink); border-radius: 22px; padding: 20px; box-shadow: 6px 6px 0 var(--ink); display: grid; gap: 16px; }
+.me-leak-panel { background: transparent; color: var(--ink); border: 0; border-radius: 0; padding: 4px 0 0; box-shadow: none; display: grid; gap: 16px; }
 .me-leak-top { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
 .me-leak-score { font-size: clamp(32px, 6vw, 44px); line-height: 0.9; }
 .me-leak-meter { display: grid; grid-template-columns: repeat(10, 18px); gap: 5px; margin-top: 8px; }
