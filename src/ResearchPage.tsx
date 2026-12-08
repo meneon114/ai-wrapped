@@ -71,8 +71,8 @@ export function ResearchPage() {
           This view summarizes unwrapped runs saved strictly inside your own browser. Exports omit display names,
           synthetic UI estimates, and uncalibrated UI scores, and escape CSV spreadsheet formulas automatically.{" "}
           {isResearchCollectionLive()
-            ? `Opt-in Cloudflare D1 research ingestion is active (ERC: ${STUDY_META.ercProtocol}).`
-            : `Running in local-only preview mode (ERC: ${STUDY_META.ercProtocol}). No data leaves this browser until prospective ERC approval is published and users opt in.`}
+            ? `Opt-in Cloudflare D1 research ingestion is active (${STUDY_META.ethicsBasis}).`
+            : `Running in local-only preview mode (${STUDY_META.ethicsBasis}). Connect Cloudflare D1 when ready to enable live opt-in donations.`}
         </p>
 
         <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginBottom: 32 }}>

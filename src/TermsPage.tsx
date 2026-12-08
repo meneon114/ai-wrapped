@@ -43,17 +43,17 @@ export function TermsPage() {
             </section>
 
             <section className="about-card">
-              <h2 className="display">2. Data Controller &amp; Ethics Oversight</h2>
+              <h2 className="display">2. Data Controller &amp; Independent Ethics Standards</h2>
               <p>
-                <b>Principal Investigator:</b> {STUDY_META.piName}
+                <b>Researcher (Data Controller):</b> {STUDY_META.piName}
                 <br />
-                <b>Faculty Co-PI / Advisor:</b> {STUDY_META.advisorName}
+                <b>Contact &amp; Privacy Requests:</b> {STUDY_META.contactEmail}
                 <br />
-                <b>Institution:</b> {STUDY_META.institution}
+                <b>Ethics Framework:</b> {STUDY_META.ethicsBasis}
                 <br />
-                <b>Contact &amp; Ethics Complaints:</b> {STUDY_META.contactEmail}
-                <br />
-                <b>ERC / IRB Protocol:</b> {STUDY_META.ercProtocol}
+                This is an independent, minimal-risk computing research project conducted without institutional IRB
+                affiliation, adhering strictly to the <b>Belmont Report</b>, <b>Menlo Report</b>, ACM's Policy on
+                Research Involving Human Participants, GDPR, and Bangladesh PDPA 2026.
               </p>
             </section>
 
@@ -119,17 +119,15 @@ export function TermsPage() {
             </section>
 
             <section className="about-card">
-              <h2 className="display">২. ডেটা কন্ট্রোলার ও এথিক্স অনুমোদন</h2>
+              <h2 className="display">২. ডেটা কন্ট্রোলার ও স্বাধীন নৈতিক মানদণ্ড</h2>
               <p>
-                <b>প্রধান গবেষক (PI):</b> {STUDY_META.piName}
+                <b>গবেষক (ডেটা কন্ট্রোলার):</b> {STUDY_META.piName}
                 <br />
-                <b>সুপারভাইজার (Faculty Co-PI):</b> {STUDY_META.advisorName}
+                <b>যোগাযোগ ও গোপনীয়তা অনুরোধ:</b> {STUDY_META.contactEmail}
                 <br />
-                <b>প্রতিষ্ঠান:</b> {STUDY_META.institution}
-                <br />
-                <b>যোগাযোগ ও অভিযোগ:</b> {STUDY_META.contactEmail}
-                <br />
-                <b>ERC / IRB প্রোটোকল:</b> {STUDY_META.ercProtocol}
+                <b>নৈতিক মানদণ্ড:</b> স্বাধীন ন্যূনতম-ঝুঁকি গবেষণা (<b>Belmont Report</b> ও <b>Menlo Report</b> অনুসরণ
+                করে; কোনো বিশ্ববিদ্যালয়ের IRB অনুমোদনের অধীনে নয়, বরং সম্পূর্ণ স্বেচ্ছায় ১৮+ সম্মতি ও জিরো-PII নীতিতে
+                পরিচালিত)।
               </p>
             </section>
 

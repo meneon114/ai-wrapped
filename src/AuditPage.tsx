@@ -313,7 +313,7 @@ export function AuditPage({ sub }: { sub: SubmissionRecord | null }) {
                     <input type="checkbox" checked={ageOk} onChange={(e) => setAgeOk(e.target.checked)} />
                     <span>
                       I confirm I am <b>18 years or older</b> and voluntarily donate these anonymous aggregate counts for
-                      academic research ({STUDY_META.ercProtocol}).
+                      independent research ({STUDY_META.ethicsBasis}).
                     </span>
                   </label>
                   <label className="dcs-check-row">
@@ -356,7 +356,7 @@ export function AuditPage({ sub }: { sub: SubmissionRecord | null }) {
                 {uploadedId && (
                   <div className="warn-box" style={{ marginTop: 14 }}>
                     <b>Thank you!</b> Audit ID: <code>{uploadedId}</code>{" "}
-                    {!STUDY_META.isLive && "(Local preview mode - no network upload until ERC approval)"}.
+                    {!STUDY_META.isLive && "(Local preview mode - connect Cloudflare D1 to enable live uploads)"}.
                     {standaloneReceipt && (
                       <div style={{ marginTop: 8, display: "flex", gap: 8, flexWrap: "wrap" }}>
                         <button

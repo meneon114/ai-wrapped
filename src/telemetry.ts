@@ -24,12 +24,13 @@ const RESEARCH_ENABLED =
 const TURNSTILE_SITE_KEY: string = ((import.meta.env.PUBLIC_TURNSTILE_SITE_KEY as string | undefined) ?? "").trim();
 
 export const STUDY_META = {
-  consentVersion: "erc-2026-v1",
-  ercProtocol: ((import.meta.env.PUBLIC_ERC_PROTOCOL as string | undefined) ?? "").trim() || "Pending University ERC Approval",
-  piName: ((import.meta.env.PUBLIC_PI_NAME as string | undefined) ?? "").trim() || "Principal Investigator (Dept. of CSE)",
-  advisorName: ((import.meta.env.PUBLIC_ADVISOR_NAME as string | undefined) ?? "").trim() || "Faculty Co-PI (Dept. of CSE)",
-  institution: ((import.meta.env.PUBLIC_INSTITUTION as string | undefined) ?? "").trim() || "Department of Computer Science & Engineering",
-  contactEmail: ((import.meta.env.PUBLIC_CONTACT_EMAIL as string | undefined) ?? "").trim() || "research@yourdomain.edu",
+  consentVersion: "indep-2026-v1",
+  ethicsBasis:
+    ((import.meta.env.PUBLIC_ETHICS_BASIS as string | undefined) ??
+      (import.meta.env.PUBLIC_ERC_PROTOCOL as string | undefined) ??
+      "").trim() || "Independent Minimal-Risk Study (Belmont & Menlo Report Compliant)",
+  piName: ((import.meta.env.PUBLIC_PI_NAME as string | undefined) ?? "").trim() || "Independent Researcher (AI Wrapped 2026)",
+  contactEmail: ((import.meta.env.PUBLIC_CONTACT_EMAIL as string | undefined) ?? "").trim() || "contact@aiwrapped.me",
   withdrawalCutoff: ((import.meta.env.PUBLIC_WITHDRAWAL_CUTOFF as string | undefined) ?? "").trim() || "February 15, 2027",
   isLive: RESEARCH_ENABLED,
   apiBase: API_BASE,
