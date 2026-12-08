@@ -11,9 +11,20 @@ export type ExportResult = {
   openPreview?: () => void;
 };
 
+export type FormatOption = {
+  id: string;
+  ratio: string;
+  label: string;
+  outW: number;
+  outH: number;
+};
+
 export function DownloadConsentSheet({
   sub,
   mode,
+  formats,
+  formatIdx,
+  onSelectFormat,
   displayName,
   hideName,
   onChangeName,
@@ -24,6 +35,9 @@ export function DownloadConsentSheet({
 }: {
   sub: SubmissionRecord;
   mode: Mode;
+  formats: FormatOption[];
+  formatIdx: number;
+  onSelectFormat: (idx: number) => void;
   displayName: string;
   hideName: boolean;
   onChangeName: (next: string) => void;
@@ -36,6 +50,7 @@ export function DownloadConsentSheet({
   const [err, setErr] = useState("");
   const turnstileTokenRef = useRef<string | undefined>(undefined);
   const turnstileBoxRef = useRef<HTMLDivElement>(null);
+  const activeFmt = formats[formatIdx] ?? formats[0];
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -121,7 +136,9 @@ export function DownloadConsentSheet({
       <div className="dcs-modal">
         <div className="dcs-head">
           <div>
-            <div className="label dcs-eyebrow">{mode === "share" ? "Share card" : "Save 1080px PNG"}</div>
+            <div className="label dcs-eyebrow">
+              {mode === "share" ? "Share" : "Save"} {activeFmt.outW} × {activeFmt.outH} PNG
+            </div>
             <h3 className="display dcs-title">{mode === "share" ? "Share your card." : "Save your card."}</h3>
           </div>
           <button type="button" className="dcs-close" onClick={onClose} aria-label="Close">
@@ -130,6 +147,26 @@ export function DownloadConsentSheet({
         </div>
 
         <div className="dcs-body">
+          <div className="dcs-field">
+            <span className="label dcs-field-lab">Image ratio</span>
+            <div className="dcs-ratio-row" role="radiogroup" aria-label="Image aspect ratio">
+              {formats.map((f, idx) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={idx === formatIdx}
+                  className={`dcs-ratio-btn${idx === formatIdx ? " on" : ""}`}
+                  onClick={() => onSelectFormat(idx)}
+                  disabled={Boolean(busy)}
+                >
+                  <b className="display">{f.ratio}</b>
+                  <span className="label">{f.label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
           <div className="dcs-field">
             <label htmlFor="dcs-name-input" className="label dcs-field-lab">
               Name on card

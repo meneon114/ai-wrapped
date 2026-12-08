@@ -1,5 +1,6 @@
-import { useState } from "react";
-import { CloseIcon } from "./ui";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { Arrow, CloseIcon } from "./ui";
 
 export type InAppBrowserInfo = {
   isInApp: boolean;
@@ -137,8 +138,7 @@ export function InAppBrowserBanner() {
     }
   });
   const [copiedLink, setCopiedLink] = useState<"" | "ok" | "fail">("");
-
-  if (!info.isInApp || dismissed) return null;
+  const closeRef = useRef<HTMLButtonElement>(null);
 
   const dismiss = () => {
     setDismissed(true);
@@ -149,40 +149,82 @@ export function InAppBrowserBanner() {
     }
   };
 
+  useEffect(() => {
+    if (!info.isInApp || dismissed) return;
+    closeRef.current?.focus({ preventScroll: true });
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") dismiss();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [info.isInApp, dismissed]);
+
+  if (!info.isInApp || dismissed) return null;
+
   const copyLink = async () => {
     const ok = await copyTextSafe(window.location.href);
     setCopiedLink(ok ? "ok" : "fail");
     window.setTimeout(() => setCopiedLink(""), 2800);
   };
 
-  return (
-    <aside className="iab-bar" role="region" aria-label="Browser compatibility notice">
-      <div className="iab-inner">
-        <div className="iab-copy">
-          <span className="iab-tag label">{info.appName} browser</span>
-          <span className="iab-text">
-            {info.platform === "android"
-              ? "Open in Chrome so switching to ChatGPT and PNG saves stay smooth."
-              : info.platform === "ios"
-                ? "Tap ··· and choose Open in Safari so switching apps and saves stay smooth."
-                : "Open in your default browser for smoother app switching and downloads."}
-          </span>
-        </div>
-        <div className="iab-acts">
-          {info.chromeIntentUrl ? (
-            <a className="iab-cta label" href={info.chromeIntentUrl}>
-              Open in Chrome ↗
-            </a>
-          ) : (
-            <button type="button" className="iab-cta label" onClick={copyLink}>
-              {copiedLink === "ok" ? "Link copied!" : copiedLink === "fail" ? "Copy URL above" : "Copy link"}
-            </button>
-          )}
-          <button type="button" className="iab-close" onClick={dismiss} aria-label="Dismiss browser notice">
-            <CloseIcon size={13} />
+  const title =
+    info.platform === "android"
+      ? "Open in Chrome."
+      : info.platform === "ios"
+        ? "Open in Safari."
+        : "Open in browser.";
+
+  const body =
+    info.platform === "android"
+      ? `${info.appName}'s built-in browser blocks image downloads and can lose your place when switching to ChatGPT or Gemini.`
+      : info.platform === "ios"
+        ? `${info.appName}'s built-in browser blocks image downloads. Tap ··· in the corner and choose Open in Safari, or copy the link below.`
+        : `${info.appName}'s built-in browser blocks image downloads. Open this page in your main browser for smooth saving.`;
+
+  return createPortal(
+    <div className="dcs-backdrop iab-modal-wrap" data-no-nav role="dialog" aria-modal="true" aria-label="Open in external browser">
+      <div className="dcs-scrim" onClick={dismiss} />
+      <div className="dcs-modal">
+        <div className="dcs-head">
+          <div>
+            <div className="label dcs-eyebrow">{info.appName} in-app browser</div>
+            <h3 className="display dcs-title">{title}</h3>
+          </div>
+          <button ref={closeRef} type="button" className="dcs-close" onClick={dismiss} aria-label="Close">
+            <CloseIcon size={15} />
           </button>
         </div>
+
+        <div className="dcs-body">
+          <p className="iab-modal-copy">{body}</p>
+
+          <div className="dcs-cta-stack">
+            {info.chromeIntentUrl ? (
+              <a className="btn lime dcs-primary" href={info.chromeIntentUrl}>
+                Open in Chrome <Arrow dir="up" size={16} />
+              </a>
+            ) : (
+              <button type="button" className="btn lime dcs-primary" onClick={copyLink}>
+                {copiedLink === "ok"
+                  ? "Link copied! Paste in Safari"
+                  : copiedLink === "fail"
+                    ? "Copy URL from top bar"
+                    : "Copy link for Safari"}
+              </button>
+            )}
+
+            <button type="button" className="btn ghost dcs-secondary" onClick={dismiss}>
+              Continue here anyway
+            </button>
+          </div>
+
+          <p className="dcs-footnote">
+            Takes 1 second. You can still browse here, but saving PNG cards works best in{" "}
+            {info.platform === "ios" ? "Safari" : "Chrome"}.
+          </p>
+        </div>
       </div>
-    </aside>
+    </div>,
+    document.body,
   );
 }

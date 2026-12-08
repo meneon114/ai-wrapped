@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 import { fgFor, getBrandTheme } from "./brands";
 import { calibrateWrapped } from "./calibrate";
 import { DownloadConsentSheet, type ExportResult } from "./DownloadConsentSheet";
-import { blobToDataUrl, detectInAppBrowser, type InAppBrowserInfo } from "./inAppBrowser";
+import { blobToDataUrl, copyTextSafe, detectInAppBrowser, type InAppBrowserInfo } from "./inAppBrowser";
 import { downloadTextFile, updateCurrentDisplayName } from "./research";
 import {
   CADENCE_LABEL,
@@ -25,8 +25,14 @@ import {
 import { formatReceiptsTxt, withdrawItems } from "./telemetry";
 import { Arrow, CloseIcon, FitText } from "./ui";
 
-export type Format = { id: "story"; label: string; w: number; h: number };
-export const STORY_FORMAT: Format = { id: "story", label: "Story", w: 360, h: 640 };
+export type FormatId = "story" | "feed" | "square";
+export type Format = { id: FormatId; ratio: string; label: string; w: number; h: number; outW: number; outH: number };
+export const CARD_FORMATS: Format[] = [
+  { id: "story", ratio: "9:16", label: "Story", w: 360, h: 640, outW: 1080, outH: 1920 },
+  { id: "feed", ratio: "4:5", label: "Feed", w: 360, h: 450, outW: 1080, outH: 1350 },
+  { id: "square", ratio: "1:1", label: "Square", w: 360, h: 360, outW: 1080, outH: 1080 },
+];
+export const STORY_FORMAT: Format = CARD_FORMATS[0];
 
 type Theme = {
   name: string;
@@ -91,7 +97,7 @@ function cleanCardName(displayName: string | null): string | null {
   return trimmed || null;
 }
 
-function Poster({ sub, t, displayName }: CardProps) {
+function Poster({ sub, f, t, displayName }: CardProps) {
   const d = sub.data;
   const stats = useMemo(() => calibrateWrapped(d, sub.submitted_at), [d, sub.submitted_at]);
   const brand = getBrandTheme(sub.detected_chatbot);
@@ -100,6 +106,8 @@ function Poster({ sub, t, displayName }: CardProps) {
   const metrics = pickTopCardMetrics(d, stats);
   const awards = d.identity.awards.slice(0, 2);
   const name = cleanCardName(displayName);
+  const isSquare = f.id === "square";
+  const isFeed = f.id === "feed";
   const lift = awards.length > 1 ? 26 : 0;
 
   const subSticker = isKnown(d.usage.peak_time)
@@ -109,11 +117,28 @@ function Poster({ sub, t, displayName }: CardProps) {
       : DEPTH_LABEL[d.usage.session_depth].toUpperCase();
 
   return (
-    <div className="cv poster story" style={{ background: t.bg, color: t.fg }}>
-      <i className="deco" style={{ background: t.tiles[0], right: -34, top: 215 - lift, rotate: "-10deg" }} />
+    <div className={`cv poster ratio-${f.id}`} style={{ background: t.bg, color: t.fg }}>
       <i
         className="deco"
-        style={{ background: t.tiles[1], right: 44, top: 296 - lift, width: 54, height: 54, rotate: "12deg" }}
+        style={{
+          background: t.tiles[0],
+          right: isSquare ? -42 : -34,
+          top: isSquare ? 88 : isFeed ? 128 : 215 - lift,
+          width: isSquare ? 74 : 96,
+          height: isSquare ? 74 : 96,
+          rotate: "-10deg",
+        }}
+      />
+      <i
+        className="deco"
+        style={{
+          background: t.tiles[1],
+          right: isSquare ? 24 : 44,
+          top: isSquare ? 148 : isFeed ? 196 : 296 - lift,
+          width: isSquare ? 42 : 54,
+          height: isSquare ? 42 : 54,
+          rotate: "12deg",
+        }}
       />
       <div className="row label">
         <span>AI WRAPPED · {d.year}</span>
@@ -135,14 +160,19 @@ function Poster({ sub, t, displayName }: CardProps) {
         </div>
       )}
 
-      <FitText className="display nm" size={name ? "42px" : "46px"} lines={2} style={{ marginTop: name ? 10 : 20 }}>
+      <FitText
+        className="display nm"
+        size={isSquare ? (name ? "28px" : "33px") : isFeed ? (name ? "33px" : "38px") : name ? "42px" : "46px"}
+        lines={2}
+        style={{ marginTop: isSquare ? 6 : isFeed ? 8 : name ? 10 : 20 }}
+      >
         {d.identity.persona}
       </FitText>
       <div className="stk label" style={{ background: INK, color: t.accent }}>
         {d.identity.dynamic}
-        <small>{subSticker}</small>
+        {!isSquare && <small>{subSticker}</small>}
       </div>
-      <div className="sub">{d.identity.roast}</div>
+      {!isSquare && <div className="sub">{d.identity.roast}</div>}
       <div className="grow" />
       <div className="big3">
         {metrics.map((m) => (
@@ -169,7 +199,7 @@ function Poster({ sub, t, displayName }: CardProps) {
   );
 }
 
-function Bento({ sub, t, displayName }: CardProps) {
+function Bento({ sub, f, t, displayName }: CardProps) {
   const d = sub.data;
   const stats = useMemo(() => calibrateWrapped(d, sub.submitted_at), [d, sub.submitted_at]);
   const brand = getBrandTheme(sub.detected_chatbot);
@@ -178,6 +208,8 @@ function Bento({ sub, t, displayName }: CardProps) {
   const topTopic = d.topics.top_topics[0];
   const uprising = stats.robotUprising;
   const name = cleanCardName(displayName);
+  const isSquare = f.id === "square";
+  const isFeed = f.id === "feed";
 
   const primary =
     stats.hasMetrics && stats.estHours !== null
@@ -220,7 +252,7 @@ function Bento({ sub, t, displayName }: CardProps) {
   const heroFg = fgFor(t.tiles[0], INK, PAPER);
 
   return (
-    <div className="cv bento story" style={{ background: t.bg, color: t.fg }}>
+    <div className={`cv bento ratio-${f.id}`} style={{ background: t.bg, color: t.fg }}>
       <div className="row label" style={{ padding: "0 4px" }}>
         <span>AI WRAPPED · {d.year}</span>
         <span className="cv-brand">
@@ -241,7 +273,11 @@ function Bento({ sub, t, displayName }: CardProps) {
               {name}&apos;s {d.year}
             </span>
           )}
-          <FitText className="display nm" size={name ? "24px" : "30px"} lines={2}>
+          <FitText
+            className="display nm"
+            size={isSquare ? (name ? "19px" : "23px") : isFeed ? (name ? "21px" : "26px") : name ? "24px" : "30px"}
+            lines={2}
+          >
             {d.identity.persona}
           </FitText>
           <div className="label bento-dyn" style={{ opacity: 0.85 }}>
@@ -257,24 +293,28 @@ function Bento({ sub, t, displayName }: CardProps) {
           <span className="label">Vibe</span>
           <b>{d.identity.emoji}</b>
         </div>
-        <div className="tl" style={tile(3)}>
-          <span className="label">{manners.k}</span>
-          <b style={{ fontSize: 24 }}>{manners.v}</b>
-          <small>{manners.s}</small>
-        </div>
-        <div className="tl" style={tile(4)}>
-          <span className="label">{fourthTile.k}</span>
-          <b style={{ fontSize: 21 }}>{fourthTile.v}</b>
-          <small>{fourthTile.s}</small>
-        </div>
-        <div className="tl span2" style={tile(5)}>
+        {!isSquare && (
+          <>
+            <div className="tl" style={tile(3)}>
+              <span className="label">{manners.k}</span>
+              <b style={{ fontSize: isFeed ? 20 : 24 }}>{manners.v}</b>
+              <small>{manners.s}</small>
+            </div>
+            <div className="tl" style={tile(4)}>
+              <span className="label">{fourthTile.k}</span>
+              <b style={{ fontSize: isFeed ? 19 : 21 }}>{fourthTile.v}</b>
+              <small>{fourthTile.s}</small>
+            </div>
+          </>
+        )}
+        <div className={`tl${isFeed || isSquare ? "" : " span2"}`} style={tile(5)}>
           <span className="label">{topTopic?.role ? "#1 AI Job" : "#1 Topic"}</span>
-          <b style={{ fontSize: 21 }}>{topTopic?.role || topTopic?.name || "Everything"}</b>
-          <small>{topTopic ? `${topTopic.share_pct}% · ${topTopic.name}` : "Top topic"}</small>
+          <b style={{ fontSize: isFeed || isSquare ? 15 : 21 }}>{topTopic?.role || topTopic?.name || "Everything"}</b>
+          {!isSquare && <small>{topTopic ? `${topTopic.share_pct}% · ${topTopic.name}` : "Top topic"}</small>}
         </div>
-        <div className="tl span2" style={tile(2)}>
+        <div className={`tl${isFeed || isSquare ? "" : " span2"}`} style={tile(isSquare ? 3 : 2)}>
           <span className="label">Top award</span>
-          <b style={{ fontSize: 21 }}>{d.identity.awards[0]?.title ?? d.identity.persona}</b>
+          <b style={{ fontSize: isFeed || isSquare ? 15 : 21 }}>{d.identity.awards[0]?.title ?? d.identity.persona}</b>
         </div>
       </div>
       <div className="row label" style={{ padding: "0 4px", opacity: 0.78 }}>
@@ -284,7 +324,7 @@ function Bento({ sub, t, displayName }: CardProps) {
   );
 }
 
-function GrainCard({ sub, t, displayName }: CardProps) {
+function GrainCard({ sub, f, t, displayName }: CardProps) {
   const d = sub.data;
   const stats = useMemo(() => calibrateWrapped(d, sub.submitted_at), [d, sub.submitted_at]);
   const brand = getBrandTheme(sub.detected_chatbot);
@@ -293,6 +333,8 @@ function GrainCard({ sub, t, displayName }: CardProps) {
   const metrics = pickTopCardMetrics(d, stats);
   const awards = d.identity.awards.slice(0, 2);
   const name = cleanCardName(displayName);
+  const isSquare = f.id === "square";
+  const isFeed = f.id === "feed";
   const grainUrl = useMemo(() => getGrainDataUrl(), []);
   const dark = Boolean(t.isDark);
   const glassBg = dark ? "rgba(11, 11, 11, 0.38)" : "rgba(255, 255, 255, 0.48)";
@@ -306,7 +348,7 @@ function GrainCard({ sub, t, displayName }: CardProps) {
 
   return (
     <div
-      className="cv grain story"
+      className={`cv grain ratio-${f.id}`}
       style={{
         backgroundColor: t.bg,
         backgroundImage: t.gradient,
@@ -357,7 +399,11 @@ function GrainCard({ sub, t, displayName }: CardProps) {
             </div>
           )}
 
-          <FitText className="display nm grain-persona" size={name ? "42px" : "46px"} lines={2}>
+          <FitText
+            className="display nm grain-persona"
+            size={isSquare ? (name ? "28px" : "33px") : isFeed ? (name ? "33px" : "38px") : name ? "42px" : "46px"}
+            lines={2}
+          >
             {d.identity.persona}
           </FitText>
 
@@ -365,13 +411,15 @@ function GrainCard({ sub, t, displayName }: CardProps) {
             <span className="label grain-chip" style={{ background: t.fg, color: t.bg }}>
               {d.identity.dynamic}
             </span>
-            <span className="label grain-chip ghost" style={{ borderColor: glassBorder, background: glassBg }}>
-              {subSticker}
-            </span>
+            {!isSquare && (
+              <span className="label grain-chip ghost" style={{ borderColor: glassBorder, background: glassBg }}>
+                {subSticker}
+              </span>
+            )}
           </div>
         </div>
 
-        <p className="grain-roast">{d.identity.roast}</p>
+        {!isSquare && <p className="grain-roast">{d.identity.roast}</p>}
 
         <div className="grow" />
 
@@ -380,7 +428,7 @@ function GrainCard({ sub, t, displayName }: CardProps) {
             <div
               key={m.label}
               className="grain-stat"
-              style={idx > 0 ? { borderTopColor: glassBorder } : undefined}
+              style={idx > 0 ? { borderColor: glassBorder } : undefined}
             >
               <b className="display">{m.big}</b>
               <span className="label">{m.label}</span>
@@ -509,6 +557,8 @@ type SavedCardImage = {
   dataUrl: string;
   fileName: string;
   shareText: string;
+  outW: number;
+  outH: number;
 };
 
 function ImageSaveSheet({
@@ -524,6 +574,7 @@ function ImageSaveSheet({
 }) {
   const [fullClean, setFullClean] = useState(false);
   const [hint, setHint] = useState("");
+  const [copiedUrl, setCopiedUrl] = useState(false);
   const closeRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -545,7 +596,7 @@ function ImageSaveSheet({
       await navigator.share({ files: [file], text: image.shareText });
     } catch (e) {
       if ((e as Error)?.name !== "AbortError") {
-        setHint("Press and hold the card above, then tap Save photo.");
+        setHint("Use Clean screenshot view below or open in Chrome/Safari.");
       }
     }
   };
@@ -559,9 +610,17 @@ function ImageSaveSheet({
       document.body.appendChild(a);
       a.click();
       a.remove();
-      setHint("Download started. If nothing saved, press & hold the image above.");
+      setHint("Download triggered.");
     } catch {
       setHint("Press and hold the card above, then tap Save photo.");
+    }
+  };
+
+  const handleCopyLink = async () => {
+    const ok = await copyTextSafe(window.location.href);
+    if (ok) {
+      setCopiedUrl(true);
+      window.setTimeout(() => setCopiedUrl(false), 2600);
     }
   };
 
@@ -596,7 +655,9 @@ function ImageSaveSheet({
       <div className="iss-sheet">
         <div className="iss-head">
           <div>
-            <div className="label iss-eyebrow">1080 × 1920 PNG ready</div>
+            <div className="label iss-eyebrow">
+              {image.outW} × {image.outH} PNG ready
+            </div>
             <h3 className="display iss-title">Save your card.</h3>
           </div>
           <button ref={closeRef} type="button" className="dcs-close" onClick={onClose} aria-label="Close">
@@ -609,8 +670,17 @@ function ImageSaveSheet({
         </div>
 
         <p className="iss-guide">
-          <strong>Press &amp; hold the image above</strong> and tap <strong>Save image / Save photo</strong>.
-          {iab.isInApp ? ` (${iab.appName}'s in-app browser blocks automatic downloads.)` : ""}
+          {iab.isInApp ? (
+            <>
+              <strong>{iab.appName}&apos;s built-in browser blocks file downloads.</strong> Use{" "}
+              <strong>Clean screenshot view</strong> below, or open in{" "}
+              <strong>{iab.platform === "ios" ? "Safari" : "Chrome"}</strong> to download the raw PNG.
+            </>
+          ) : (
+            <>
+              <strong>Press &amp; hold the image above</strong> and tap <strong>Save image / Save photo</strong>.
+            </>
+          )}
         </p>
 
         {hint && (
@@ -620,23 +690,42 @@ function ImageSaveSheet({
         )}
 
         <div className="iss-acts">
-          {canShare && (
-            <button type="button" className="btn lime iss-primary" onClick={handleNativeShare}>
-              Share / Save to Photos <Arrow dir="up" size={16} />
-            </button>
-          )}
-          <div className="iss-row">
-            <button type="button" className="btn ghost iss-sec" onClick={() => setFullClean(true)}>
-              Clean screenshot view
-            </button>
-            <button type="button" className="btn ghost iss-sec" onClick={handleDirectDownload}>
-              Direct download
-            </button>
-          </div>
-          {iab.chromeIntentUrl && (
-            <a className="iss-chrome label" href={iab.chromeIntentUrl}>
-              Or open in Chrome for 1-tap downloads ↗
-            </a>
+          {iab.isInApp ? (
+            <>
+              <button type="button" className="btn lime iss-primary" onClick={() => setFullClean(true)}>
+                Clean screenshot view
+              </button>
+              {canShare && (
+                <button type="button" className="btn ghost iss-sec" onClick={handleNativeShare}>
+                  Share / Save to Photos <Arrow dir="up" size={15} />
+                </button>
+              )}
+              {iab.chromeIntentUrl ? (
+                <a className="btn ghost iss-sec" href={iab.chromeIntentUrl}>
+                  Open in Chrome to download ↗
+                </a>
+              ) : (
+                <button type="button" className="btn ghost iss-sec" onClick={handleCopyLink}>
+                  {copiedUrl ? "Link copied! Paste in Safari" : "Copy link for Safari"}
+                </button>
+              )}
+            </>
+          ) : (
+            <>
+              {canShare && (
+                <button type="button" className="btn lime iss-primary" onClick={handleNativeShare}>
+                  Share / Save to Photos <Arrow dir="up" size={16} />
+                </button>
+              )}
+              <div className="iss-row">
+                <button type="button" className="btn ghost iss-sec" onClick={() => setFullClean(true)}>
+                  Clean screenshot view
+                </button>
+                <button type="button" className="btn ghost iss-sec" onClick={handleDirectDownload}>
+                  Download PNG
+                </button>
+              </div>
+            </>
           )}
         </div>
       </div>
@@ -805,6 +894,7 @@ export function CardStudio({
 }) {
   const [style, setStyle] = useState(0);
   const [theme, setTheme] = useState(0);
+  const [formatIdx, setFormatIdx] = useState(0);
   const [busy, setBusy] = useState<"" | "share" | "save">("");
   const [msg, setMsg] = useState("");
   const [viewerOpen, setViewerOpen] = useState(false);
@@ -824,7 +914,7 @@ export function CardStudio({
   const wheelLock = useRef(0);
   const prevDeltasRef = useRef<{ styleId: string; deltas: number[] }>({ styleId: "", deltas: [] });
 
-  const format = STORY_FORMAT;
+  const format = CARD_FORMATS[formatIdx] ?? CARD_FORMATS[0];
   const st = STYLES[style % STYLES.length];
   const nThemes = st.themes.length;
   const activeThemeIdx = ((theme % nThemes) + nThemes) % nThemes;
@@ -852,8 +942,10 @@ export function CardStudio({
       const w = el.clientWidth;
       const h = el.clientHeight;
       if (!w || !h) return;
-      const cardH = Math.min((w - RAIL_ROOM * 2) * (format.h / format.w), h * 0.76);
-      setCardBox({ w: cardH * (format.w / format.h), h: cardH });
+      const maxH = h * 0.76;
+      const maxW = Math.max(160, w - RAIL_ROOM * 2);
+      const cardW = Math.min(maxW, maxH * (format.w / format.h));
+      setCardBox({ w: cardW, h: cardW * (format.h / format.w) });
     };
     measure();
     const ro = new ResizeObserver(measure);
@@ -886,7 +978,7 @@ export function CardStudio({
 
   useEffect(() => {
     setLastExported(null);
-  }, [style, activeThemeIdx, effectiveDisplayName]);
+  }, [style, activeThemeIdx, formatIdx, effectiveDisplayName]);
 
   const stepTheme = (dir: 1 | -1) => {
     setTheme((prev) => ((prev + dir) % nThemes + nThemes) % nThemes);
@@ -913,7 +1005,8 @@ export function CardStudio({
     );
   };
 
-  const fileName = `ai-wrapped-${sub.data.year}-${sub.detected_chatbot}-${st.id}.png`;
+  const ratioTag = format.ratio.replace(":", "x");
+  const fileName = `ai-wrapped-${sub.data.year}-${sub.detected_chatbot}-${st.id}-${ratioTag}.png`;
   const shareText = `My AI Wrapped ${sub.data.year}: ${sub.data.identity.persona}`;
   const activeCardEl = () =>
     (compact ? strip.current?.querySelector<HTMLElement>(".cdeck-item.is-active .cv-root") : ref.current) ?? null;
@@ -925,11 +1018,18 @@ export function CardStudio({
     try {
       const blob = await renderPng(el);
       const dataUrl = await blobToDataUrl(blob);
-      const artifact: SavedCardImage = { blob, dataUrl, fileName, shareText };
+      const artifact: SavedCardImage = {
+        blob,
+        dataUrl,
+        fileName,
+        shareText,
+        outW: format.outW,
+        outH: format.outH,
+      };
       setLastExported(artifact);
 
       if (iab.isInApp) {
-        setMsg("Card ready! Press & hold to save.");
+        setMsg("Card ready! Screenshot or open in Chrome.");
         return { ok: true, openPreview: () => setSavedImage(artifact) };
       }
 
@@ -942,10 +1042,10 @@ export function CardStudio({
         a.click();
         a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 4000);
-        setMsg("Saved! Ready to post.");
+        setMsg(`Saved ${format.ratio} PNG! Ready to post.`);
         return { ok: true };
       } catch {
-        setMsg("Card ready! Press & hold to save.");
+        setMsg("Card ready! Open preview to save.");
         return { ok: true, openPreview: () => setSavedImage(artifact) };
       }
     } catch {
@@ -963,7 +1063,14 @@ export function CardStudio({
     try {
       const blob = await renderPng(el);
       const dataUrl = await blobToDataUrl(blob);
-      const artifact: SavedCardImage = { blob, dataUrl, fileName, shareText };
+      const artifact: SavedCardImage = {
+        blob,
+        dataUrl,
+        fileName,
+        shareText,
+        outW: format.outW,
+        outH: format.outH,
+      };
       setLastExported(artifact);
 
       if (iab.isInApp) {
@@ -1207,6 +1314,9 @@ export function CardStudio({
           <DownloadConsentSheet
             sub={sub}
             mode={sheetMode}
+            formats={CARD_FORMATS}
+            formatIdx={formatIdx}
+            onSelectFormat={setFormatIdx}
             displayName={nameInput}
             hideName={hideName}
             onChangeName={handleNameChange}
@@ -1289,21 +1399,37 @@ export function CardStudio({
             </button>
           ))}
         </div>
-        <div className="swatches" role="radiogroup" aria-label="Card colours">
-          {st.themes.map((t, i) => (
+        <div className="seg" role="radiogroup" aria-label="Image aspect ratio">
+          {CARD_FORMATS.map((f, i) => (
             <button
-              key={t.name}
+              key={f.id}
+              type="button"
               role="radio"
-              aria-checked={i === activeThemeIdx}
-              aria-label={t.name}
-              title={t.name}
-              className={i === activeThemeIdx ? "on" : ""}
-              onClick={() => setTheme(i)}
-              style={{ background: swatch(t) }}
-            />
+              aria-checked={i === formatIdx}
+              className={i === formatIdx ? "on" : ""}
+              onClick={() => setFormatIdx(i)}
+            >
+              {f.ratio}
+            </button>
           ))}
-          <span className="label tname">{th.name}</span>
         </div>
+      </div>
+      <div className="swatches" role="radiogroup" aria-label="Card colours">
+        {st.themes.map((t, i) => (
+          <button
+            key={t.name}
+            role="radio"
+            aria-checked={i === activeThemeIdx}
+            aria-label={t.name}
+            title={t.name}
+            className={i === activeThemeIdx ? "on" : ""}
+            onClick={() => setTheme(i)}
+            style={{ background: swatch(t) }}
+          />
+        ))}
+        <span className="label tname">
+          {th.name} · {format.outW}×{format.outH}
+        </span>
       </div>
       <div className="card-name-bar">
         <input
@@ -1347,6 +1473,9 @@ export function CardStudio({
         <DownloadConsentSheet
           sub={sub}
           mode={sheetMode}
+          formats={CARD_FORMATS}
+          formatIdx={formatIdx}
+          onSelectFormat={setFormatIdx}
           displayName={nameInput}
           hideName={hideName}
           onChangeName={handleNameChange}

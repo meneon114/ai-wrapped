@@ -41,7 +41,12 @@ export default function App() {
       location.hash = "#/";
       return null;
     }
-    return <Story key={saved.id} sub={saved} initialSlide={storyMatch[1] ?? null} onUpdateSub={setSaved} />;
+    return (
+      <>
+        <InAppBrowserBanner />
+        <Story key={saved.id} sub={saved} initialSlide={storyMatch[1] ?? null} onUpdateSub={setSaved} />
+      </>
+    );
   }
 
   let page = <Landing saved={saved} onUnwrap={onUnwrap} />;
