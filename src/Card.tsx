@@ -9,7 +9,7 @@ import "swiper/css/virtual";
 import { fgFor, getBrandTheme } from "./brands";
 import { calibrateWrapped } from "./calibrate";
 import { DownloadConsentSheet } from "./DownloadConsentSheet";
-import { updateCurrentDisplayName } from "./research";
+import { downloadTextFile, updateCurrentDisplayName } from "./research";
 import {
   CADENCE_LABEL,
   CURRENT_YEAR,
@@ -23,8 +23,10 @@ import {
   fmt,
   isKnown,
   pickTopCardMetrics,
+  type DonationReceipt,
   type SubmissionRecord,
 } from "./schema";
+import { formatReceiptsTxt, withdrawItems } from "./telemetry";
 import { Arrow, CloseIcon, FitText, GROW } from "./ui";
 
 export type Format = { id: "story"; label: string; w: number; h: number };
@@ -448,6 +450,7 @@ export function CardStudio({
   const [nameInput, setNameInput] = useState(() => displayNameOrNull(sub.data) ?? "");
   const [hideName, setHideName] = useState(false);
   const [sheetMode, setSheetMode] = useState<"save" | "share" | null>(null);
+  const [lastReceipt, setLastReceipt] = useState<DonationReceipt | null>(null);
   const ref = useRef<HTMLDivElement>(null);
   const strip = useRef<HTMLDivElement>(null);
   const sw = useRef<SwiperT | null>(null);
@@ -516,9 +519,33 @@ export function CardStudio({
 
   useEffect(() => {
     if (!msg) return;
-    const t = setTimeout(() => setMsg(""), 2600);
+    const t = setTimeout(() => {
+      setMsg("");
+      setLastReceipt(null);
+    }, lastReceipt ? 7000 : 2600);
     return () => clearTimeout(t);
-  }, [msg]);
+  }, [msg, lastReceipt]);
+
+  const handleDonated = (receipt: DonationReceipt) => {
+    setLastReceipt(receipt);
+    setMsg("Saved! Thanks for helping research.");
+  };
+
+  const handleQuickUndo = async () => {
+    if (!lastReceipt) return;
+    await withdrawItems([lastReceipt]);
+    setLastReceipt(null);
+    setMsg("Donation undone.");
+  };
+
+  const handleQuickReceipt = () => {
+    if (!lastReceipt) return;
+    downloadTextFile(
+      `ai-wrapped-${CURRENT_YEAR}-receipt-${lastReceipt.id.slice(0, 8)}.txt`,
+      formatReceiptsTxt([lastReceipt]),
+      "text/plain;charset=utf-8",
+    );
+  };
 
   const fileName = `ai-wrapped-${sub.data.year}-${sub.detected_chatbot}-${st.id}.png`;
   const activeCardEl = () =>
@@ -644,11 +671,22 @@ export function CardStudio({
               onChangeName={handleNameChange}
               onToggleHideName={setHideName}
               onExecuteExport={sheetMode === "share" ? executeShare : executeSave}
+              onDonated={handleDonated}
               onClose={() => setSheetMode(null)}
             />
           )}
-          <div className="smsg" role="status">
-            {msg}
+          <div className={`smsg${lastReceipt ? " interactive" : ""}`} role="status">
+            {msg && <span>{msg}</span>}
+            {lastReceipt && (
+              <span className="smsg-acts">
+                <button type="button" onClick={handleQuickUndo}>
+                  Undo
+                </button>
+                <button type="button" onClick={handleQuickReceipt}>
+                  Receipt
+                </button>
+              </span>
+            )}
           </div>
         </div>
         <div className="rail" data-no-nav>
@@ -770,8 +808,18 @@ export function CardStudio({
         </button>
         {extra}
       </div>
-      <div className="smsg" role="status">
-        {msg}
+      <div className={`smsg${lastReceipt ? " interactive" : ""}`} role="status">
+        {msg && <span>{msg}</span>}
+        {lastReceipt && (
+          <span className="smsg-acts">
+            <button type="button" onClick={handleQuickUndo}>
+              Undo
+            </button>
+            <button type="button" onClick={handleQuickReceipt}>
+              Receipt
+            </button>
+          </span>
+        )}
       </div>
       {sheetMode && (
         <DownloadConsentSheet
@@ -782,6 +830,7 @@ export function CardStudio({
           onChangeName={handleNameChange}
           onToggleHideName={setHideName}
           onExecuteExport={sheetMode === "share" ? executeShare : executeSave}
+          onDonated={handleDonated}
           onClose={() => setSheetMode(null)}
         />
       )}

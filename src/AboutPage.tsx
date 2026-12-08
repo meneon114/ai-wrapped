@@ -39,9 +39,9 @@ export function AboutPage() {
           <section className="about-card accent-lime">
             <h2 className="display">Voluntary, transparent independent research.</h2>
             <p>
-              When you save your card, you can tap <b>Donate anonymous stats (18+) &amp; Download PNG</b> to contribute
-              strictly de-identified behavioral statistics to an independent research paper on how people use AI (
-              <b>{STUDY_META.ethicsBasis}</b>), or tap <b>Just download PNG</b> with zero upload. Your display name,
+              When you save your card, you can tap <b>Download &amp; help research*</b> to contribute strictly
+              de-identified behavioral statistics to an independent research paper on how people use AI (
+              <b>{STUDY_META.ethicsBasis}</b>), or tap <b>Download only</b> with zero upload. Your display name,
               roasts, chat quotes, and leak report are physically stripped before anything is sent. Our local sanitizer
               redacts emails, handles, API keys, query URLs, phone numbers, and ID digits, and if you also opt into
               sharing topic labels or repeated prompt patterns, you review and edit every line before sending.

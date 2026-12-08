@@ -1,11 +1,30 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Logo } from "./Landing";
-import { CURRENT_YEAR } from "./schema";
-import { STUDY_META } from "./telemetry";
+import { CURRENT_YEAR, type SubmissionRecord } from "./schema";
+import { STUDY_META, buildDonationPayload } from "./telemetry";
 import { Arrow } from "./ui";
 
-export function TermsPage() {
+export function TermsPage({ sub }: { sub?: SubmissionRecord | null }) {
   const [lang, setLang] = useState<"en" | "bn">("en");
+  const [showJson, setShowJson] = useState(false);
+  const [previewJson, setPreviewJson] = useState("");
+
+  useEffect(() => {
+    if (!showJson || !sub) return;
+    let cancelled = false;
+    void buildDonationPayload({
+      data: sub.data,
+      consentTier: 1,
+      linkMultiAi: false,
+      withdrawalTokenHash: "<sha256-of-your-local-delete-code>",
+      editTokenHash: "<sha256-of-7-day-edit-token>",
+    }).then((payload) => {
+      if (!cancelled) setPreviewJson(JSON.stringify(payload, null, 2));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [showJson, sub]);
 
   return (
     <div className="page about-page">
@@ -161,6 +180,26 @@ export function TermsPage() {
               </p>
             </section>
           </div>
+        )}
+
+        {sub && (
+          <section className="about-card" style={{ marginTop: 20 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
+              <div>
+                <h2 className="display" style={{ margin: 0 }}>
+                  Inspect exact JSON payload
+                </h2>
+                <p style={{ marginTop: 6, opacity: 0.78 }}>
+                  Verify for yourself that your display name, roasts, leak report, and chat quotes are stripped before
+                  anything is ever sent.
+                </p>
+              </div>
+              <button type="button" className="btn ghost small-btn" onClick={() => setShowJson((v) => !v)}>
+                {showJson ? "Hide JSON" : "View exact JSON"}
+              </button>
+            </div>
+            {showJson && <pre className="dcs-json-pre" style={{ marginTop: 14, maxHeight: 320 }}>{previewJson || "Loading..."}</pre>}
+          </section>
         )}
 
         <div style={{ marginTop: 32, display: "flex", flexWrap: "wrap", gap: 12 }}>

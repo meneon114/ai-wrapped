@@ -50,7 +50,7 @@ export default function App() {
     return <AboutPage />;
   }
   if (hash === "#/terms") {
-    return <TermsPage />;
+    return <TermsPage sub={saved} />;
   }
   if (hash === "#/withdraw") {
     return <WithdrawPage />;
