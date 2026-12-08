@@ -64,8 +64,7 @@ function Intro({ sub, brand }: { sub: SubmissionRecord; brand: BrandTheme }) {
         <img className="ibg-img" src={brand.introBgImage} alt="" />
       </div>
 
-      <div className="grow" />
-      <div className="ihead">
+      <div className="ihead" style={{ marginTop: 22 }}>
         <div
           className="ai-emblem"
           style={
@@ -791,7 +790,7 @@ function ErasSlide({ sub }: { sub: SubmissionRecord }) {
 
 /* --------------------------------------- 10 Your Toxic 4-Step Prompt Loop */
 
-function ToxicLoopSlide({ steps, c }: { steps: string[]; c: Ctx }) {
+function ToxicLoopSlide({ steps }: { steps: string[] }) {
   const on = useReveal(1450);
   return (
     <>
@@ -806,14 +805,6 @@ function ToxicLoopSlide({ steps, c }: { steps: string[]; c: Ctx }) {
         <R i={1} className="loop-slide-inner">
           <ToxicLoopDiagram steps={steps} compact active={on} />
         </R>
-      </div>
-      <div className={`loop-slide-foot${on ? " on" : ""}`} data-no-nav>
-        <R i={2} className="label" style={{ color: C.lime, opacity: 0.92 }}>
-          DRAG OR TAP ANY CARD
-        </R>
-        <button type="button" className="loop-next-pill label" onClick={c.next}>
-          Next <Arrow size={13} />
-        </button>
       </div>
     </>
   );
@@ -1733,8 +1724,7 @@ export function buildSlides(sub: SubmissionRecord, onUpdateSub?: (next: Submissi
       id: "toxic-loop",
       bg: C.cobalt,
       duration: Infinity,
-      noNextBtn: true,
-      render: (c) => <ToxicLoopSlide steps={d.manners.toxic_loop} c={c} />,
+      render: () => <ToxicLoopSlide steps={d.manners.toxic_loop} />,
     });
   }
 

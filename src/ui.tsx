@@ -597,10 +597,19 @@ export function ToxicLoopDiagram({
                 <span className="loop-step-pill label">
                   STEP 0{idx + 1} / 0{count}
                 </span>
-                <span className="loop-card-dir label" aria-hidden>
-                  {isFront && <i className={`loop-live-dot${effectivePaused ? " paused" : ""}`} />}
-                  {tagFor(idx)}
-                </span>
+                {isFront ? (
+                  <span className="loop-prog" aria-hidden>
+                    <i
+                      key={tick}
+                      className={`loop-prog-fill${effectivePaused || !run ? " paused" : ""}`}
+                      style={{ animationDuration: `${LOOP_STEP_MS}ms` }}
+                    />
+                  </span>
+                ) : (
+                  <span className="loop-card-dir label" aria-hidden>
+                    {tagFor(idx)}
+                  </span>
+                )}
               </div>
               <div className="loop-card-copy display">{text}</div>
             </button>
