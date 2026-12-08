@@ -1035,15 +1035,32 @@ img, video { display: block; max-width: 100%; }
 .btn.big2 { font-size: 17px; min-height: 60px; padding: 0 24px; }
 .lhero .hint { margin-top: 16px; opacity: 0.6; font-size: 11px; }
 button.fan { position: relative; height: 470px; width: 100%; display: block; border: 0; background: none; padding: 0; color: inherit; text-align: left; }
-.mini { position: absolute; left: 50%; top: 50%; width: 210px; height: 373px; margin: -186px 0 0 -105px; border-radius: 22px; padding: 40px 18px 20px; display: flex; flex-direction: column; justify-content: flex-start; gap: 8px; box-shadow: 0 0 0 2px var(--ink), 8px 8px 0 var(--ink); transition: transform 0.5s var(--ease); }
-.mini .bars { position: absolute; top: 12px; left: 12px; right: 12px; display: flex; gap: 3px; }
-.mini .bars i { flex: 1; height: 2px; border-radius: 2px; background: currentColor; opacity: 0.35; }
-.mini .bars i:first-child { opacity: 1; }
-.mini .v { font-size: 46px; overflow-wrap: anywhere; }
-.mini:not(.m3) > :not(.bars) { max-width: 48%; }
-.mini:not(.m3) .v { font-size: 32px; white-space: nowrap; }
-.mini:not(.m3) .s { display: none; }
-.mini .s { font-size: 14px; opacity: 0.9; }
+.mini {
+  --fan-scale: 0.5834;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 210px;
+  height: 373px;
+  margin: -186px 0 0 -105px;
+  border-radius: 22px;
+  padding: 0;
+  overflow: hidden;
+  contain: strict;
+  background: var(--ink);
+  box-shadow: 0 0 0 2px var(--ink), 8px 8px 0 var(--ink);
+  transition: transform 0.5s var(--ease);
+}
+.mini-card-scale {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 360px;
+  height: 640px;
+  transform: scale(var(--fan-scale));
+  transform-origin: top left;
+  pointer-events: none;
+}
 .mini.m0 { transform: translate(-172px, 18px) rotate(-12deg); }
 .mini.m1 { transform: translate(-58px, -6px) rotate(-4deg); }
 .mini.m2 { transform: translate(58px, 4px) rotate(4deg); }
@@ -1289,10 +1306,7 @@ button.fan { position: relative; height: 470px; width: 100%; display: block; bor
 @media (max-width: 1120px) and (min-width: 861px) {
   .lhero { gap: 28px; }
   button.fan { overflow: visible; }
-  .mini { width: 176px; height: 312px; margin: -156px 0 0 -88px; padding: 34px 15px 16px; }
-  .mini .v { font-size: 38px; }
-  .mini:not(.m3) > :not(.bars) { max-width: 40%; }
-  .mini:not(.m3) .v { font-size: 20px; }
+  .mini { --fan-scale: 0.4889; width: 176px; height: 313px; margin: -156px 0 0 -88px; border-radius: 19px; }
   .mini.m0 { transform: translate(-114px, 16px) rotate(-10deg); }
   .mini.m1 { transform: translate(-38px, -5px) rotate(-4deg); }
   .mini.m2 { transform: translate(38px, 3px) rotate(4deg); }
@@ -1305,8 +1319,7 @@ button.fan { position: relative; height: 470px; width: 100%; display: block; bor
   .heat { gap: 2px; }
   .lhero { grid-template-columns: minmax(0, 1fr); min-height: auto; padding-top: 8px; padding-bottom: 32px; gap: 8px; }
   button.fan { order: -1; height: 320px; margin: 0 -16px 18px; width: calc(100% + 32px); overflow: hidden; }
-  .mini { width: 136px; height: 244px; margin: -122px 0 0 -68px; padding: 28px 12px 14px; border-radius: 18px; }
-  .mini .v { font-size: 28px; } .mini:not(.m3) > :not(.bars) { max-width: 39%; } .mini:not(.m3) .v { font-size: 17px; } .mini .s { font-size: 11px; } .mini .label { font-size: 8.5px; letter-spacing: 0.04em; }
+  .mini { --fan-scale: 0.3778; width: 136px; height: 242px; margin: -121px 0 0 -68px; border-radius: 16px; }
   .mini.m0 { transform: translate(-88px, 12px) rotate(-9deg); }
   .mini.m1 { transform: translate(-30px, -4px) rotate(-3deg); }
   .mini.m2 { transform: translate(30px, 2px) rotate(3deg); }
@@ -1317,8 +1330,7 @@ button.fan { position: relative; height: 470px; width: 100%; display: block; bor
   .lhero .lead { font-size: 17px; }
   .btn.big, .btn.big2 { width: 100%; }
   .studio-section { padding-bottom: 48px; }
-  .unwrap-grid { grid-template-columns: 1fr; gap: 22px; }
-  .step-card { height: auto; padding: 20px; }
+  .step-card { padding: 20px; }
   .rv-grid { grid-template-columns: 1fr; }
   .lstats { grid-template-columns: 1fr; gap: 14px; padding-top: 10px; padding-bottom: 44px; }
   .lstats > div { flex-direction: row; align-items: baseline; gap: 12px; }

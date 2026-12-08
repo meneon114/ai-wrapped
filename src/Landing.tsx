@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { STORY_FORMAT, ShareCard } from "./Card";
 import { copyTextSafe } from "./inAppBrowser";
-import { parseWrappedJson, peekMetaFromRaw, sanitizeDisplayName } from "./parser";
+import { normalizeWrappedObject, parseWrappedJson, peekMetaFromRaw, sanitizeDisplayName } from "./parser";
 import { MEMORY_REMINDER_PROMPT, REPAIR_PROMPT, WRAPPED_PROMPT } from "./prompt";
 import { recordSubmission } from "./research";
-import { CURRENT_YEAR, type SubmissionRecord, type WrappedPayload } from "./schema";
+import { CURRENT_YEAR, SCHEMA_VERSION, type ChatbotId, type SubmissionRecord, type WrappedPayload } from "./schema";
 import { RECEIPTS_CHANGED_EVENT, loadReceipts, pingFunnelMilestone } from "./telemetry";
 import { Arrow, CheckIcon, CopyIcon } from "./ui";
 
@@ -51,6 +52,167 @@ const HABIT_TAGS = [
   "SORRY MY BAD",
   "ONE MORE QUESTION",
   "WHY DOES THIS BREAK",
+];
+
+type HeroCardSpec = {
+  id: string;
+  style: number;
+  theme: number;
+  displayName: string;
+  sub: SubmissionRecord;
+};
+
+function makeHeroCard(opts: {
+  id: string;
+  style: number;
+  theme: number;
+  chatbot_id: ChatbotId;
+  chatbot_name: string;
+  displayName: string;
+  persona: string;
+  dynamic: string;
+  roast: string;
+  emoji: string;
+  cadence: string;
+  session_depth: string;
+  peak_time: string;
+  recent_chats_seen: number;
+  avg_user_prompts_per_chat: number;
+  politeness_score: number;
+  observed_swear_hits: number;
+}): HeroCardSpec {
+  const { data } = normalizeWrappedObject({
+    schema_version: SCHEMA_VERSION,
+    year: CURRENT_YEAR,
+    local_profile: { display_name: opts.displayName },
+    meta: {
+      chatbot_id: opts.chatbot_id,
+      chatbot_name: opts.chatbot_name,
+      plan_tier: "paid",
+      model_family: "other",
+      history_access: true,
+      coverage: "full_year",
+      retrieval_method: "full_search_tools",
+      earliest_month_seen: 1,
+      latest_month_seen: 12,
+    },
+    usage: {
+      recent_chats_seen: opts.recent_chats_seen,
+      recent_window_days: 14,
+      avg_user_prompts_per_chat: opts.avg_user_prompts_per_chat,
+      cadence: opts.cadence,
+      session_depth: opts.session_depth,
+      peak_time: opts.peak_time,
+      monthly_intensity: [5, 6, 7, 7, 8, 7, 8, 9, 9, 10, 10, 9],
+      busiest_month: 11,
+      busiest_reason: "Late-year shipping sprint.",
+    },
+    manners: {
+      politeness_score: opts.politeness_score,
+      swearing_detected: opts.observed_swear_hits > 0,
+      swearing_level: opts.observed_swear_hits > 6 ? "spicy" : opts.observed_swear_hits > 0 ? "mild" : "none",
+      observed_swear_hits: opts.observed_swear_hits,
+    },
+    identity: {
+      persona: opts.persona,
+      dynamic: opts.dynamic,
+      roast: opts.roast,
+      emoji: opts.emoji,
+      awards: [],
+    },
+  });
+  return {
+    id: opts.id,
+    style: opts.style,
+    theme: opts.theme,
+    displayName: opts.displayName,
+    sub: {
+      id: opts.id,
+      submitted_at: `${CURRENT_YEAR}-12-08T12:00:00.000Z`,
+      detected_chatbot: opts.chatbot_id,
+      plan_tier: "paid",
+      data,
+    },
+  };
+}
+
+const HERO_SHOWCASE_CARDS: HeroCardSpec[] = [
+  makeHeroCard({
+    id: "hero-bento-ink",
+    style: 2, // Bento / Festival on ink
+    theme: 0,
+    chatbot_id: "claude",
+    chatbot_name: "Claude",
+    displayName: "Maya",
+    persona: "2AM Stack-Trace Poet",
+    dynamic: "Code Partner",
+    roast: "Asks for one small refactor, rewrites the whole architecture before sunrise.",
+    emoji: "🧠",
+    cadence: "multiple_daily",
+    session_depth: "deep_dive",
+    peak_time: "late_night",
+    recent_chats_seen: 30,
+    avg_user_prompts_per_chat: 12,
+    politeness_score: 76,
+    observed_swear_hits: 3,
+  }),
+  makeHeroCard({
+    id: "hero-grain-ocean",
+    style: 1, // Grain / Ocean acid
+    theme: 1,
+    chatbot_id: "gemini",
+    chatbot_name: "Gemini",
+    displayName: "Sam",
+    persona: "Tab-Hoarding Strategist",
+    dynamic: "Thinking Partner",
+    roast: "Starts every pitch with quick question and leaves forty messages later.",
+    emoji: "⚡",
+    cadence: "daily",
+    session_depth: "deep_dive",
+    peak_time: "evening",
+    recent_chats_seen: 19,
+    avg_user_prompts_per_chat: 11,
+    politeness_score: 82,
+    observed_swear_hits: 0,
+  }),
+  makeHeroCard({
+    id: "hero-poster-lime",
+    style: 0, // Poster / Lime
+    theme: 0,
+    chatbot_id: "chatgpt",
+    chatbot_name: "ChatGPT",
+    displayName: "Alex",
+    persona: "Polite Bug Interrogator",
+    dynamic: "Senior Reviewer",
+    roast: "Says please before every prompt, then demands a full rewrite in two words.",
+    emoji: "🤖",
+    cadence: "multiple_daily",
+    session_depth: "marathon",
+    peak_time: "afternoon",
+    recent_chats_seen: 38,
+    avg_user_prompts_per_chat: 16,
+    politeness_score: 88,
+    observed_swear_hits: 2,
+  }),
+  makeHeroCard({
+    id: "hero-grain-coral",
+    style: 1, // Grain / Coral noir
+    theme: 2,
+    chatbot_id: "chatgpt",
+    chatbot_name: "ChatGPT",
+    displayName: "Zara",
+    persona: "Pixel-Perfect Prosecutor",
+    dynamic: "Creative Director",
+    roast: "Shipping three projects at once and still spotting a 2px margin shift at 2 AM.",
+    emoji: "🔥",
+    cadence: "multiple_daily",
+    session_depth: "marathon",
+    peak_time: "chaotic_2am",
+    recent_chats_seen: 42,
+    avg_user_prompts_per_chat: 17,
+    politeness_score: 64,
+    observed_swear_hits: 7,
+  }),
 ];
 
 export function Landing({
@@ -170,13 +332,6 @@ export function Landing({
     onUnwrap(rec);
   };
 
-  const cards = [
-    { bg: "var(--cobalt)", fg: "var(--paper)", k: "Awards", v: "3", s: "nobody voted, your chats decided" },
-    { bg: "var(--tangerine)", fg: "var(--ink)", k: "Swears", v: "14", s: "and zero apologies" },
-    { bg: "var(--ink)", fg: "var(--lime)", k: "Peak hour", v: "2AM", s: "when the real questions hit" },
-    { bg: "var(--pink)", fg: "var(--ink)", k: "Prompts", v: "1.9k", s: "and counting" },
-  ];
-
   return (
     <div className="page landing">
       <a href="#unwrap" className="skip-link label">
@@ -225,17 +380,17 @@ export function Landing({
         </div>
 
         <button type="button" className="fan" onClick={scrollToStudio} aria-label="Start your 2026 AI Wrapped">
-          {cards.map((c, i) => (
-            <div key={c.k} className={`mini m${i}`} style={{ background: c.bg, color: c.fg }}>
-              <div className="bars">
-                <i />
-                <i />
-                <i />
-                <i />
+          {HERO_SHOWCASE_CARDS.map((card, i) => (
+            <div key={card.id} className={`mini m${i}`} aria-hidden>
+              <div className="mini-card-scale">
+                <ShareCard
+                  sub={card.sub}
+                  style={card.style}
+                  theme={card.theme}
+                  format={STORY_FORMAT}
+                  displayName={card.displayName}
+                />
               </div>
-              <div className="label">{c.k}</div>
-              <div className="display v">{c.v}</div>
-              <div className="body s">{c.s}</div>
             </div>
           ))}
           <span className="play" aria-hidden>
@@ -272,14 +427,6 @@ export function Landing({
                         <CopyIcon /> Copy {CURRENT_YEAR} prompt
                       </>
                     )}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn ghost"
-                    onClick={() => setShowPrompt((v) => !v)}
-                    aria-expanded={showPrompt}
-                  >
-                    {showPrompt ? "Hide prompt" : "View prompt"}
                   </button>
                 </div>
                 {showPrompt && (
