@@ -4,6 +4,6 @@
     "jsx": "react-jsx",
     "jsxImportSource": "react"
   },
-  "include": [".astro/types.d.ts", "src", "functions"],
+  "include": [".astro/types.d.ts", "src", "functions", "worker"],
   "exclude": ["dist"]
 }

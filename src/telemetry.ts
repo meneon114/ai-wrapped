@@ -29,8 +29,8 @@ export const STUDY_META = {
     ((import.meta.env.PUBLIC_ETHICS_BASIS as string | undefined) ??
       (import.meta.env.PUBLIC_ERC_PROTOCOL as string | undefined) ??
       "").trim() || "Independent Minimal-Risk Study (Belmont & Menlo Report Compliant)",
-  piName: ((import.meta.env.PUBLIC_PI_NAME as string | undefined) ?? "").trim() || "Independent Researcher (AI Wrapped 2026)",
-  contactEmail: ((import.meta.env.PUBLIC_CONTACT_EMAIL as string | undefined) ?? "").trim() || "contact@aiwrapped.me",
+  piName: ((import.meta.env.PUBLIC_PI_NAME as string | undefined) ?? "").trim() || "Md. Rijun Islam Neon",
+  contactEmail: ((import.meta.env.PUBLIC_CONTACT_EMAIL as string | undefined) ?? "").trim() || "meneon911@gmail.com",
   withdrawalCutoff: ((import.meta.env.PUBLIC_WITHDRAWAL_CUTOFF as string | undefined) ?? "").trim() || "February 15, 2027",
   isLive: RESEARCH_ENABLED,
   apiBase: API_BASE,

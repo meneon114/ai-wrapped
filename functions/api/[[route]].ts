@@ -407,6 +407,61 @@ export async function onRequest(context: PagesContext): Promise<Response> {
     });
   }
 
+  if (method === "GET" && path === "/health") {
+    const check = await env.DB.prepare("SELECT 1 AS ok").first<{ ok: number }>();
+    return jsonResp(
+      { ok: check?.ok === 1, service: "ai-wrapped-2026", db: "eu-d1", date_utc: new Date().toISOString().slice(0, 10) },
+      200,
+      cors,
+    );
+  }
+
+  /* ------------------------- 7b. GET /api/admin/stats ------------------------- */
+  if (method === "GET" && path === "/admin/stats") {
+    if (!env.ADMIN_EXPORT_KEY) {
+      return jsonResp({ error: "Admin stats not configured." }, 503, cors);
+    }
+    const authHeader = request.headers.get("Authorization") ?? "";
+    const bearer = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
+    if (!bearer) return jsonResp({ error: "Unauthorized." }, 401, cors);
+    const [gotHash, expectedHash] = await Promise.all([sha256Hex(bearer), sha256Hex(env.ADMIN_EXPORT_KEY)]);
+    if (!timingSafeEqualHex(gotHash, expectedHash)) {
+      return jsonResp({ error: "Forbidden." }, 403, cors);
+    }
+
+    const [totals, byBot, byCountry, funnel, audits, withdrawals] = await Promise.all([
+      env.DB.prepare(
+        "SELECT COUNT(*) AS total, SUM(CASE WHEN is_research_eligible = 1 THEN 1 ELSE 0 END) AS eligible FROM submissions",
+      ).first<{ total: number; eligible: number }>(),
+      env.DB.prepare("SELECT chatbot_id, COUNT(*) AS n FROM submissions GROUP BY chatbot_id ORDER BY n DESC").all(),
+      env.DB.prepare(
+        "SELECT COALESCE(country_code, 'UNKNOWN') AS country_code, COUNT(*) AS n FROM submissions GROUP BY country_code ORDER BY n DESC LIMIT 20",
+      ).all(),
+      env.DB.prepare(
+        "SELECT event_name, SUM(count) AS total FROM daily_funnel_counters GROUP BY event_name ORDER BY total DESC",
+      ).all(),
+      env.DB.prepare("SELECT COUNT(*) AS n FROM ground_truth_audits").first<{ n: number }>(),
+      env.DB.prepare("SELECT COUNT(*) AS events, COALESCE(SUM(rows_deleted), 0) AS rows_deleted FROM withdrawal_ledger").first<{
+        events: number;
+        rows_deleted: number;
+      }>(),
+    ]);
+
+    return jsonResp(
+      {
+        submissions_total: totals?.total ?? 0,
+        submissions_eligible: totals?.eligible ?? 0,
+        audits_total: audits?.n ?? 0,
+        withdrawals: withdrawals ?? { events: 0, rows_deleted: 0 },
+        by_bot: byBot.results ?? [],
+        by_country: byCountry.results ?? [],
+        funnel_totals: funnel.results ?? [],
+      },
+      200,
+      cors,
+    );
+  }
+
   /* --------------------------- 1. POST /api/metrics/ping --------------------------- */
   if (method === "POST" && path === "/metrics/ping") {
     if (env.ENABLE_FUNNEL_PING === "0") {

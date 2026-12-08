@@ -37,9 +37,38 @@ jobs:
           PUBLIC_PI_NAME: ${{ vars.PUBLIC_PI_NAME }}
           PUBLIC_CONTACT_EMAIL: ${{ vars.PUBLIC_CONTACT_EMAIL }}
           PUBLIC_WITHDRAWAL_CUTOFF: ${{ vars.PUBLIC_WITHDRAWAL_CUTOFF }}
+          PUBLIC_CF_ANALYTICS_TOKEN: ${{ vars.PUBLIC_CF_ANALYTICS_TOKEN }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
+
+  build-cf-pages:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      - run: npm run build
+        env:
+          BASE_PATH: /
+          SITE_URL: https://ai-wrapped-2026.pages.dev
+          PUBLIC_RESEARCH_ENABLED: "true"
+          PUBLIC_RESEARCH_API_BASE: /api
+          PUBLIC_ETHICS_BASIS: ${{ vars.PUBLIC_ETHICS_BASIS }}
+          PUBLIC_TURNSTILE_SITE_KEY: ${{ vars.PUBLIC_TURNSTILE_SITE_KEY }}
+          PUBLIC_PI_NAME: ${{ vars.PUBLIC_PI_NAME }}
+          PUBLIC_CONTACT_EMAIL: ${{ vars.PUBLIC_CONTACT_EMAIL }}
+          PUBLIC_WITHDRAWAL_CUTOFF: ${{ vars.PUBLIC_WITHDRAWAL_CUTOFF }}
+          PUBLIC_CF_ANALYTICS_TOKEN: 8af92b4db3df4df08ec5d9f5f3dc79f6
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cf-pages-dist
+          path: dist
+          retention-days: 7
 
   deploy:
     needs: build
