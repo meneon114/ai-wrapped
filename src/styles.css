@@ -1318,13 +1318,13 @@ button.fan { position: relative; height: 470px; width: 100%; display: block; bor
   .nav .logo small { display: none; }
   .heat { gap: 2px; }
   .lhero { grid-template-columns: minmax(0, 1fr); min-height: auto; padding-top: 8px; padding-bottom: 32px; gap: 8px; }
-  button.fan { order: -1; height: 320px; margin: 0 -16px 18px; width: calc(100% + 32px); overflow: hidden; }
-  .mini { --fan-scale: 0.3778; width: 136px; height: 242px; margin: -121px 0 0 -68px; border-radius: 16px; }
+  button.fan { order: -1; height: 336px; margin: 0 -16px 10px; width: calc(100% + 32px); overflow-x: clip; overflow-y: visible; }
+  .mini { --fan-scale: 0.3778; width: 136px; height: 242px; margin: -129px 0 0 -68px; border-radius: 16px; }
   .mini.m0 { transform: translate(-88px, 12px) rotate(-9deg); }
   .mini.m1 { transform: translate(-30px, -4px) rotate(-3deg); }
   .mini.m2 { transform: translate(30px, 2px) rotate(3deg); }
   .mini.m3 { transform: translate(88px, 14px) rotate(9deg); }
-  .fan .play { width: auto; height: 56px; bottom: 8px; border-radius: 999px; padding: 0 22px 0 26px; display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+  .fan .play { width: auto; height: 56px; bottom: 20px; border-radius: 999px; padding: 0 22px 0 26px; display: flex; align-items: center; gap: 10px; white-space: nowrap; }
   .fan .playlab { display: inline; font-family: var(--display); font-weight: 800; font-stretch: 105%; font-size: 19px; }
   .lhero h1 { font-size: clamp(44px, 13vw, 80px); margin-top: 10px; }
   .lhero .lead { font-size: 17px; }
