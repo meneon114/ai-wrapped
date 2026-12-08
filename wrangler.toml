@@ -1,0 +1,20 @@
+# Cloudflare Pages + EU D1 configuration for AI Wrapped 2026
+# 1. Create EU D1 database ONCE (jurisdiction is immutable at creation time!):
+#      npx wrangler d1 create ai-wrapped-research --jurisdiction=eu
+# 2. Paste the returned database_id below and run:
+#      npx wrangler d1 execute ai-wrapped-research --remote --file=db/schema.sql
+# 3. Set secrets in Cloudflare Pages dashboard (Settings -> Environment Variables):
+#      ADMIN_EXPORT_KEY       (random 32+ byte secret)
+#      RATE_LIMIT_PEPPER      (random 32+ byte secret, rotated periodically)
+#      TURNSTILE_SECRET_KEY   (optional Cloudflare Turnstile secret key)
+#      ENABLE_FUNNEL_PING     ("1" to enable post-landing milestones, "0" instant kill-switch)
+# 4. Keep Worker invocation IP logging disabled in Cloudflare dashboard.
+
+name = "ai-wrapped-2026"
+compatibility_date = "2026-01-15"
+pages_build_output_dir = "dist"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "ai-wrapped-research"
+database_id = "REPLACE_WITH_EU_D1_DATABASE_ID"

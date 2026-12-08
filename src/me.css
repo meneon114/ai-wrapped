@@ -113,6 +113,7 @@
 .me-months { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 5px; height: 220px; padding-top: 20px; }
 .me-months .col { display: flex; flex-direction: column; align-items: stretch; gap: 6px; min-width: 0; }
 .me-months .n { position: absolute; left: -4px; right: -4px; margin-bottom: 5px; font-family: var(--mono); font-size: 11px; font-weight: 700; line-height: 1; text-align: center; }
+.me-months .n.proj { opacity: 0.62; }
 .me-months .track { position: relative; flex: 1; display: flex; align-items: flex-end; border-bottom: 2px solid var(--paper); }
 .me-months .track i { display: block; width: 100%; min-height: 0; background: var(--paper); border-radius: 6px 6px 0 0; transform-origin: bottom; }
 .me-months .track i.top { background: var(--lime); }
@@ -149,12 +150,70 @@
 .me-hid .v { font-size: min(104px, 28cqw); line-height: 0.9; margin: 10px 0 8px; letter-spacing: -0.06em; position: relative; display: inline-block; }
 .me-hid .s { text-wrap: pretty; font-size: 14px; line-height: 1.3; max-width: 18ch; }
 
-.me-vs { display: grid; grid-template-columns: 1fr 1fr; }
-.me-vs .side { padding: 4px 14px 4px 0; min-width: 0; container-type: inline-size; }
-.me-vs .side.opp { padding: 4px 0 4px 16px; border-left: 2px solid var(--rule); }
-.me-vs .pct { font-size: min(34px, 9cqw); line-height: 1.06; letter-spacing: -0.03em; margin-top: 12px; }
-.me-vs .twin .pct { color: var(--cobalt); }
-.me-vs .opp .pct { color: #c84500; }
+/* Neo-brutalist stamp pill & upgraded MePage cards (replacing text-wall rows) */
+.me-stamp { display: inline-flex; align-items: center; border-radius: 999px; padding: 4px 10px; font-size: 10px; letter-spacing: 0.08em; width: fit-content; }
+.me-stamp.ink { background: var(--ink); color: var(--paper); }
+.me-stamp.ink-lime { background: var(--ink); color: var(--lime); }
+.me-stamp.lime { background: var(--lime); color: var(--ink); }
+.me-stamp.pink { background: var(--pink); color: var(--ink); }
+
+.me-era-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+.me-era-card { border: 2.5px solid var(--ink); border-radius: 18px; padding: 15px 16px; box-shadow: 5px 5px 0 var(--ink); display: grid; gap: 7px; align-content: start; }
+.me-era-card.e0 { background: var(--lime); color: var(--ink); }
+.me-era-card.e1 { background: var(--pink); color: var(--ink); }
+.me-era-card.e2 { background: var(--ink); color: var(--paper); box-shadow: 5px 5px 0 var(--lime); }
+.me-era-card.e2 .label { color: var(--lime); }
+.me-era-card .body { font-size: 18px; line-height: 1.24; }
+
+.me-empire-card { background: var(--ink); color: var(--paper); border: 2.5px solid var(--ink); border-radius: 22px; padding: 22px 24px; box-shadow: 7px 7px 0 var(--lime); display: grid; gap: 10px; }
+.me-empire-topic { font-size: clamp(24px, 4.5vw, 34px); line-height: 1.05; }
+.me-empire-why { margin: 0; font-size: 15.5px; line-height: 1.45; opacity: 0.88; }
+
+.me-grave-panel { position: relative; overflow: hidden; background: #0f1326; color: var(--paper); border: 2.5px solid var(--ink); border-radius: 22px; padding: 18px 18px 28px; box-shadow: 6px 6px 0 var(--ink); display: grid; gap: 14px; }
+.me-grave-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; position: relative; z-index: 2; }
+.me-graves { position: relative; z-index: 2; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; align-items: end; }
+.me-grave-stone { background: #efece4; color: var(--ink); border: 2.5px solid var(--ink); border-radius: 36px 36px 6px 6px; padding: 16px 14px 12px; box-shadow: 4px 4px 0 var(--ink); display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; }
+.me-grave-rip { font-size: 9.5px; opacity: 0.6; letter-spacing: 0.14em; }
+.me-grave-txt { font-size: 15px; line-height: 1.24; }
+.me-grave-yr { font-size: 9.5px; opacity: 0.52; }
+.me-grave-turf { position: absolute; left: 0; right: 0; bottom: 0; height: 22px; background: var(--green); border-top: 2.5px solid var(--ink); z-index: 1; }
+
+.me-flags-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.me-flag-card { border: 2.5px solid var(--ink); border-radius: 18px; padding: 15px 16px; box-shadow: 5px 5px 0 var(--ink); display: grid; gap: 9px; align-content: start; color: var(--ink); }
+.me-flag-card.red { background: var(--pink); }
+.me-flag-card.green { background: var(--green); }
+.me-flag-card .body { font-size: 16.5px; line-height: 1.28; }
+
+.me-split-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
+.me-split-card { border: 2.5px solid var(--ink); border-radius: 20px; padding: 18px 20px; display: grid; gap: 10px; align-content: start; }
+.me-split-card.day { background: #fff; color: var(--ink); box-shadow: 6px 6px 0 var(--ink); }
+.me-split-card.night { background: var(--ink); color: var(--paper); box-shadow: 6px 6px 0 var(--lime); }
+.me-split-txt { font-size: clamp(20px, 3.6vw, 26px); line-height: 1.12; }
+
+.me-loop-stage { background: var(--cobalt); color: var(--paper); border: 2.5px solid var(--ink); border-radius: 22px; padding: 20px; box-shadow: 6px 6px 0 var(--ink); display: grid; gap: 16px; }
+.me-loop-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.me-loop-hint { opacity: 0.82; font-size: 10.5px; }
+
+.me-leak-panel { background: #fff; color: var(--ink); border: 2.5px solid var(--ink); border-radius: 22px; padding: 20px; box-shadow: 6px 6px 0 var(--ink); display: grid; gap: 16px; }
+.me-leak-top { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
+.me-leak-score { font-size: clamp(32px, 6vw, 44px); line-height: 0.9; }
+.me-leak-meter { display: grid; grid-template-columns: repeat(10, 18px); gap: 5px; margin-top: 8px; }
+.me-leak-meter i { height: 11px; border-radius: 3px; background: rgba(11, 11, 11, 0.14); border: 1.5px solid var(--ink); }
+.me-leak-meter i.hit { background: var(--pink); }
+.me-leak-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.me-leak-card { border: 2.5px solid var(--ink); border-radius: 18px; padding: 16px; box-shadow: 4px 4px 0 var(--ink); display: grid; gap: 10px; align-content: start; }
+.me-leak-card.dark { background: var(--ink); color: var(--paper); }
+.me-leak-card.light { background: var(--lime); color: var(--ink); }
+.me-leak-txt { font-size: 16.5px; line-height: 1.3; }
+
+.me-ooc-block { display: grid; gap: 12px; }
+.me-ooc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.me-ooc-card { background: #fff; color: var(--ink); border: 2.5px solid var(--ink); border-radius: 16px; padding: 14px 16px; box-shadow: 4px 4px 0 var(--ink); }
+.me-ooc-card .body { font-size: 15.5px; line-height: 1.34; }
+@media (max-width: 480px) {
+  .me-leak-meter { grid-template-columns: repeat(10, minmax(0, 1fr)); max-width: 220px; }
+  .me-loop-stage { padding: 14px; }
+}
 
 .me-bangers { list-style: none; margin: 0; padding: 0; display: grid; gap: 28px; }
 .me-bangers li { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 10px; align-items: start; min-width: 0; }

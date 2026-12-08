@@ -7,6 +7,7 @@ import { Logo } from "./Landing";
 import { nav } from "./research";
 import {
   CADENCE_LABEL,
+  COLLABORATION_LABEL,
   COVERAGE_LABEL,
   DEPENDENCY_LABEL,
   DEPTH_LABEL,
@@ -17,8 +18,10 @@ import {
   PROMPT_STYLE_LABEL,
   PUSHBACK_LABEL,
   SWEAR_LEVEL_LABEL,
+  VERIFICATION_LABEL,
   activeSpanLabel,
   chatbotLabel,
+  displayNameOrNull,
   fmt,
   isKnown,
   isRealEra,
@@ -27,7 +30,7 @@ import {
   titleize,
   type SubmissionRecord,
 } from "./schema";
-import { Arrow, CountUp, FitText, PromptBubble } from "./ui";
+import { Arrow, CountUp, FitText, PromptBubble, ToxicLoopDiagram } from "./ui";
 import "./me.css";
 
 const EASE = [0.16, 1, 0.3, 1] as const;
@@ -133,7 +136,13 @@ function useChapterProgress(
   }, [sections, dashes, id]);
 }
 
-export function MePage({ sub }: { sub: SubmissionRecord | null }) {
+export function MePage({
+  sub,
+  onUpdateSub,
+}: {
+  sub: SubmissionRecord | null;
+  onUpdateSub?: (next: SubmissionRecord) => void;
+}) {
   const sections = useRef<(HTMLElement | null)[]>([]);
   const dashes = useRef<(HTMLElement | null)[]>([]);
   const cardRef = useRef<HTMLDivElement>(null);
@@ -168,6 +177,7 @@ export function MePage({ sub }: { sub: SubmissionRecord | null }) {
   }
 
   const d = sub.data;
+  const userName = displayNameOrNull(d);
   const brand = getBrandTheme(sub.detected_chatbot);
   const BotLogo = brand.Logo;
   const botAvBg = brand.id === "chatgpt" ? "#0B0B0B" : "#FFFFFF";
@@ -234,12 +244,12 @@ export function MePage({ sub }: { sub: SubmissionRecord | null }) {
   const mannersCells: { k: string; v: ReactNode; s: string; small?: boolean }[] = [];
   if (stats.estSwears !== null && stats.estSwears > 0) {
     mannersCells.push({
-      k: "Swears",
+      k: "Swears remembered",
       v: <Num to={stats.estSwears} />,
       s: m.top_swear_word ? `go-to: "${m.top_swear_word}"` : SWEAR_LEVEL_LABEL[m.swearing_level],
     });
   } else if (stats.estSwears === 0 && stats.canClaimZeroSwears) {
-    mannersCells.push({ k: "Swears found", v: "0", s: "zero curse words spotted" });
+    mannersCells.push({ k: "Swears remembered", v: "0", s: "zero curse words spotted" });
   }
   mannersCells.push({
     k: "If AI rebels",
@@ -269,8 +279,10 @@ export function MePage({ sub }: { sub: SubmissionRecord | null }) {
 
   const habitRows: { k: string; v: string }[] = [];
   if (PROMPT_STYLE_LABEL[r.prompt_style]) habitRows.push({ k: "Prompt style", v: PROMPT_STYLE_LABEL[r.prompt_style] });
-  if (DEPENDENCY_LABEL[r.dependency_style]) habitRows.push({ k: "Collaboration", v: DEPENDENCY_LABEL[r.dependency_style] });
-  if (PUSHBACK_LABEL[r.pushback_level]) habitRows.push({ k: "Fact-checking", v: PUSHBACK_LABEL[r.pushback_level] });
+  const collabLabel = COLLABORATION_LABEL[r.collaboration_mode] || DEPENDENCY_LABEL[r.dependency_style];
+  if (collabLabel) habitRows.push({ k: "Collaboration", v: collabLabel });
+  const verifyLabel = VERIFICATION_LABEL[r.verification_habit] || PUSHBACK_LABEL[r.pushback_level];
+  if (verifyLabel) habitRows.push({ k: "Fact-checking", v: verifyLabel });
   if (LITERACY_LABEL[r.ai_literacy]) habitRows.push({ k: "AI level", v: LITERACY_LABEL[r.ai_literacy] });
 
   const stickerSub = isKnown(v.peak_time)
@@ -434,44 +446,60 @@ export function MePage({ sub }: { sub: SubmissionRecord | null }) {
           >
             {stats.hasMetrics && (
               <>
-                <motion.div className="me-months" role="img" aria-label={`Monthly intensity across ${d.year}`} {...chart}>
-                  {bars.map((bar, i) => (
-                    <div className="col" key={MONTHS[i]}>
-                      <div className="track">
-                        <motion.i
-                          custom={i}
-                          variants={growY}
-                          className={`${i === topM && bar.value > 0 ? "top" : ""}${bar.projected ? " proj" : ""}`}
-                          style={{ height: bar.value > 0 ? `${Math.max(14, (bar.value / maxM) * 100)}%` : "0%" }}
-                        />
-                        {bar.value > 0 && !bar.projected && (
-                          <motion.span className="n" custom={i} variants={fadeN} style={{ bottom: `${(bar.value / maxM) * 100}%` }}>
-                            {bar.value}
-                          </motion.span>
-                        )}
+                <motion.div className="me-months" role="img" aria-label={`Chats per month in ${d.year}`} {...chart}>
+                  {bars.map((bar, i) => {
+                    const pct = bar.value > 0 ? Math.max(14, (bar.value / maxM) * 100) : 0;
+                    return (
+                      <div className="col" key={MONTHS[i]}>
+                        <div className="track">
+                          <motion.i
+                            custom={i}
+                            variants={growY}
+                            className={`${i === topM && bar.value > 0 ? "top" : ""}${bar.projected ? " proj" : ""}`}
+                            style={{ height: bar.value > 0 ? `${pct}%` : "0%" }}
+                          />
+                          {bar.value > 0 && (
+                            <motion.span
+                              className={`n num${bar.projected ? " proj" : ""}`}
+                              custom={i}
+                              variants={fadeN}
+                              style={{ bottom: `${pct}%` }}
+                            >
+                              {bar.value >= 1000 ? `${(bar.value / 1000).toFixed(1)}k` : bar.value}
+                            </motion.span>
+                          )}
+                        </div>
+                        <span className="m label" style={{ opacity: bar.value > 0 ? (bar.projected ? 0.58 : 1) : 0.35 }}>
+                          {MONTHS[i][0]}
+                        </span>
                       </div>
-                      <span className="m label" style={{ opacity: bar.value > 0 ? (bar.projected ? 0.58 : 1) : 0.35 }}>
-                        {MONTHS[i][0]}
-                      </span>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </motion.div>
-                {stats.hasProjectedMonths && (
-                  <div className="label" style={{ opacity: 0.78 }}>
-                    Solid: observed · Hatched: projected 2026 pace
-                  </div>
-                )}
+                <div className="label" style={{ opacity: 0.82 }}>
+                  {stats.hasProjectedMonths
+                    ? "Chats per month · Solid: observed · Hatched: projected 2026 pace"
+                    : `Chats per month across ${d.year}`}
+                </div>
               </>
             )}
 
-            <div className="me-rows">
-              {v.busiest_reason && (
+            {v.busiest_reason && (
+              <div className="me-rows">
                 <Row stack k="Why it peaked" v={v.busiest_month ? MONTHS_LONG[v.busiest_month - 1] : "Year-round"} s={v.busiest_reason} />
-              )}
-              {realEras.map((e) => (
-                <Row key={e.k} stack k={e.k} v={e.v} />
-              ))}
-            </div>
+              </div>
+            )}
+
+            {realEras.length > 0 && (
+              <motion.div className="me-era-cards" {...rise}>
+                {realEras.map((e, idx) => (
+                  <div key={e.k} className={`me-era-card e${idx}`}>
+                    <span className="label">{e.k}</span>
+                    <div className="body">{e.v}</div>
+                  </div>
+                ))}
+              </motion.div>
+            )}
           </Band>
 
           {/* 04 · Job Description, Roman Empire & Graveyard */}
@@ -497,20 +525,32 @@ export function MePage({ sub }: { sub: SubmissionRecord | null }) {
             </motion.div>
 
             {(d.topics.roman_empire || d.topics.weirdest_rabbit_hole) && (
-              <div className="me-rows">
-                <Row
-                  stack
-                  k={`Your ${d.year} Roman Empire`}
-                  v={d.topics.roman_empire?.topic || d.topics.weirdest_rabbit_hole}
-                  s={d.topics.roman_empire?.why || undefined}
-                />
-              </div>
+              <motion.div className="me-empire-card" {...rise}>
+                <span className="me-stamp lime label">Your {d.year} Roman Empire</span>
+                <div className="display me-empire-topic">
+                  {d.topics.roman_empire?.topic || d.topics.weirdest_rabbit_hole}
+                </div>
+                {d.topics.roman_empire?.why && <p className="me-empire-why">{d.topics.roman_empire.why}</p>}
+              </motion.div>
             )}
 
             {d.topics.graveyard.length > 0 && (
-              <div className="me-rows">
-                <Row stack k="Unfinished ideas graveyard" v={d.topics.graveyard.join(" · ")} />
-              </div>
+              <motion.div className="me-grave-panel" {...rise}>
+                <div className="me-grave-head">
+                  <span className="label">Unfinished ideas graveyard</span>
+                  <span className="label" style={{ opacity: 0.65 }}>{d.year}</span>
+                </div>
+                <div className="me-graves">
+                  {d.topics.graveyard.map((idea) => (
+                    <div key={idea} className="me-grave-stone">
+                      <span className="label me-grave-rip">R.I.P.</span>
+                      <div className="body me-grave-txt">{idea}</div>
+                      <span className="label me-grave-yr">{d.year}</span>
+                    </div>
+                  ))}
+                </div>
+                <div className="me-grave-turf" aria-hidden />
+              </motion.div>
             )}
           </Band>
 
@@ -542,10 +582,20 @@ export function MePage({ sub }: { sub: SubmissionRecord | null }) {
             )}
 
             {(m.red_flags.length > 0 || m.green_flags.length > 0) && (
-              <div className="me-rows two">
-                {m.red_flags.length > 0 && <Row stack k="Red flags" v={m.red_flags.join(" / ")} />}
-                {m.green_flags.length > 0 && <Row stack k="Green flags" v={m.green_flags.join(" / ")} />}
-              </div>
+              <motion.div className="me-flags-grid" {...rise}>
+                {m.red_flags.map((flag) => (
+                  <div key={`r-${flag}`} className="me-flag-card red">
+                    <span className="me-stamp ink label">Red flag</span>
+                    <div className="body">{flag}</div>
+                  </div>
+                ))}
+                {m.green_flags.map((flag) => (
+                  <div key={`g-${flag}`} className="me-flag-card green">
+                    <span className="me-stamp ink-lime label">Green flag</span>
+                    <div className="body">{flag}</div>
+                  </div>
+                ))}
+              </motion.div>
             )}
 
             {m.pet_peeves.length > 0 && (
@@ -570,42 +620,69 @@ export function MePage({ sub }: { sub: SubmissionRecord | null }) {
             refCb={reg(5)}
           >
             {split && (
-              <motion.div className="me-vs" {...rise}>
-                <div className="side twin">
-                  <div className="label">2 PM you</div>
-                  <div className="display pct">{split.daytime}</div>
+              <motion.div className="me-split-grid" {...rise}>
+                <div className="me-split-card day">
+                  <span className="me-stamp ink label">2 PM you</span>
+                  <div className="display me-split-txt">{split.daytime}</div>
                 </div>
-                <div className="side opp">
-                  <div className="label">2 AM you</div>
-                  <div className="display pct">{split.midnight}</div>
+                <div className="me-split-card night">
+                  <span className="me-stamp lime label">2 AM you</span>
+                  <div className="display me-split-txt">{split.midnight}</div>
                 </div>
               </motion.div>
             )}
 
-            {m.toxic_loop.length > 0 && (
-              <div className="me-rows">
-                <Row stack k="Your toxic prompt loop" v={m.toxic_loop.join(" -> ")} />
-              </div>
+            {m.toxic_loop.length >= 2 && (
+              <motion.div className="me-loop-stage" {...rise}>
+                <div className="me-loop-head">
+                  <span className="me-stamp lime label">Your toxic prompt loop</span>
+                  <span className="label me-loop-hint">On repeat all year</span>
+                </div>
+                <ToxicLoopDiagram steps={m.toxic_loop} />
+              </motion.div>
             )}
 
             {d.leak_report && (
-              <div className="me-rows two">
-                <Row
-                  stack
-                  k={`Leak cringe score (${d.leak_report.cringe_score}/10)`}
-                  v={d.leak_report.hardest_to_explain || "Nothing too incriminating"}
-                  s="hardest to explain"
-                />
-                {d.leak_report.makes_you_look_smart && (
-                  <Row stack k="Saves your reputation" v={d.leak_report.makes_you_look_smart} s="makes you look smart" />
-                )}
-              </div>
+              <motion.div className="me-leak-panel" {...rise}>
+                <div className="me-leak-top">
+                  <div>
+                    <div className="label">If your chat history leaked</div>
+                    <div className="me-leak-meter" aria-hidden>
+                      {Array.from({ length: 10 }, (_, idx) => (
+                        <i key={idx} className={idx < d.leak_report!.cringe_score ? "hit" : ""} />
+                      ))}
+                    </div>
+                  </div>
+                  <div className="display num me-leak-score">{d.leak_report.cringe_score}/10</div>
+                </div>
+                <div className="me-leak-grid">
+                  {d.leak_report.hardest_to_explain && (
+                    <div className="me-leak-card dark">
+                      <span className="me-stamp pink label">Hardest to explain</span>
+                      <div className="body me-leak-txt">{d.leak_report.hardest_to_explain}</div>
+                    </div>
+                  )}
+                  {d.leak_report.makes_you_look_smart && (
+                    <div className="me-leak-card light">
+                      <span className="me-stamp ink label">Saves your reputation</span>
+                      <div className="body me-leak-txt">{d.leak_report.makes_you_look_smart}</div>
+                    </div>
+                  )}
+                </div>
+              </motion.div>
             )}
 
             {d.out_of_context.length > 0 && (
-              <div className="me-rows">
-                <Row stack k="Out of context" v={d.out_of_context.map((q) => `"${q}"`).join(" · ")} />
-              </div>
+              <motion.div className="me-ooc-block" {...rise}>
+                <div className="label">Out of context</div>
+                <div className="me-ooc-grid">
+                  {d.out_of_context.map((q) => (
+                    <div key={q} className="me-ooc-card">
+                      <div className="body">{q}</div>
+                    </div>
+                  ))}
+                </div>
+              </motion.div>
             )}
 
             {habitRows.length > 0 && (
@@ -663,7 +740,7 @@ export function MePage({ sub }: { sub: SubmissionRecord | null }) {
             <div className="me-in me-outro-in">
               <motion.div className="me-outro-head" {...rise}>
                 <h2 id="me-h-card" className="display">
-                  That was your {d.year},
+                  {userName ? `That was your ${d.year}, ${userName}.` : `That was your ${d.year},`}
                   <FitText size="clamp(36px, 7vw, 76px)" lines={2}>
                     {d.identity.persona}.
                   </FitText>
@@ -678,7 +755,7 @@ export function MePage({ sub }: { sub: SubmissionRecord | null }) {
                 viewport={{ once: true, amount: 0.1 }}
                 transition={{ duration: 0.6 }}
               >
-                <CardStudio sub={sub} />
+                <CardStudio sub={sub} onUpdateSub={onUpdateSub} />
               </motion.div>
               <motion.div className="me-outro-end" {...rise}>
                 <div className="acts">
@@ -687,6 +764,12 @@ export function MePage({ sub }: { sub: SubmissionRecord | null }) {
                   </a>
                   <a className="btn ghost" href="#/">
                     Unwrap another AI
+                  </a>
+                  <a className="btn ghost" href="#/audit">
+                    Verify real logs
+                  </a>
+                  <a className="btn ghost" href="#/withdraw">
+                    Withdraw data
                   </a>
                 </div>
               </motion.div>

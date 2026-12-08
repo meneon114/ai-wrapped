@@ -6,8 +6,16 @@ import { Arrow, SlideIntercept } from "./ui";
 
 const NEXT_AFTER = 3500;
 
-export function Story({ sub, initialSlide }: { sub: SubmissionRecord; initialSlide: string | null }) {
-  const slides = useMemo(() => buildSlides(sub), [sub]);
+export function Story({
+  sub,
+  initialSlide,
+  onUpdateSub,
+}: {
+  sub: SubmissionRecord;
+  initialSlide: string | null;
+  onUpdateSub?: (next: SubmissionRecord) => void;
+}) {
+  const slides = useMemo(() => buildSlides(sub, onUpdateSub), [sub, onUpdateSub]);
   const brand = getBrandTheme(sub.detected_chatbot);
   const [idx, setIdx] = useState(() => Math.max(0, slides.findIndex((x) => x.id === initialSlide)));
   const [prev, setPrev] = useState<number | null>(null);

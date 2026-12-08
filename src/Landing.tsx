@@ -1,5 +1,5 @@
-import { useMemo, useRef, useState } from "react";
-import { parseWrappedJson, peekMetaFromRaw } from "./parser";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { parseWrappedJson, peekMetaFromRaw, sanitizeDisplayName } from "./parser";
 import { REPAIR_PROMPT, WRAPPED_PROMPT } from "./prompt";
 import { recordSubmission } from "./research";
 import {
@@ -8,6 +8,7 @@ import {
   chatbotLabel,
   type SubmissionRecord,
 } from "./schema";
+import { pingFunnelMilestone } from "./telemetry";
 import { Arrow, CheckIcon, CopyIcon } from "./ui";
 
 export function Logo() {
@@ -67,12 +68,20 @@ export function Landing({
   const [copied, setCopied] = useState(false);
   const [showPrompt, setShowPrompt] = useState(false);
   const [rawJson, setRawJson] = useState("");
+  const [nameOverride, setNameOverride] = useState("");
+  const [nameTouched, setNameTouched] = useState(false);
   const [err, setErr] = useState("");
   const [repairCopied, setRepairCopied] = useState(false);
   const [limitedPrompt, setLimitedPrompt] = useState<SubmissionRecord | null>(null);
 
   const detected = useMemo(() => peekMetaFromRaw(rawJson), [rawJson]);
   const hasDetected = detected.chatbot !== null;
+
+  useEffect(() => {
+    if (!nameTouched) {
+      setNameOverride(detected.displayName ?? "");
+    }
+  }, [detected.displayName, nameTouched]);
 
   const scrollToStudio = () => {
     studioRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -82,6 +91,7 @@ export function Landing({
     try {
       await navigator.clipboard.writeText(WRAPPED_PROMPT);
       setCopied(true);
+      pingFunnelMilestone("prompt_copy");
       setTimeout(() => setCopied(false), 2600);
     } catch {
       setShowPrompt(true);
@@ -107,11 +117,18 @@ export function Landing({
       setErr(res.error);
       return;
     }
-    const rec = recordSubmission(res.data);
+    const finalName = nameTouched ? sanitizeDisplayName(nameOverride) : res.data.local_profile.display_name;
+    const finalData = {
+      ...res.data,
+      local_profile: { display_name: finalName },
+    };
+    const rec = recordSubmission(finalData);
     if (res.limitedHistory) {
+      pingFunnelMilestone("unwrap_limited_history", finalData.meta.chatbot_id, finalData.meta.coverage);
       setLimitedPrompt(rec);
       return;
     }
+    pingFunnelMilestone("unwrap_local", finalData.meta.chatbot_id, finalData.meta.coverage);
     onUnwrap(rec);
   };
 
@@ -257,6 +274,25 @@ export function Landing({
               </div>
             )}
 
+            {hasDetected && (
+              <label className="local-name-field">
+                <span className="label" style={{ opacity: 0.72 }}>
+                  Name on your Wrapped (optional, stays local)
+                </span>
+                <input
+                  type="text"
+                  className="local-name-input"
+                  maxLength={22}
+                  placeholder="First name or nickname (leave blank to skip)"
+                  value={nameOverride}
+                  onChange={(e) => {
+                    setNameTouched(true);
+                    setNameOverride(e.target.value);
+                  }}
+                />
+              </label>
+            )}
+
             {err && (
               <div className="err-box" role="alert">
                 <div>{err}</div>
@@ -320,9 +356,12 @@ export function Landing({
       </section>
 
       <footer className="wrap footer footer-flex">
-        <span>AI Wrapped {CURRENT_YEAR}.</span>
+        <span>AI Wrapped {CURRENT_YEAR}. 100% local by default.</span>
         <span className="footer-links">
           <a href="#/about">About</a>
+          <a href="#/terms">Terms &amp; Privacy</a>
+          <a href="#/audit">Verify Logs</a>
+          <a href="#/withdraw">Withdraw Data</a>
           <a href="#/research">Research</a>
         </span>
       </footer>

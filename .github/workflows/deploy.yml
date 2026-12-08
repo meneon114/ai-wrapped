@@ -25,11 +25,19 @@ jobs:
           cache: npm
           cache-dependency-path: package-lock.json
       - run: npm ci
+      - run: npm run typecheck
       - run: npm run build
         env:
           BASE_PATH: /${{ github.event.repository.name }}/
           SITE_URL: https://${{ github.repository_owner }}.github.io
-          PUBLIC_COLLECT_URL: ${{ vars.PUBLIC_COLLECT_URL }}
+          PUBLIC_RESEARCH_ENABLED: ${{ vars.PUBLIC_RESEARCH_ENABLED }}
+          PUBLIC_RESEARCH_API_BASE: ${{ vars.PUBLIC_RESEARCH_API_BASE }}
+          PUBLIC_ERC_PROTOCOL: ${{ vars.PUBLIC_ERC_PROTOCOL }}
+          PUBLIC_TURNSTILE_SITE_KEY: ${{ vars.PUBLIC_TURNSTILE_SITE_KEY }}
+          PUBLIC_PI_NAME: ${{ vars.PUBLIC_PI_NAME }}
+          PUBLIC_ADVISOR_NAME: ${{ vars.PUBLIC_ADVISOR_NAME }}
+          PUBLIC_INSTITUTION: ${{ vars.PUBLIC_INSTITUTION }}
+          PUBLIC_CONTACT_EMAIL: ${{ vars.PUBLIC_CONTACT_EMAIL }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

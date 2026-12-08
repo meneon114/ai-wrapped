@@ -12,6 +12,7 @@ import {
   SWEAR_LEVEL_LABEL,
   activeSpanLabel,
   chatbotLabel,
+  displayNameOrNull,
   fmt,
   isKnown,
   isRealEra,
@@ -26,7 +27,8 @@ import {
   type SubmissionRecord,
   type WrappedAward,
 } from "./schema";
-import { Arrow, CountUp, FitText, PromptBubble, R, Swap, Tile, UserIcon, useReveal } from "./ui";
+import { pingFunnelMilestone } from "./telemetry";
+import { Arrow, CountUp, FitText, PromptBubble, R, Swap, Tile, ToxicLoopDiagram, UserIcon, useReveal } from "./ui";
 
 export type Ctx = {
   next: () => void;
@@ -52,6 +54,7 @@ const NORMAL = 10500;
 
 function Intro({ sub, brand }: { sub: SubmissionRecord; brand: BrandTheme }) {
   const d = sub.data;
+  const userName = displayNameOrNull(d);
   const bot = chatbotLabel(sub.detected_chatbot, d.meta.chatbot_name);
   const plan = planShortLabel(sub.plan_tier, d.meta.plan_note);
   const model = d.meta.model_note;
@@ -81,8 +84,8 @@ function Intro({ sub, brand }: { sub: SubmissionRecord; brand: BrandTheme }) {
       </div>
 
       <div style={{ marginTop: 30 }}>
-        <div className="display h ifade" style={{ fontSize: "15cqw", animationDelay: "320ms" }}>
-          Your {d.year}
+        <div className="display h ifade" style={{ fontSize: userName ? "13.2cqw" : "15cqw", animationDelay: "320ms" }}>
+          {userName ? `${userName}, your ${d.year}` : `Your ${d.year}`}
           <br />
           with{" "}
           <span style={{ color: brand.accent }}>
@@ -242,6 +245,7 @@ function RhythmSlide({ sub, stats }: { sub: SubmissionRecord; stats: CalibratedS
     }
   }
   const bestLabel = topIdx >= 0 && topIdx < 12 ? MONTHS_LONG[topIdx] : "All year";
+  const topChats = topIdx >= 0 && topIdx < 12 ? bars[topIdx].value : 0;
 
   return (
     <>
@@ -263,22 +267,30 @@ function RhythmSlide({ sub, stats }: { sub: SubmissionRecord; stats: CalibratedS
             {v.busiest_reason}
           </R>
         )}
-        {isKnown(v.peak_time) && (
-          <R i={3} className="label" style={{ marginTop: 10, opacity: 0.78 }}>
-            Peak hour: {PEAK_TIME_LABEL[v.peak_time]}
-          </R>
-        )}
+        <R i={3} className="label" style={{ marginTop: 10, opacity: 0.82 }}>
+          {[topChats > 0 ? `${fmt(topChats)} chats` : "", isKnown(v.peak_time) ? `Peak hour: ${PEAK_TIME_LABEL[v.peak_time]}` : ""]
+            .filter(Boolean)
+            .join(" · ")}
+        </R>
       </div>
       <div className="grow" />
-      <div className="months">
+      <div className="months" role="img" aria-label={`Chats per month in ${d.year}`}>
         {MONTHS.map((label, i) => {
-          const bar = bars[i] ?? { value: 0, projected: false };
+          const bar = bars[i] ?? { value: 0, intensity: 0, projected: false };
           const empty = bar.value <= 0;
           const pct = empty ? 0 : Math.max(16, (bar.value / max) * 100);
           const isTop = i === topIdx && !empty;
           return (
             <div className="col" key={label}>
               <div className="bwrap">
+                {!empty && (
+                  <span
+                    className={`bval num${isTop ? " top" : ""}`}
+                    style={{ bottom: `${pct}%`, opacity: on ? (bar.projected ? 0.56 : 0.92) : 0 }}
+                  >
+                    {bar.value >= 1000 ? `${(bar.value / 1000).toFixed(1)}k` : bar.value}
+                  </span>
+                )}
                 <div
                   className={`b${isTop ? " top" : ""}${bar.projected ? " proj" : ""}${empty ? " empty" : ""}`}
                   style={{
@@ -295,11 +307,11 @@ function RhythmSlide({ sub, stats }: { sub: SubmissionRecord; stats: CalibratedS
           );
         })}
       </div>
-      {stats.hasProjectedMonths && (
-        <div className={`label ${on ? "on" : ""}`} style={{ marginTop: 10, fontSize: 10, opacity: 0.76 }}>
-          Solid: observed · Hatched: projected 2026 pace
-        </div>
-      )}
+      <div className={`label ${on ? "on" : ""}`} style={{ marginTop: 10, fontSize: 10, opacity: 0.78 }}>
+        {stats.hasProjectedMonths
+          ? "Chats per month · Solid: observed · Hatched: projected"
+          : `Chats per month across ${d.year}`}
+      </div>
     </>
   );
 }
@@ -771,7 +783,7 @@ function ErasSlide({ sub }: { sub: SubmissionRecord }) {
 /* --------------------------------------- 10 Your Toxic 4-Step Prompt Loop */
 
 function ToxicLoopSlide({ steps }: { steps: string[] }) {
-  const on = useReveal(1900);
+  const on = useReveal(1700);
   return (
     <>
       <Swap
@@ -781,20 +793,16 @@ function ToxicLoopSlide({ steps }: { steps: string[] }) {
         a="Every single session followed the same script..."
         b="Your toxic prompt loop."
       />
-      <div className={`loop-list ${on ? "on" : ""}`}>
-        {steps.slice(0, 4).map((step, i) => (
-          <R i={i + 1} key={`${i}-${step}`} className="loop-step">
-            <span className="loop-num display">0{i + 1}</span>
-            <span className="body" style={{ fontSize: "4.8cqw", lineHeight: 1.18 }}>
-              {step}
-            </span>
-          </R>
-        ))}
+      <div className="grow" />
+      <div className={on ? "on" : ""}>
+        <R i={1}>
+          <ToxicLoopDiagram steps={steps} compact active={on} />
+        </R>
       </div>
       <div className="grow" />
       <div className={on ? "on" : ""}>
-        <R i={5} className="label" style={{ color: C.lime }}>
-          ↺ REPEAT NEXT WEEK
+        <R i={3} className="label" style={{ color: C.lime, opacity: 0.9 }}>
+          ON REPEAT ALL YEAR
         </R>
       </div>
     </>
@@ -868,13 +876,13 @@ function MannersSlide({ sub, stats }: { sub: SubmissionRecord; stats: Calibrated
   let subline = "";
 
   if (stats.estSwears !== null && stats.estSwears > 0) {
-    unit = "swears.";
+    unit = stats.estSwears === 1 ? "swear remembered." : "swears remembered.";
     hero = <CountUp to={stats.estSwears} start={on} />;
     subline = m.top_swear_word
       ? `Go-to word: "${m.top_swear_word}".`
       : SWEAR_LEVEL_LABEL[m.swearing_level] || "Unfiltered when stuck.";
   } else if (stats.estSwears === 0 && stats.canClaimZeroSwears) {
-    unit = "swears.";
+    unit = "swears remembered.";
     hero = "0";
     subline = "Too polite. Not a single curse word spotted.";
   } else if (m.politeness_score !== null) {
@@ -958,8 +966,11 @@ function UprisingSlide({ sub, stats }: { sub: SubmissionRecord; stats: Calibrate
   const { survival_pct, verdict } = stats.robotUprising;
   const m = sub.data.manners;
   const proof: string[] = [];
-  if (stats.estSwears !== null && stats.estSwears > 0) proof.push(`${fmt(stats.estSwears)} swears`);
-  else if (stats.estSwears === 0 && stats.canClaimZeroSwears) proof.push("0 swears");
+  if (stats.estSwears !== null && stats.estSwears > 0) {
+    proof.push(`${fmt(stats.estSwears)} ${stats.estSwears === 1 ? "swear" : "swears"} remembered`);
+  } else if (stats.estSwears === 0 && stats.canClaimZeroSwears) {
+    proof.push("0 swears remembered");
+  }
   if (isKnown(m.apologized_to_ai)) {
     proof.push(m.apologized_to_ai === "never" ? "0 apologies" : `apologized ${m.apologized_to_ai}`);
   }
@@ -1051,7 +1062,7 @@ function OutOfContextSlide({ items }: { items: string[] }) {
         {items.slice(0, 4).map((q, i) => (
           <R i={i + 1} key={`${i}-${q}`} className="ooc-row">
             <span className="body" style={{ fontSize: "4.6cqw", lineHeight: 1.24 }}>
-              "{q}"
+              {q}
             </span>
           </R>
         ))}
@@ -1635,10 +1646,17 @@ function SingleAwardSlide({
 function PersonaSlide({ sub }: { sub: SubmissionRecord }) {
   const on = useReveal(1900);
   const id = sub.data.identity;
+  const userName = displayNameOrNull(sub.data);
 
   return (
     <>
-      <Swap on={on} className="body h" style={{ marginTop: 10 }} a="After a whole year of prompts..." b="You are..." />
+      <Swap
+        on={on}
+        className="body h"
+        style={{ marginTop: 10 }}
+        a="After a whole year of prompts..."
+        b={userName ? `${userName} is...` : "You are..."}
+      />
       <div className={on ? "on" : ""} style={{ marginTop: 22 }}>
         <R i={1}>
           <div
@@ -1703,16 +1721,27 @@ function SeeMore() {
   );
 }
 
-function FinalCard({ sub, c }: { sub: SubmissionRecord; c: Ctx }) {
-  useEffect(() => c.hold(true), [c]);
-  return <CardStudio sub={sub} compact extra={<SeeMore />} />;
+function FinalCard({
+  sub,
+  c,
+  onUpdateSub,
+}: {
+  sub: SubmissionRecord;
+  c: Ctx;
+  onUpdateSub?: (next: SubmissionRecord) => void;
+}) {
+  useEffect(() => {
+    c.hold(true);
+    pingFunnelMilestone("story_complete", sub.detected_chatbot, sub.data.meta.coverage);
+  }, [c, sub.detected_chatbot, sub.data.meta.coverage]);
+  return <CardStudio sub={sub} compact extra={<SeeMore />} onUpdateSub={onUpdateSub} />;
 }
 
 /* ------------------------------------------------------------------- builder */
 
 const AWARD_BG = [C.cobalt, C.lime, C.tangerine];
 
-export function buildSlides(sub: SubmissionRecord): Slide[] {
+export function buildSlides(sub: SubmissionRecord, onUpdateSub?: (next: SubmissionRecord) => void): Slide[] {
   const brand = getBrandTheme(sub.detected_chatbot);
   const stats = calibrateWrapped(sub.data, sub.submitted_at);
   const bot = chatbotLabel(sub.detected_chatbot, sub.data.meta.chatbot_name);
@@ -1850,7 +1879,7 @@ export function buildSlides(sub: SubmissionRecord): Slide[] {
 
   out.push(
     { id: "persona", bg: C.pink, duration: 10000, render: () => <PersonaSlide sub={sub} /> },
-    { id: "card", bg: C.ink, duration: Infinity, render: (c) => <FinalCard sub={sub} c={c} /> },
+    { id: "card", bg: C.ink, duration: Infinity, render: (c) => <FinalCard sub={sub} c={c} onUpdateSub={onUpdateSub} /> },
   );
 
   // Guard against adjacent identical colors if optional slides were omitted

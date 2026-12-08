@@ -1,11 +1,15 @@
 import { useEffect, useState } from "react";
 import { AboutPage } from "./AboutPage";
+import { AuditPage } from "./AuditPage";
 import { Landing } from "./Landing";
 import { MePage } from "./MePage";
 import { ResearchPage } from "./ResearchPage";
 import { loadCurrentWrapped } from "./research";
 import type { SubmissionRecord } from "./schema";
 import { Story } from "./Story";
+import { pruneExpiredEditTokens } from "./telemetry";
+import { TermsPage } from "./TermsPage";
+import { WithdrawPage } from "./WithdrawPage";
 
 function useHash() {
   const [h, setH] = useState(() => (typeof window !== "undefined" ? location.hash : ""));
@@ -21,6 +25,10 @@ export default function App() {
   const [saved, setSaved] = useState<SubmissionRecord | null>(() => loadCurrentWrapped());
   const hash = useHash();
 
+  useEffect(() => {
+    pruneExpiredEditTokens();
+  }, []);
+
   const onUnwrap = (record: SubmissionRecord) => {
     setSaved(record);
     location.hash = "#/story";
@@ -32,14 +40,23 @@ export default function App() {
       location.hash = "#/";
       return null;
     }
-    return <Story key={saved.id} sub={saved} initialSlide={storyMatch[1] ?? null} />;
+    return <Story key={saved.id} sub={saved} initialSlide={storyMatch[1] ?? null} onUpdateSub={setSaved} />;
   }
 
   if (hash === "#/me") {
-    return <MePage sub={saved} />;
+    return <MePage sub={saved} onUpdateSub={setSaved} />;
   }
   if (hash === "#/about") {
     return <AboutPage />;
+  }
+  if (hash === "#/terms") {
+    return <TermsPage />;
+  }
+  if (hash === "#/withdraw") {
+    return <WithdrawPage />;
+  }
+  if (hash === "#/audit") {
+    return <AuditPage sub={saved} />;
   }
   if (hash === "#/research") {
     return <ResearchPage />;

@@ -58,7 +58,28 @@ const SWEAR_RAILS: Record<Exclude<SwearingLevel, "none">, [number, number, numbe
 const UNSEEN_PACE_DAMPENER = 0.75;
 
 const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
-const roundStep = (n: number, step: number) => Math.max(step, Math.round(n / step) * step);
+
+/** Deterministic 32-bit FNV-1a hash returning a stable value in [-1, 1]. */
+function hashSeed(key: string, salt: number): number {
+  let h = (2166136261 ^ salt) >>> 0;
+  for (let i = 0; i < key.length; i++) {
+    h ^= key.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  return ((h % 2001) / 1000) - 1;
+}
+
+/** Avoids artificial-looking multiples of 5/10 while staying deterministic and within bounds. */
+function deRound(n: number, min: number, max: number, key: string, salt: number, threshold = 20): number {
+  const clamped = clamp(Math.round(n), min, max);
+  if (clamped < threshold || clamped % 5 !== 0) return clamped;
+  const offsets = [-3, -2, -1, 1, 2, 3];
+  const idx = Math.abs(Math.round(hashSeed(key, salt) * 1000)) % offsets.length;
+  const candidate = clamped + offsets[idx];
+  if (candidate >= min && candidate <= max && candidate % 5 !== 0) return candidate;
+  const fallback = clamped + 1 <= max ? clamped + 1 : clamped - 1 >= min ? clamped - 1 : clamped;
+  return fallback;
+}
 
 function parseRefMs(referenceDate?: Date | string): number {
   if (referenceDate instanceof Date && Number.isFinite(referenceDate.getTime())) {
@@ -128,6 +149,7 @@ function buildMonthlyBars(
   earliest: number | null,
   refMonth: number,
   effectiveCadence: Cadence,
+  targetChats: number,
 ): { monthlyBars: MonthlyBar[]; hasProjectedMonths: boolean } {
   const raw = data.usage.monthly_intensity;
   const nonZero = raw.filter((v) => v > 0);
@@ -141,17 +163,20 @@ function buildMonthlyBars(
   };
   const avgObserved = nonZero.length > 0 ? nonZero.reduce((a, b) => a + b, 0) / nonZero.length : cadBase[effectiveCadence];
   const baseProj = clamp(avgObserved * UNSEEN_PACE_DAMPENER, 2, 8);
-  const seed = [...(data.identity.persona || "ai")].reduce((a, c) => a + c.charCodeAt(0), 0);
+  const seedKey = `${data.identity.persona}|${data.meta.chatbot_id}|${data.topics.top_topics[0]?.name ?? ""}`;
+  const seed = [...seedKey].reduce((a, c) => a + c.charCodeAt(0), 0);
 
   let hasProjectedMonths = false;
-  const monthlyBars: MonthlyBar[] = Array.from({ length: 12 }, (_, i) => {
+  const weighted = Array.from({ length: 12 }, (_, i) => {
     const monthNum = i + 1;
     const obs = raw[i] ?? 0;
     if (obs > 0) {
-      return { value: obs, projected: false };
+      // Tiny deterministic variance so identical intensity ratings don't all collapse to the same integer
+      const jitter = 1 + hashSeed(seedKey, 30 + i) * 0.06;
+      return { intensity: obs, weight: Math.max(0.2, obs * jitter), projected: false };
     }
     if (monthNum > refMonth) {
-      return { value: 0, projected: false };
+      return { intensity: 0, weight: 0, projected: false };
     }
     const isUnseen =
       data.meta.coverage === "memory_only" ||
@@ -160,12 +185,70 @@ function buildMonthlyBars(
       nonZero.length === 0;
     if (isUnseen) {
       hasProjectedMonths = true;
-      const wave = Math.sin((i + 1) * 1.35 + seed * 0.17) * 0.18 + Math.cos((i + 2) * 0.8) * 0.1;
-      const val = clamp(Math.round(baseProj * (1 + wave)), 1, 9);
-      return { value: val, projected: true };
+      const wave = Math.sin((i + 1) * 1.35 + seed * 0.17) * 0.22 + Math.cos((i + 2) * 0.85) * 0.12;
+      const w = clamp(baseProj * (1 + wave), 1, 9);
+      return { intensity: Math.round(w), weight: w, projected: true };
     }
-    return { value: 0, projected: false };
+    return { intensity: 0, weight: 0, projected: false };
   });
+
+  const activeIndices = weighted.map((w, i) => (w.weight > 0 ? i : -1)).filter((i) => i >= 0);
+  const totalWeight = activeIndices.reduce((acc, i) => acc + weighted[i].weight, 0);
+  const counts = new Array<number>(12).fill(0);
+
+  if (activeIndices.length > 0 && totalWeight > 0 && targetChats > 0) {
+    const exact = activeIndices.map((i) => {
+      const share = (weighted[i].weight / totalWeight) * targetChats;
+      const floorVal = targetChats >= activeIndices.length ? Math.max(1, Math.floor(share)) : Math.floor(share);
+      return { i, floorVal, frac: share - Math.floor(share) };
+    });
+    let sum = 0;
+    for (const item of exact) {
+      counts[item.i] = item.floorVal;
+      sum += item.floorVal;
+    }
+
+    if (sum < targetChats) {
+      const sorted = [...exact].sort((a, b) => b.frac - a.frac);
+      let rem = targetChats - sum;
+      for (let k = 0; rem > 0; k = (k + 1) % sorted.length) {
+        counts[sorted[k].i] += 1;
+        rem -= 1;
+      }
+    } else if (sum > targetChats) {
+      const sorted = [...exact].sort((a, b) => a.frac - b.frac);
+      let extra = sum - targetChats;
+      for (let k = 0; extra > 0 && k < sorted.length * 4; k++) {
+        const idx = sorted[k % sorted.length].i;
+        if (counts[idx] > 1) {
+          counts[idx] -= 1;
+          extra -= 1;
+        }
+      }
+    }
+
+    // Keep the declared busiest month strictly at the top among observed months
+    const peakIdx = data.usage.busiest_month ? data.usage.busiest_month - 1 : -1;
+    if (peakIdx >= 0 && peakIdx < 12 && !weighted[peakIdx].projected && counts[peakIdx] > 0) {
+      const maxOther = Math.max(0, ...counts.filter((_, i) => i !== peakIdx));
+      if (counts[peakIdx] < maxOther) {
+        const donor = counts.findIndex((c, i) => i !== peakIdx && c === maxOther);
+        if (donor >= 0) {
+          const diff = Math.min(maxOther - counts[peakIdx] + 1, Math.max(0, counts[donor] - 1));
+          if (diff > 0) {
+            counts[peakIdx] += diff;
+            counts[donor] -= diff;
+          }
+        }
+      }
+    }
+  }
+
+  const monthlyBars: MonthlyBar[] = weighted.map((w, i) => ({
+    value: counts[i],
+    intensity: w.intensity,
+    projected: w.projected,
+  }));
 
   return { monthlyBars, hasProjectedMonths };
 }
@@ -199,7 +282,7 @@ export function calibrateWrapped(data: WrappedPayload, referenceDate?: Date | st
       projectionNote: "",
       spanCalendarDays: 0,
       effectiveCadence: "unknown",
-      monthlyBars: Array.from({ length: 12 }, () => ({ value: 0, projected: false })),
+      monthlyBars: Array.from({ length: 12 }, () => ({ value: 0, intensity: 0, projected: false })),
       hasProjectedMonths: false,
       robotUprising: fallbackRobotUprising(data, null),
     };
@@ -282,20 +365,24 @@ export function calibrateWrapped(data: WrappedPayload, referenceDate?: Date | st
     estActiveDays = clamp(Math.round(observedSpanDays * rail.activeFrac), 1, Math.min(rawChats, daysElapsedInYear));
   }
 
-  const turnsPerChat =
+  const seedKey = `${data.identity.persona}|${data.meta.chatbot_id}|${data.usage.recent_chats_seen ?? 0}|${data.usage.busiest_month ?? 0}|${data.topics.top_topics[0]?.name ?? ""}`;
+  const targetChats = deRound(rawChats, minChatsFloor, Math.max(minChatsFloor, rawChats + 4), seedKey, 11, 20);
+  const { monthlyBars, hasProjectedMonths } = buildMonthlyBars(data, earliest, refMonth, effectiveCadence, targetChats);
+  const monthlySum = monthlyBars.reduce((acc, b) => acc + b.value, 0);
+  const estChats = monthlySum > 0 ? monthlySum : targetChats;
+
+  const baseTurns =
     typeof data.usage.avg_user_prompts_per_chat === "number" && data.usage.avg_user_prompts_per_chat > 0
-      ? clamp(Math.round(data.usage.avg_user_prompts_per_chat), 2, 25)
+      ? clamp(data.usage.avg_user_prompts_per_chat, 2, 25)
       : DEPTH_TURNS[data.usage.session_depth];
+  const organicTurns = Math.max(1.4, baseTurns + hashSeed(seedKey, 17) * 0.42);
+  const rawPrompts = Math.max(estChats, Math.round(estChats * organicTurns));
+  const estPrompts = deRound(rawPrompts, estChats, rawPrompts + 6, seedKey, 23, 35);
 
-  const rawPrompts = rawChats * turnsPerChat;
-  const minsPerTurn = DEPTH_MINS_PER_TURN[data.usage.session_depth];
+  const minsPerTurn = DEPTH_MINS_PER_TURN[data.usage.session_depth] * (1 + hashSeed(seedKey, 29) * 0.08);
   const maxHoursCap = Math.max(1, Math.round(estActiveDays * (data.usage.session_depth === "marathon" ? 3.5 : 2.5)));
-  const rawHours = clamp(Math.round((rawPrompts * minsPerTurn) / 60), 1, maxHoursCap);
-
-  const estChats = isRough || isProjected ? Math.max(minChatsFloor, roundStep(rawChats, 5)) : rawChats;
-  const estHours =
-    (isRough || isProjected) && rawHours >= 20 ? Math.min(maxHoursCap, roundStep(rawHours, 5)) : rawHours;
-  const estPrompts = rawPrompts >= 100 ? roundStep(rawPrompts, isRough || isProjected ? 50 : 10) : rawPrompts;
+  const rawHours = clamp(Math.round((estPrompts * minsPerTurn) / 60), 1, maxHoursCap);
+  const estHours = deRound(rawHours, 1, maxHoursCap, seedKey, 31, 15);
 
   let estSwears: number | null;
   if (!data.manners.swearing_detected || data.manners.swearing_level === "none") {
@@ -306,8 +393,6 @@ export function calibrateWrapped(data: WrappedPayload, referenceDate?: Date | st
     const base = data.manners.observed_swear_hits > 0 ? Math.round(data.manners.observed_swear_hits * mult) : mid;
     estSwears = clamp(base, lo, hi);
   }
-
-  const { monthlyBars, hasProjectedMonths } = buildMonthlyBars(data, earliest, refMonth, effectiveCadence);
 
   let projectionNote = "";
   if (isMemoryOnly) {

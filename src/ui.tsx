@@ -251,7 +251,7 @@ export function PromptBubble({
         <div className="mcol" style={hideAvatar ? { maxWidth: "100%" } : undefined}>
           <div className="mhead">{who}</div>
           <div className="mb">
-            <div className="mtxt">"{text}"</div>
+            <div className="mtxt">{text}</div>
           </div>
         </div>
       </div>
@@ -316,5 +316,162 @@ export function CheckIcon({ size = 18 }: { size?: number }) {
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden style={{ display: "block", flexShrink: 0 }}>
       <path d="M5 13l4.5 4.5L19 7.5" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
+  );
+}
+
+const LOOP_STEP_MS = 1650;
+
+function LoopArrow({ dir, active }: { dir: "right" | "down" | "left" | "up" | "se" | "ne"; active: boolean }) {
+  const rot: Record<typeof dir, number> = { right: 0, se: 42, down: 90, left: 180, up: 270, ne: 318 };
+  return (
+    <span className={`loop-edge dir-${dir}${active ? " firing" : ""}`} aria-hidden>
+      <svg
+        width="20"
+        height="20"
+        viewBox="0 0 24 24"
+        fill="none"
+        style={{ transform: `rotate(${rot[dir]}deg)`, display: "block" }}
+      >
+        <path
+          d="M4 12h15M13 6l6 6-6 6"
+          stroke="currentColor"
+          strokeWidth="3"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    </span>
+  );
+}
+
+/** Clockwise animated cycle diagram for 3 or 4 repeating prompt steps. */
+export function ToxicLoopDiagram({
+  steps,
+  compact,
+  active: run = true,
+}: {
+  steps: string[];
+  compact?: boolean;
+  active?: boolean;
+}) {
+  const items = steps.slice(0, 4);
+  const count = items.length;
+  const [tick, setTick] = useState(0);
+  const [paused, setPaused] = useState(false);
+
+  useEffect(() => {
+    if (!run || paused || count < 2 || reduced()) return;
+    const id = window.setInterval(() => setTick((t) => t + 1), LOOP_STEP_MS);
+    return () => window.clearInterval(id);
+  }, [run, paused, count]);
+
+  if (count < 2) return null;
+
+  const cur = run && !reduced() ? tick % count : -1;
+  const isFour = count >= 4;
+  const hubDeg = run && !reduced() ? tick * (isFour ? 90 : 120) : 0;
+
+  const renderNode = (idx: number, posClass: string) => {
+    const isOn = cur === idx;
+    return (
+      <button
+        type="button"
+        key={idx}
+        className={`loop-node ${posClass}${isOn ? " on" : ""}`}
+        onClick={() => setTick(idx)}
+        onMouseEnter={() => setPaused(true)}
+        onMouseLeave={() => setPaused(false)}
+        aria-label={`Step ${idx + 1}: ${items[idx]}`}
+      >
+        <span className="loop-badge display">0{idx + 1}</span>
+        <span className="loop-copy">{items[idx]}</span>
+      </button>
+    );
+  };
+
+  return (
+    <div
+      className={`loop-cycle${compact ? " compact" : ""}${isFour ? " four" : " three"}${run ? " running" : ""}`}
+      data-no-nav
+    >
+      <svg className="loop-orbit" viewBox="0 0 320 260" preserveAspectRatio="none" aria-hidden>
+        <rect
+          x="76"
+          y="54"
+          width="168"
+          height="152"
+          rx="28"
+          fill="none"
+          className="loop-track-base"
+        />
+        <rect
+          x="76"
+          y="54"
+          width="168"
+          height="152"
+          rx="28"
+          fill="none"
+          className="loop-track-pulse"
+        />
+      </svg>
+
+      {isFour ? (
+        <div className="loop-grid four">
+          {renderNode(0, "n1")}
+          <LoopArrow dir="right" active={cur === 0} />
+          {renderNode(1, "n2")}
+
+          <LoopArrow dir="up" active={cur === 3} />
+          <div className="loop-hub" aria-hidden>
+            <svg
+              width={compact ? 18 : 22}
+              height={compact ? 18 : 22}
+              viewBox="0 0 24 24"
+              fill="none"
+              style={{ transform: `rotate(${hubDeg}deg)` }}
+            >
+              <path
+                d="M20 12a8 8 0 1 1-2.34-5.66L20 8.5M20 4v4.5h-4.5"
+                stroke="currentColor"
+                strokeWidth="2.6"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </div>
+          <LoopArrow dir="down" active={cur === 1} />
+
+          {renderNode(3, "n4")}
+          <LoopArrow dir="left" active={cur === 2} />
+          {renderNode(2, "n3")}
+        </div>
+      ) : (
+        <div className="loop-grid three">
+          {renderNode(0, "n-top")}
+          <LoopArrow dir="ne" active={cur === count - 1} />
+          <div className="loop-hub" aria-hidden>
+            <svg
+              width={compact ? 18 : 22}
+              height={compact ? 18 : 22}
+              viewBox="0 0 24 24"
+              fill="none"
+              style={{ transform: `rotate(${hubDeg}deg)` }}
+            >
+              <path
+                d="M20 12a8 8 0 1 1-2.34-5.66L20 8.5M20 4v4.5h-4.5"
+                stroke="currentColor"
+                strokeWidth="2.6"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </div>
+          <LoopArrow dir="se" active={cur === 0} />
+          {renderNode(count - 1, "n-bl")}
+          <LoopArrow dir="left" active={cur === 1} />
+          {renderNode(1, "n-br")}
+        </div>
+      )}
+    </div>
   );
 }

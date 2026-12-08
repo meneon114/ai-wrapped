@@ -1,10 +1,8 @@
-import { calibrateWrapped } from "./calibrate";
-import { normalizeWrappedObject } from "./parser";
+import { normalizeWrappedObject, sanitizeDisplayName } from "./parser";
 import { SCHEMA_VERSION, type ChatbotId, type PlanTier, type SubmissionRecord, type WrappedPayload } from "./schema";
 
 const CURRENT_KEY = "aiwrapped.current.v1";
 const VAULT_KEY = "aiwrapped.research.vault.v1";
-const COLLECT_URL: string = (import.meta.env.PUBLIC_COLLECT_URL as string | undefined)?.trim() ?? "";
 
 export const nav = { moved: false };
 if (typeof window !== "undefined") {
@@ -34,9 +32,7 @@ export function migrateRecord(raw: unknown): SubmissionRecord | null {
     const { data } = normalizeWrappedObject(rawData as Record<string, unknown>);
     const legacyBot = typeof obj.selected_chatbot === "string" ? obj.selected_chatbot : obj.detected_chatbot;
     const detected_chatbot: ChatbotId =
-      legacyBot === "chatgpt" || legacyBot === "claude" || legacyBot === "gemini"
-        ? legacyBot
-        : data.meta.chatbot_id;
+      legacyBot === "chatgpt" || legacyBot === "claude" || legacyBot === "gemini" ? legacyBot : data.meta.chatbot_id;
     const rawPlan = obj.plan_tier;
     const plan_tier: PlanTier =
       rawPlan === "free" || rawPlan === "paid" || rawPlan === "team_enterprise" || rawPlan === "unknown"
@@ -81,6 +77,19 @@ export function saveCurrentWrapped(record: SubmissionRecord): void {
   }
 }
 
+export function updateCurrentDisplayName(record: SubmissionRecord, rawName: string): SubmissionRecord {
+  const display_name = sanitizeDisplayName(rawName);
+  const updated: SubmissionRecord = {
+    ...record,
+    data: {
+      ...record.data,
+      local_profile: { display_name },
+    },
+  };
+  saveCurrentWrapped(updated);
+  return updated;
+}
+
 export function clearCurrentWrapped(): void {
   try {
     localStorage.removeItem(CURRENT_KEY);
@@ -109,6 +118,11 @@ export function clearResearchVault(): void {
   }
 }
 
+/**
+ * Strictly local-only unwrap persistence.
+ * ZERO network requests are ever made here; voluntary research donation happens ONLY via
+ * explicit user opt-in through src/telemetry.ts.
+ */
 export function recordSubmission(data: WrappedPayload): SubmissionRecord {
   const record: SubmissionRecord = {
     id: makeId(),
@@ -132,44 +146,40 @@ export function recordSubmission(data: WrappedPayload): SubmissionRecord {
     /* storage blocked */
   }
 
-  if (COLLECT_URL) {
-    try {
-      const calibrated = calibrateWrapped(data, record.submitted_at);
-      void fetch(COLLECT_URL, {
-        method: "POST",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({ ...record, calibrated }),
-        keepalive: true,
-      });
-    } catch {
-      /* non-blocking */
-    }
-  }
-
   return record;
 }
 
-export const isRemoteCollectorConfigured = () => Boolean(COLLECT_URL);
-
-const csvCell = (v: unknown): string => {
-  const s = v === null || v === undefined ? "" : String(v);
+/** Neutralizes Excel/Sheets CSV formula injection (=, +, -, @, tab, CR) and quotes safely. */
+export function csvCell(v: unknown): string {
+  let s = v === null || v === undefined ? "" : String(v);
+  if (/^[=+\-@\t\r]/.test(s)) {
+    s = `'${s}`;
+  }
   if (/[",\r\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
   return s;
-};
+}
 
+/**
+ * Schema v3.0 empirical CSV export:
+ * - Excludes local_profile.display_name (PII)
+ * - Excludes synthetic calibrate.ts estimates (estHours/estPrompts/estChats)
+ * - Excludes local-only UI scores (politeness_score, observed_swear_hits) and dead v2.2 columns
+ */
 export function exportVaultCsv(records: SubmissionRecord[]): string {
   const headers = [
     "id",
-    "submitted_at",
+    "submitted_date_utc",
     "detected_chatbot",
-    "chatbot_name",
     "plan_tier",
-    "plan_note",
-    "model_note",
+    "model_family",
     "schema_version",
+    "prompt_version",
     "year",
     "history_access",
     "coverage",
+    "retrieval_method",
+    "chats_sampled_approx",
+    "has_display_name",
     "earliest_month_seen",
     "latest_month_seen",
     "recent_chats_seen",
@@ -179,24 +189,23 @@ export function exportVaultCsv(records: SubmissionRecord[]): string {
     "session_depth",
     "peak_time",
     "busiest_month",
-    "est_hours",
-    "est_prompts",
-    "est_chats",
-    "est_active_days",
-    "est_swears",
-    "top_topic_1",
-    "weirdest_rabbit_hole",
+    "monthly_intensity_json",
+    "top_topic_categories_json",
     "swearing_detected",
     "swearing_level",
-    "politeness_score",
     "says_please_thanks",
     "apologized_to_ai",
     "pushed_back",
-    "pet_peeves",
-    "persona",
-    "dynamic",
+    "context_work_pct",
+    "context_academic_pct",
+    "context_personal_pct",
+    "intent_asking_pct",
+    "intent_doing_pct",
+    "intent_expressing_pct",
+    "collaboration_mode",
+    "emotional_reliance",
+    "verification_habit",
     "primary_use_case",
-    "dependency_style",
     "pushback_level",
     "prompt_style",
     "primary_language",
@@ -205,68 +214,82 @@ export function exportVaultCsv(records: SubmissionRecord[]): string {
     "life_stage",
     "domain",
     "ai_literacy",
-    "receipts_json",
+    "quality_flags",
   ];
 
   const rows = records.map((r) => {
     const d = r.data;
-    const cal = calibrateWrapped(d, r.submitted_at);
+    const dateUtc = r.submitted_at.slice(0, 10);
     return [
       r.id,
-      r.submitted_at,
+      dateUtc,
       r.detected_chatbot,
-      d.meta.chatbot_name ?? "",
       r.plan_tier,
-      d.meta.plan_note ?? "",
-      d.meta.model_note ?? "",
+      d.meta.model_family,
       d.schema_version,
+      d.prompt_version ?? "2026.3",
       d.year,
-      d.meta.history_access,
+      d.meta.history_access ? 1 : 0,
       d.meta.coverage,
-      d.meta.earliest_month_seen,
-      d.meta.latest_month_seen,
-      d.usage.recent_chats_seen,
-      d.usage.recent_window_days,
-      d.usage.avg_user_prompts_per_chat,
-      cal.effectiveCadence,
+      d.meta.retrieval_method,
+      d.meta.chats_sampled_approx ?? "",
+      d.local_profile?.display_name ? 1 : 0,
+      d.meta.earliest_month_seen ?? "",
+      d.meta.latest_month_seen ?? "",
+      d.usage.recent_chats_seen ?? "",
+      d.usage.recent_window_days ?? "",
+      d.usage.avg_user_prompts_per_chat ?? "",
+      d.usage.cadence,
       d.usage.session_depth,
       d.usage.peak_time,
-      d.usage.busiest_month,
-      cal.estHours,
-      cal.estPrompts,
-      cal.estChats,
-      cal.estActiveDays,
-      cal.estSwears,
-      d.topics.top_topics[0]?.name ?? "",
-      d.topics.weirdest_rabbit_hole,
-      d.manners.swearing_detected,
+      d.usage.busiest_month ?? "",
+      JSON.stringify(d.usage.monthly_intensity),
+      JSON.stringify(d.topics.top_topics.map((t) => ({ category: t.category, share_pct: t.share_pct }))),
+      d.manners.swearing_detected ? 1 : 0,
       d.manners.swearing_level,
-      d.manners.politeness_score,
       d.manners.says_please_thanks,
       d.manners.apologized_to_ai,
       d.manners.pushed_back,
-      d.manners.pet_peeves.join(" | "),
-      d.identity.persona,
-      d.identity.dynamic,
+      d.research.context_mix?.work_pct ?? "",
+      d.research.context_mix?.academic_pct ?? "",
+      d.research.context_mix?.personal_pct ?? "",
+      d.research.intent_mix?.asking_pct ?? "",
+      d.research.intent_mix?.doing_pct ?? "",
+      d.research.intent_mix?.expressing_pct ?? "",
+      d.research.collaboration_mode,
+      d.research.emotional_reliance,
+      d.research.verification_habit,
       d.research.primary_use_case,
-      d.research.dependency_style,
       d.research.pushback_level,
       d.research.prompt_style,
       d.research.primary_language,
-      d.research.secondary_languages.join(" | "),
+      d.research.secondary_languages.join("|"),
       d.research.code_switching,
       d.research.life_stage,
       d.research.domain,
       d.research.ai_literacy,
-      JSON.stringify(d.receipts.map((p) => ({ tag: p.tag, prompt: p.prompt }))),
+      JSON.stringify(d.quality_flags ?? []),
     ].map(csvCell);
   });
 
   return [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
 }
 
+/** Exports strictly de-identified Tier 1 records (strips local_profile.display_name and local-only prose). */
 export function exportVaultJsonl(records: SubmissionRecord[]): string {
-  return records.map((r) => JSON.stringify(r)).join("\n");
+  return records
+    .map((r) => {
+      const { local_profile: _dropProfile, leak_report: _dropLeak, out_of_context: _dropOoc, classic_exchange: _dropEx, ...rest } = r.data;
+      return JSON.stringify({
+        id: r.id,
+        submitted_date_utc: r.submitted_at.slice(0, 10),
+        detected_chatbot: r.detected_chatbot,
+        plan_tier: r.plan_tier,
+        has_display_name: Boolean(r.data.local_profile?.display_name),
+        data: rest,
+      });
+    })
+    .join("\n");
 }
 
 export function downloadTextFile(filename: string, content: string, mime: string) {

@@ -1,0 +1,179 @@
+import { useState } from "react";
+import { Logo } from "./Landing";
+import { CURRENT_YEAR } from "./schema";
+import { STUDY_META } from "./telemetry";
+import { Arrow } from "./ui";
+
+export function TermsPage() {
+  const [lang, setLang] = useState<"en" | "bn">("en");
+
+  return (
+    <div className="page about-page">
+      <div className="wrap nav">
+        <Logo />
+        <a href="#/" className="navcta label">
+          <Arrow dir="left" size={14} /> Home
+        </a>
+      </div>
+
+      <main className="wrap about-main">
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: 14 }}>
+          <h1 className="display about-h1" style={{ marginBottom: 8 }}>
+            {lang === "en" ? "Terms, Privacy & Research Consent" : "শর্তাবলী, গোপনীয়তা ও গবেষণা সম্মতি"}
+          </h1>
+          <div className="seg" role="tablist" aria-label="Language" style={{ marginBottom: 12 }}>
+            <button type="button" role="tab" aria-selected={lang === "en"} className={lang === "en" ? "on" : ""} onClick={() => setLang("en")}>
+              English
+            </button>
+            <button type="button" role="tab" aria-selected={lang === "bn"} className={lang === "bn" ? "on" : ""} onClick={() => setLang("bn")}>
+              বাংলা
+            </button>
+          </div>
+        </div>
+
+        {lang === "en" ? (
+          <div className="about-blocks" style={{ marginTop: 20 }}>
+            <section className="about-card accent-lime">
+              <h2 className="display">1. Using AI Wrapped {CURRENT_YEAR} is 100% Free &amp; Local</h2>
+              <p>
+                You do NOT need to accept research data collection to generate, view, customize, or download your AI
+                Wrapped {CURRENT_YEAR} story or PNG cards. Your optional display name (<code>local_profile.display_name</code>)
+                and personal roasts, leak reports, and chat quotes stay strictly inside your browser.
+              </p>
+            </section>
+
+            <section className="about-card">
+              <h2 className="display">2. Data Controller &amp; Ethics Oversight</h2>
+              <p>
+                <b>Principal Investigator:</b> {STUDY_META.piName}
+                <br />
+                <b>Faculty Co-PI / Advisor:</b> {STUDY_META.advisorName}
+                <br />
+                <b>Institution:</b> {STUDY_META.institution}
+                <br />
+                <b>Contact &amp; Ethics Complaints:</b> {STUDY_META.contactEmail}
+                <br />
+                <b>ERC / IRB Protocol:</b> {STUDY_META.ercProtocol}
+              </p>
+            </section>
+
+            <section className="about-card">
+              <h2 className="display">3. Voluntary Research Donation (Adults 18+ Only)</h2>
+              <p>
+                If you explicitly check the opt-in box when downloading your card (or inside <a href="#/audit">#/audit</a>),
+                you confirm you are <b>18 years or older</b>. We collect ONLY:
+                <br />• <b>Tier 1 Structured Stats:</b> Chatbot platform, plan tier, model family, usage cadence, NBER
+                context/intent splits, Clio collaboration mode, ISO language codes, coarse device class (mobile/tablet/desktop),
+                country code (derived ephemerally from Cloudflare edge headers; raw IP is never stored), coarse local time
+                bucket, and optional 3-question survey answers.
+                <br />• <b>Optional Multi-AI Linking:</b> Only if you tick the separate linking sub-box do we store a random
+                UUID in your browser to group your ChatGPT, Claude, and Gemini donations together.
+                <br />• <b>Optional Tier 2 Reviewed Text:</b> Only if you tick the separate text sub-box and review/edit
+                the scrubbed topic labels and up to 3 repeated prompt patterns. Verbatim Tier 2 text is NEVER published.
+              </p>
+            </section>
+
+            <section className="about-card">
+              <h2 className="display">4. Cross-Border Hosting, Retention &amp; No AI Training</h2>
+              <p>
+                In compliance with <b>GDPR Chapter V</b> and the <b>Bangladesh Personal Data Protection Act 2026 (Act No. 63)</b>,
+                consented records are hosted in <b>European Union Cloudflare D1</b> under Cloudflare's Data Processing
+                Addendum solely for non-commercial academic research. <b>Your data will NEVER be sold or used to train AI/LLM models.</b>
+                <br />• <b>Tier 2 Text Purge:</b> Hard-deleted from D1 within <b>30 days</b> of study close; raw un-aggregated
+                strings destroyed within <b>12 months</b> after paper publication.
+                <br />• <b>Working DB Purge &amp; Open Science:</b> Working D1 tables are purged within <b>12 months</b> after
+                publication. Only a strictly anonymized <code>k &gt;= 5</code> Parquet dataset (with exact dates, device
+                info, and rare combinations coarsened/removed) is shared on OSF for academic reproducibility.
+              </p>
+            </section>
+
+            <section className="about-card">
+              <h2 className="display">5. Zero-Tracking Analytics &amp; Rate Limiting (GDPR Art. 6(1)(f))</h2>
+              <p>
+                We do NOT use Google Analytics, third-party ad trackers, exact device model fingerprinting, or browser GPS.
+                Pre-consent interactive milestone counters use strictly in-memory JavaScript deduplication (zero cookies,
+                zero <code>sessionStorage</code>, zero <code>localStorage</code>). For abuse prevention (Legitimate
+                Interest under GDPR Art. 6(1)(f)), incoming API requests temporarily hash the caller IP in Worker RAM with
+                a daily rotating salt and immediately discard the raw IP (Worker IP logging disabled).
+              </p>
+            </section>
+
+            <section className="about-card">
+              <h2 className="display">6. Your Right to Withdraw Anytime (GDPR Art. 7(3) &amp; Art. 11(2))</h2>
+              <p>
+                Every donation issues a private random withdrawal receipt code. You can delete your record immediately with
+                the 5-minute Undo button or anytime before the dataset freeze cutoff (<b>{STUDY_META.withdrawalCutoff}</b>)
+                at <a href="#/withdraw">#/withdraw</a>. Because we store zero email addresses or names, lost withdrawal
+                codes cannot be recovered (GDPR Art. 11(2)).
+              </p>
+            </section>
+          </div>
+        ) : (
+          <div className="about-blocks" style={{ marginTop: 20 }}>
+            <section className="about-card accent-lime">
+              <h2 className="display">১. AI Wrapped {CURRENT_YEAR} সম্পূর্ণ ফ্রি এবং লোকাল</h2>
+              <p>
+                আপনার AI Wrapped তৈরি, দেখা বা PNG কার্ড ডাউনলোড করতে কোনো গবেষণা ডেটা দেওয়া বাধ্যতামূলক নয়। আপনার নাম
+                (<code>display_name</code>), রোস্ট, লিক রিপোর্ট এবং ব্যক্তিগত চ্যাট কোট শুধুমাত্র আপনার ব্রাউজারেই থাকে।
+              </p>
+            </section>
+
+            <section className="about-card">
+              <h2 className="display">২. ডেটা কন্ট্রোলার ও এথিক্স অনুমোদন</h2>
+              <p>
+                <b>প্রধান গবেষক (PI):</b> {STUDY_META.piName}
+                <br />
+                <b>সুপারভাইজার (Faculty Co-PI):</b> {STUDY_META.advisorName}
+                <br />
+                <b>প্রতিষ্ঠান:</b> {STUDY_META.institution}
+                <br />
+                <b>যোগাযোগ ও অভিযোগ:</b> {STUDY_META.contactEmail}
+                <br />
+                <b>ERC / IRB প্রোটোকল:</b> {STUDY_META.ercProtocol}
+              </p>
+            </section>
+
+            <section className="about-card">
+              <h2 className="display">৩. স্বেচ্ছায় গবেষণা দান (শুধুমাত্র ১৮+ বয়সীদের জন্য)</h2>
+              <p>
+                কার্ড ডাউনলোডের সময় বা <a href="#/audit">#/audit</a> পেজে আপনি নিজ ইচ্ছায় টিক চিহ্ন দিলে নিশ্চিত করছেন যে আপনার
+                বয়স <b>১৮ বছর বা তার বেশি</b>। শুধুমাত্র নামবিহীন ও পরিসংখ্যানগত ব্যবহারের তথ্য (চ্যাটবট, ফ্রি/পেইড প্ল্যান,
+                কাজের ধরন, ভাষা, সাধারণ ডিভাইস ক্যাটাগরি এবং দেশের কোড) সংরক্ষিত হবে। আপনার নাম, ইমেইল, ফোন নম্বর বা
+                ব্যক্তিগত চ্যাট কোট পাঠানো হয় না।
+              </p>
+            </section>
+
+            <section className="about-card">
+              <h2 className="display">৪. EU ডেটা হোস্টিং, সংরক্ষণ সময়কাল ও AI ট্রেনিং নিষেধাজ্ঞা</h2>
+              <p>
+                <b>বাংলাদেশ ব্যক্তিগত উপাত্ত সুরক্ষা আইন ২০২৬ (Act No. 63)</b> এবং <b>GDPR Chapter V</b> অনুযায়ী স্বেচ্ছায়
+                প্রদত্ত ডেটা শুধুমাত্র অবাণিজ্যিক একাডেমিক গবেষণার জন্য <b>ইউরোপীয় ইউনিয়ন (EU) Cloudflare D1</b>-এ রাখা
+                হবে। <b>আপনার ডেটা কখনোই বিক্রি করা হবে না বা কোনো AI মডেল ট্রেনিংয়ে ব্যবহার করা হবে না।</b> গবেষণা শেষ
+                হওয়ার ৩০ দিনের মধ্যে Tier 2 টেক্সট D1 থেকে স্থায়ীভাবে মুছে ফেলা হবে এবং পেপার প্রকাশের ১২ মাসের মধ্যে কাঁচা
+                ডেটা ধ্বংস করা হবে। শুধুমাত্র <code>k &gt;= 5</code> অ্যানোনিমাইজড পরিসংখ্যান OSF-এ প্রকাশ করা হবে।
+              </p>
+            </section>
+
+            <section className="about-card">
+              <h2 className="display">৫. যেকোনো সময় ডেটা মুছে ফেলার অধিকার</h2>
+              <p>
+                ডেটা দান করার সাথে সাথে আপনি একটি গোপন উইথড্রয়াল রিসিট কোড পাবেন। <b>{STUDY_META.withdrawalCutoff}</b>-এর
+                আগে যেকোনো সময় <a href="#/withdraw">#/withdraw</a> পেজে গিয়ে নিজের ডেটা সম্পূর্ণ মুছে ফেলতে পারবেন। আমরা কোনো
+                ইমেইল বা নাম রাখি না বলে রিসিট কোড হারিয়ে গেলে তা পুনরুদ্ধার করা সম্ভব নয়।
+              </p>
+            </section>
+          </div>
+        )}
+
+        <div style={{ marginTop: 32, display: "flex", flexWrap: "wrap", gap: 12 }}>
+          <a href="#/" className="btn big">
+            Back to Home <Arrow />
+          </a>
+          <a href="#/withdraw" className="btn ghost">
+            Withdraw My Data
+          </a>
+        </div>
+      </main>
+    </div>
+  );
+}
