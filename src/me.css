@@ -2,7 +2,7 @@
 
 .me-page { --rule: color-mix(in srgb, currentColor 24%, transparent); --mtop: 63px; overflow-x: clip; }
 
-.me-top { position: sticky; top: 0; z-index: 30; background: var(--ink); color: var(--paper); padding: 0 16px; }
+.me-top { position: sticky; top: 0; z-index: 60; background: var(--ink); color: var(--paper); padding: 0 16px; }
 .me-bar { max-width: 1120px; margin: 0 auto; height: 40px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .me-link { display: inline-flex; align-items: center; gap: 6px; color: var(--paper); text-decoration: none; white-space: nowrap; min-height: 40px; }
 .me-link:hover { color: var(--lime); }
@@ -189,7 +189,7 @@
 .me-split-card.night { background: var(--ink); color: var(--paper); box-shadow: 6px 6px 0 var(--lime); }
 .me-split-txt { font-size: clamp(20px, 3.6vw, 26px); line-height: 1.12; }
 
-.me-loop-stage { background: var(--cobalt); color: var(--paper); border: 2.5px solid var(--ink); border-radius: 22px; padding: 20px; box-shadow: 6px 6px 0 var(--ink); display: grid; gap: 16px; }
+.me-loop-stage { position: relative; isolation: isolate; z-index: 0; background: var(--cobalt); color: var(--paper); border: 2.5px solid var(--ink); border-radius: 22px; padding: 20px; box-shadow: 6px 6px 0 var(--ink); display: grid; gap: 16px; }
 .me-loop-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
 .me-loop-hint { opacity: 0.82; font-size: 10.5px; }
 
