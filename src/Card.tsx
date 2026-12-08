@@ -24,7 +24,7 @@ import {
   type SubmissionRecord,
 } from "./schema";
 import { formatReceiptsTxt, withdrawItems } from "./telemetry";
-import { Arrow, CloseIcon, FitText } from "./ui";
+import { Arrow, CheckIcon, CloseIcon, FitText } from "./ui";
 
 export type FormatId = "story" | "feed" | "square";
 export type Format = { id: FormatId; ratio: string; label: string; w: number; h: number; outW: number; outH: number };
@@ -98,12 +98,18 @@ function cleanCardName(displayName: string | null): string | null {
   return trimmed || null;
 }
 
+function wrappedBrandLabel(botUpper: string): string {
+  const clean = botUpper.trim();
+  return `${clean || "AI"} WRAPPED`;
+}
+
 function Poster({ sub, f, t, displayName }: CardProps) {
   const d = sub.data;
   const stats = useMemo(() => calibrateWrapped(d, sub.submitted_at), [d, sub.submitted_at]);
   const brand = getBrandTheme(sub.detected_chatbot);
   const Logo = brand.Logo;
   const bot = chatbotLabel(sub.detected_chatbot, d.meta.chatbot_name).toUpperCase();
+  const wrappedTitle = wrappedBrandLabel(bot);
   const metrics = pickTopCardMetrics(d, stats);
   const awards = d.identity.awards.slice(0, 2);
   const name = cleanCardName(displayName);
@@ -126,10 +132,10 @@ function Poster({ sub, f, t, displayName }: CardProps) {
         style={{
           background: t.tiles[0],
           boxShadow: decoShadow,
-          right: isSquare ? -42 : -34,
-          top: isSquare ? 88 : isFeed ? 128 : 215 - lift,
-          width: isSquare ? 74 : 96,
-          height: isSquare ? 74 : 96,
+          right: isSquare ? -48 : isFeed ? -44 : -34,
+          top: isSquare ? 72 : isFeed ? 116 : 215 - lift,
+          width: isSquare ? 68 : isFeed ? 84 : 96,
+          height: isSquare ? 68 : isFeed ? 84 : 96,
           rotate: "-10deg",
         }}
       />
@@ -138,18 +144,19 @@ function Poster({ sub, f, t, displayName }: CardProps) {
         style={{
           background: t.tiles[1],
           boxShadow: decoShadow,
-          right: isSquare ? 24 : 44,
-          top: isSquare ? 148 : isFeed ? 196 : 296 - lift,
-          width: isSquare ? 42 : 54,
-          height: isSquare ? 42 : 54,
+          right: isSquare ? 10 : isFeed ? 20 : 44,
+          top: isSquare ? 128 : isFeed ? 182 : 296 - lift,
+          width: isSquare ? 36 : isFeed ? 46 : 54,
+          height: isSquare ? 36 : isFeed ? 46 : 54,
           rotate: "12deg",
         }}
       />
       <div className="row label">
-        <span>AI WRAPPED · {d.year}</span>
-        <span className="cv-brand">
-          <Logo size={14} monochrome />
-          <span>{bot}</span>
+        <span>
+          {wrappedTitle} · {d.year}
+        </span>
+        <span className="cv-brand" aria-label={bot}>
+          <Logo size={16} monochrome />
         </span>
       </div>
 
@@ -185,7 +192,14 @@ function Poster({ sub, f, t, displayName }: CardProps) {
           <small style={dark ? { color: INK, opacity: 0.78 } : undefined}>{subSticker}</small>
         )}
       </div>
-      {!isSquare && <div className="sub">{d.identity.roast}</div>}
+      <FitText
+        className="sub"
+        size={isSquare ? "11px" : isFeed ? "12.5px" : "14.5px"}
+        lines={isSquare ? 3 : 4}
+        min={8.5}
+      >
+        {d.identity.roast}
+      </FitText>
       <div className="grow" />
       <div className="big3">
         {metrics.map((m) => (
@@ -211,7 +225,7 @@ function Poster({ sub, f, t, displayName }: CardProps) {
         </div>
       )}
       <div className="row label foot">
-        <span>{name ? `${name.toUpperCase()} · AI WRAPPED ${CURRENT_YEAR}` : `AI WRAPPED · ${CURRENT_YEAR}`}</span>
+        <span>{name ? `${name.toUpperCase()} · ${wrappedTitle} ${CURRENT_YEAR}` : `${wrappedTitle} · ${CURRENT_YEAR}`}</span>
         <span className="sig">
           <EmojiImg emoji={d.identity.emoji} size={isSquare ? 24 : isFeed ? 26 : 30} />
         </span>
@@ -226,6 +240,7 @@ function Bento({ sub, f, t, displayName }: CardProps) {
   const brand = getBrandTheme(sub.detected_chatbot);
   const Logo = brand.Logo;
   const bot = chatbotLabel(sub.detected_chatbot, d.meta.chatbot_name).toUpperCase();
+  const wrappedTitle = wrappedBrandLabel(bot);
   const topTopic = d.topics.top_topics[0];
   const uprising = stats.robotUprising;
   const name = cleanCardName(displayName);
@@ -275,10 +290,11 @@ function Bento({ sub, f, t, displayName }: CardProps) {
   return (
     <div className={`cv bento ratio-${f.id}`} style={{ background: t.bg, color: t.fg }}>
       <div className="row label" style={{ padding: "0 4px" }}>
-        <span>AI WRAPPED · {d.year}</span>
-        <span className="cv-brand">
-          <Logo size={14} monochrome />
-          <span>{bot}</span>
+        <span>
+          {wrappedTitle} · {d.year}
+        </span>
+        <span className="cv-brand" aria-label={bot}>
+          <Logo size={16} monochrome />
         </span>
       </div>
       <div className="bg">
@@ -341,7 +357,7 @@ function Bento({ sub, f, t, displayName }: CardProps) {
         </div>
       </div>
       <div className="row label" style={{ padding: "0 4px", opacity: 0.78 }}>
-        <span>{name ? `${name.toUpperCase()}'S WRAPPED · ${CURRENT_YEAR}` : `AI WRAPPED · ${CURRENT_YEAR}`}</span>
+        <span>{name ? `${name.toUpperCase()}'S ${wrappedTitle} · ${CURRENT_YEAR}` : `${wrappedTitle} · ${CURRENT_YEAR}`}</span>
       </div>
     </div>
   );
@@ -353,6 +369,7 @@ function GrainCard({ sub, f, t, displayName }: CardProps) {
   const brand = getBrandTheme(sub.detected_chatbot);
   const Logo = brand.Logo;
   const bot = chatbotLabel(sub.detected_chatbot, d.meta.chatbot_name).toUpperCase();
+  const wrappedTitle = wrappedBrandLabel(bot);
   const metrics = pickTopCardMetrics(d, stats);
   const awards = d.identity.awards.slice(0, 2);
   const name = cleanCardName(displayName);
@@ -391,10 +408,11 @@ function GrainCard({ sub, f, t, displayName }: CardProps) {
 
       <div className="cv-grain-inner">
         <div className="row label">
-          <span>AI WRAPPED · {d.year}</span>
-          <span className="cv-brand">
-            <Logo size={14} monochrome />
-            <span>{bot}</span>
+          <span>
+            {wrappedTitle} · {d.year}
+          </span>
+          <span className="cv-brand" aria-label={bot}>
+            <Logo size={16} monochrome />
           </span>
         </div>
 
@@ -442,7 +460,14 @@ function GrainCard({ sub, f, t, displayName }: CardProps) {
           </div>
         </div>
 
-        {!isSquare && <p className="grain-roast">{d.identity.roast}</p>}
+        <FitText
+          className="grain-roast"
+          size={isSquare ? "11px" : isFeed ? "12.5px" : "14px"}
+          lines={isSquare ? 3 : 4}
+          min={8.5}
+        >
+          {d.identity.roast}
+        </FitText>
 
         <div className="grow" />
 
@@ -470,7 +495,7 @@ function GrainCard({ sub, f, t, displayName }: CardProps) {
         )}
 
         <div className="row label grain-foot">
-          <span>{name ? `${name.toUpperCase()} · AI WRAPPED` : `AI WRAPPED · ${CURRENT_YEAR}`}</span>
+          <span>{name ? `${name.toUpperCase()} · ${wrappedTitle}` : `${wrappedTitle} · ${CURRENT_YEAR}`}</span>
           <span className="sig">
             <EmojiImg emoji={d.identity.emoji} size={isSquare ? 23 : isFeed ? 25 : 28} />
           </span>
@@ -937,12 +962,18 @@ function Fit({
   );
 }
 
+type ViewerOrigin = { cx: number; cy: number; w: number };
+
 function CardViewer({
+  open,
+  origin,
   w,
   h,
   onClose,
   children,
 }: {
+  open: boolean;
+  origin: ViewerOrigin | null;
   w: number;
   h: number;
   onClose: () => void;
@@ -952,6 +983,8 @@ function CardViewer({
   const fit = () => Math.min((window.innerWidth - 32) / w, (window.innerHeight - 68 - 40) / h);
   const [s, setS] = useState(fit);
   useEffect(() => {
+    if (!open) return;
+    setS(fit());
     close.current?.focus({ preventScroll: true });
     const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     const r = () => setS(fit());
@@ -962,36 +995,77 @@ function CardViewer({
       window.removeEventListener("resize", r);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [onClose]);
-  const fade = { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 }, transition: { duration: 0.2 } };
+  }, [open, onClose]);
+
+  const targetW = w * s;
+  const dx = origin ? origin.cx - window.innerWidth / 2 : 0;
+  const dy = origin ? origin.cy - window.innerHeight / 2 : 0;
+  const startScale = origin && targetW > 0 ? Math.max(0.35, Math.min(1, origin.w / targetW)) : 0.86;
+
   return createPortal(
     <MotionConfig reducedMotion="user">
-      <div className="lightbox cardview" data-no-nav role="dialog" aria-modal="true" aria-label="Card preview">
-        <motion.div className="lbbg" {...fade} onClick={onClose} />
-        <motion.button ref={close} className="lbclose" aria-label="Close" onClick={onClose} {...fade}>
-          <CloseIcon size={16} />
-        </motion.button>
-        <div className="media" onClick={onClose}>
-          <motion.div
-            initial={{ opacity: 0, scale: 0.92 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.94 }}
-            transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-            style={{
-              width: w * s,
-              height: h * s,
-              position: "relative",
-              borderRadius: 14 * s,
-              overflow: "hidden",
-              boxShadow: "0 0 0 1px rgba(255,255,255,.18), 0 24px 60px rgba(0,0,0,.5)",
-            }}
-          >
-            <div style={{ width: w, height: h, transform: `scale(${s})`, transformOrigin: "0 0", position: "absolute", left: 0, top: 0 }}>
-              {children}
+      <AnimatePresence>
+        {open && (
+          <div className="lightbox cardview" data-no-nav role="dialog" aria-modal="true" aria-label="Card preview">
+            <motion.div
+              className="lbbg"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+              onClick={onClose}
+            />
+            <motion.button
+              ref={close}
+              className="lbclose"
+              aria-label="Close"
+              onClick={onClose}
+              initial={{ opacity: 0, scale: 0.8 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.8 }}
+              transition={{ duration: 0.18 }}
+            >
+              <CloseIcon size={16} />
+            </motion.button>
+            <div className="media" onClick={onClose}>
+              <motion.div
+                initial={{ x: dx, y: dy, scale: startScale, opacity: 0.85 }}
+                animate={{ x: 0, y: 0, scale: 1, opacity: 1 }}
+                exit={{
+                  x: dx,
+                  y: dy,
+                  scale: startScale,
+                  opacity: 0,
+                  transition: { duration: 0.24, ease: [0.32, 0.72, 0, 1] },
+                }}
+                transition={{ type: "spring", stiffness: 360, damping: 32, mass: 0.85 }}
+                style={{
+                  width: w * s,
+                  height: h * s,
+                  position: "relative",
+                  borderRadius: 14 * s,
+                  overflow: "hidden",
+                  boxShadow: "0 0 0 1px rgba(255,255,255,.18), 0 24px 60px rgba(0,0,0,.5)",
+                }}
+              >
+                <div
+                  style={{
+                    width: w,
+                    height: h,
+                    transform: `scale(${s})`,
+                    transformOrigin: "0 0",
+                    position: "absolute",
+                    left: 0,
+                    top: 0,
+                  }}
+                >
+                  {children}
+                </div>
+              </motion.div>
             </div>
-          </motion.div>
-        </div>
-      </div>
+          </div>
+        )}
+      </AnimatePresence>
     </MotionConfig>,
     document.body,
   );
@@ -1054,11 +1128,11 @@ export function CardStudio({
   const [busy, setBusy] = useState<"" | "share" | "save">("");
   const [msg, setMsg] = useState("");
   const [viewerOpen, setViewerOpen] = useState(false);
+  const [viewerOrigin, setViewerOrigin] = useState<ViewerOrigin | null>(null);
   const [nameInput, setNameInput] = useState(() => displayNameOrNull(sub.data) ?? "");
   const [hideName, setHideName] = useState(false);
   const [sheetMode, setSheetMode] = useState<"save" | "share" | null>(null);
   const [savedImage, setSavedImage] = useState<SavedCardImage | null>(null);
-  const [lastExported, setLastExported] = useState<SavedCardImage | null>(null);
   const [lastReceipt, setLastReceipt] = useState<DonationReceipt | null>(null);
   const [dragY, setDragY] = useState(0);
   const [dragging, setDragging] = useState(false);
@@ -1132,13 +1206,9 @@ export function CardStudio({
     const t = setTimeout(() => {
       setMsg("");
       setLastReceipt(null);
-    }, lastReceipt ? 7000 : lastExported ? 5200 : 2600);
+    }, lastReceipt ? 7000 : 2800);
     return () => clearTimeout(t);
-  }, [msg, lastReceipt, lastExported]);
-
-  useEffect(() => {
-    setLastExported(null);
-  }, [style, activeThemeIdx, formatIdx, effectiveDisplayName]);
+  }, [msg, lastReceipt]);
 
   const stepTheme = (dir: 1 | -1) => {
     setTheme((prev) => ((prev + dir) % nThemes + nThemes) % nThemes);
@@ -1146,14 +1216,14 @@ export function CardStudio({
 
   const handleDonated = (receipt: DonationReceipt) => {
     setLastReceipt(receipt);
-    setMsg("Saved! Thanks for helping research.");
+    setMsg("Saved · Thanks!");
   };
 
   const handleQuickUndo = async () => {
     if (!lastReceipt) return;
     await withdrawItems([lastReceipt]);
     setLastReceipt(null);
-    setMsg("Donation undone.");
+    setMsg("Donation undone");
   };
 
   const handleQuickReceipt = () => {
@@ -1166,8 +1236,9 @@ export function CardStudio({
   };
 
   const ratioTag = format.ratio.replace(":", "x");
-  const fileName = `ai-wrapped-${sub.data.year}-${sub.detected_chatbot}-${st.id}-${ratioTag}.png`;
-  const shareText = `My AI Wrapped ${sub.data.year}: ${sub.data.identity.persona}`;
+  const botDisplay = chatbotLabel(sub.detected_chatbot, sub.data.meta.chatbot_name);
+  const fileName = `${sub.detected_chatbot}-wrapped-${sub.data.year}-${st.id}-${ratioTag}.png`;
+  const shareText = `My ${botDisplay} Wrapped ${sub.data.year}: ${sub.data.identity.persona}`;
   const activeCardEl = () => {
     if (compact) {
       if (format.id !== "story" && exportRef.current) return exportRef.current;
@@ -1191,8 +1262,6 @@ export function CardStudio({
         outW: format.outW,
         outH: format.outH,
       };
-      setLastExported(artifact);
-
       if (iab.isInApp) {
         setMsg("Card ready! Screenshot or open in Chrome.");
         return { ok: true, openPreview: () => setSavedImage(artifact) };
@@ -1207,7 +1276,7 @@ export function CardStudio({
         a.click();
         a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 4000);
-        setMsg(`Saved ${format.ratio} PNG! Ready to post.`);
+        setMsg(`Saved ${format.ratio} PNG`);
         return { ok: true };
       } catch {
         setMsg("Card ready! Open preview to save.");
@@ -1236,8 +1305,6 @@ export function CardStudio({
         outW: format.outW,
         outH: format.outH,
       };
-      setLastExported(artifact);
-
       if (iab.isInApp) {
         return { ok: true, openPreview: () => setSavedImage(artifact) };
       }
@@ -1272,8 +1339,21 @@ export function CardStudio({
   const toastNode = msg ? (
     <div className="smsg-wrap" role="status" aria-live="polite" data-no-nav>
       <div className="smsg-card">
-        <div className="smsg-top">
-          <span className="smsg-title body">{msg}</span>
+        <span className="smsg-title">
+          <CheckIcon size={13} />
+          <span className="smsg-txt">{msg}</span>
+        </span>
+        <div className="smsg-acts">
+          {lastReceipt && (
+            <>
+              <button type="button" className="smsg-btn ghost" onClick={handleQuickUndo}>
+                Undo
+              </button>
+              <button type="button" className="smsg-btn" onClick={handleQuickReceipt}>
+                Receipt
+              </button>
+            </>
+          )}
           <button
             type="button"
             className="smsg-close"
@@ -1283,28 +1363,9 @@ export function CardStudio({
               setLastReceipt(null);
             }}
           >
-            <CloseIcon size={12} />
+            <CloseIcon size={10} />
           </button>
         </div>
-        {(lastReceipt || lastExported) && (
-          <div className="smsg-acts">
-            {lastExported && (
-              <button type="button" className="smsg-btn primary" onClick={() => setSavedImage(lastExported)}>
-                View PNG
-              </button>
-            )}
-            {lastReceipt && (
-              <>
-                <button type="button" className="smsg-btn" onClick={handleQuickUndo}>
-                  Undo
-                </button>
-                <button type="button" className="smsg-btn" onClick={handleQuickReceipt}>
-                  Receipt
-                </button>
-              </>
-            )}
-          </div>
-        )}
       </div>
     </div>
   ) : null;
@@ -1441,11 +1502,15 @@ export function CardStudio({
                     pointerEvents: isActive || isPeek ? "auto" : "none",
                     transform: `translate3d(-50%, calc(-50% + ${yPos}px), 0) scale(${itemScale})`,
                   }}
-                  onClick={() => {
+                  onClick={(e) => {
                     if (justDraggedRef.current) return;
                     if (delta < 0) stepTheme(-1);
                     else if (delta > 0) stepTheme(1);
-                    else setViewerOpen(true);
+                    else {
+                      const r = e.currentTarget.getBoundingClientRect();
+                      setViewerOrigin({ cx: r.left + r.width / 2, cy: r.top + r.height / 2, w: r.width });
+                      setViewerOpen(true);
+                    }
                   }}
                 >
                   <div
@@ -1467,13 +1532,9 @@ export function CardStudio({
           </div>
         </div>
 
-        <AnimatePresence>
-          {viewerOpen && (
-            <CardViewer w={STORY_FORMAT.w} h={STORY_FORMAT.h} onClose={() => setViewerOpen(false)}>
-              <ShareCard sub={sub} style={style} theme={activeThemeIdx} format={STORY_FORMAT} displayName={effectiveDisplayName} />
-            </CardViewer>
-          )}
-        </AnimatePresence>
+        <CardViewer open={viewerOpen} origin={viewerOrigin} w={STORY_FORMAT.w} h={STORY_FORMAT.h} onClose={() => setViewerOpen(false)}>
+          <ShareCard sub={sub} style={style} theme={activeThemeIdx} format={STORY_FORMAT} displayName={effectiveDisplayName} />
+        </CardViewer>
 
         {format.id !== "story" && (
           <div className="cv-export-stage" aria-hidden>
