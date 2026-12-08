@@ -137,7 +137,7 @@ function Poster({ sub, f, t, displayName }: CardProps) {
   const name = cleanCardName(displayName);
   const isSquare = f.id === "square";
   const isFeed = f.id === "feed";
-  const topPrompts = pickCardRepeatedPrompts(d, isSquare ? 2 : isFeed ? 2 : 3);
+  const topPrompts = pickCardRepeatedPrompts(d, isSquare ? 2 : 3);
   const dark = Boolean(t.isDark);
   const lift = awards.length > 1 ? 26 : 0;
   const decoShadow = t.bg === INK ? "6px 6px 0 rgba(246, 244, 238, 0.22)" : "6px 6px 0 #0b0b0b";
@@ -156,9 +156,9 @@ function Poster({ sub, f, t, displayName }: CardProps) {
           background: t.tiles[0],
           boxShadow: decoShadow,
           right: isSquare ? -48 : isFeed ? -44 : -34,
-          top: isSquare ? 72 : isFeed ? 116 : 215 - lift,
-          width: isSquare ? 68 : isFeed ? 84 : 96,
-          height: isSquare ? 68 : isFeed ? 84 : 96,
+          top: isSquare ? 68 : isFeed ? 98 : 172 - lift,
+          width: isSquare ? 68 : isFeed ? 80 : 92,
+          height: isSquare ? 68 : isFeed ? 80 : 92,
           rotate: "-10deg",
         }}
       />
@@ -167,10 +167,10 @@ function Poster({ sub, f, t, displayName }: CardProps) {
         style={{
           background: t.tiles[1],
           boxShadow: decoShadow,
-          right: isSquare ? 10 : isFeed ? 20 : 44,
-          top: isSquare ? 128 : isFeed ? 182 : 296 - lift,
-          width: isSquare ? 36 : isFeed ? 46 : 54,
-          height: isSquare ? 36 : isFeed ? 46 : 54,
+          right: isSquare ? 10 : isFeed ? 18 : 42,
+          top: isSquare ? 124 : isFeed ? 162 : 250 - lift,
+          width: isSquare ? 36 : isFeed ? 44 : 52,
+          height: isSquare ? 36 : isFeed ? 44 : 52,
           rotate: "12deg",
         }}
       />
@@ -183,58 +183,66 @@ function Poster({ sub, f, t, displayName }: CardProps) {
         </span>
       </div>
 
-      {name && (
+      <div className="poster-hero">
+        {name && (
+          <div
+            className="cv-name-badge display"
+            style={{
+              background: dark ? PAPER : INK,
+              color: dark ? INK : t.accent,
+            }}
+          >
+            {name}&apos;s {d.year}
+          </div>
+        )}
+
+        <FitText
+          className="display nm"
+          size={isSquare ? (name ? "27px" : "32px") : isFeed ? (name ? "35px" : "40px") : name ? "43px" : "48px"}
+          lines={2}
+          style={{ marginTop: isSquare ? 5 : isFeed ? 7 : name ? 9 : 14 }}
+        >
+          {d.identity.persona}
+        </FitText>
         <div
-          className="cv-name-badge display"
+          className="stk label"
           style={{
-            background: dark ? PAPER : INK,
+            background: dark ? t.accent : INK,
             color: dark ? INK : t.accent,
           }}
         >
-          {name}&apos;s {d.year}
+          {d.identity.dynamic}
+          {!isSquare && (
+            <small style={dark ? { color: INK, opacity: 0.78 } : undefined}>{subSticker}</small>
+          )}
         </div>
-      )}
-
-      <FitText
-        className="display nm"
-        size={isSquare ? (name ? "28px" : "33px") : isFeed ? (name ? "33px" : "38px") : name ? "42px" : "46px"}
-        lines={2}
-        style={{ marginTop: isSquare ? 6 : isFeed ? 8 : name ? 10 : 20 }}
-      >
-        {d.identity.persona}
-      </FitText>
-      <div
-        className="stk label"
-        style={{
-          background: dark ? t.accent : INK,
-          color: dark ? INK : t.accent,
-        }}
-      >
-        {d.identity.dynamic}
-        {!isSquare && (
-          <small style={dark ? { color: INK, opacity: 0.78 } : undefined}>{subSticker}</small>
-        )}
+        <FitText
+          className="sub"
+          size={isSquare ? "10.5px" : isFeed ? "13px" : "14.5px"}
+          lines={isSquare ? 2 : isFeed ? 3 : 4}
+          min={8.5}
+        >
+          {d.identity.roast}
+        </FitText>
       </div>
-      <FitText
-        className="sub"
-        size={isSquare ? "10.5px" : isFeed ? "12px" : "14px"}
-        lines={isSquare ? 2 : isFeed ? 3 : 4}
-        min={8.5}
-      >
-        {d.identity.roast}
-      </FitText>
-      <div className="grow" />
+
       {topPrompts.length > 0 && (
-        <div className="cv-prompts">
-          <span className="label cv-prompts-lbl">Top prompts</span>
+        <div
+          className="cv-prompts poster-prompts"
+          style={{
+            background: dark ? "rgba(246, 244, 238, 0.06)" : "rgba(11, 11, 11, 0.06)",
+            borderColor: dark ? "rgba(246, 244, 238, 0.22)" : "rgba(11, 11, 11, 0.22)",
+          }}
+        >
+          <span className="label cv-prompts-lbl">Most repeated prompts</span>
           <div className="cv-prompts-list">
             {topPrompts.map((p) => (
               <span
                 key={p}
                 className="cv-prompt-chip"
                 style={{
-                  background: dark ? "rgba(246, 244, 238, 0.1)" : "rgba(11, 11, 11, 0.08)",
-                  borderColor: dark ? "rgba(246, 244, 238, 0.28)" : "rgba(11, 11, 11, 0.28)",
+                  background: dark ? "rgba(246, 244, 238, 0.12)" : "rgba(11, 11, 11, 0.09)",
+                  borderColor: dark ? "rgba(246, 244, 238, 0.3)" : "rgba(11, 11, 11, 0.28)",
                 }}
               >
                 &ldquo;{p}&rdquo;
@@ -243,34 +251,37 @@ function Poster({ sub, f, t, displayName }: CardProps) {
           </div>
         </div>
       )}
-      <div className="big3">
-        {metrics.map((m) => (
-          <div key={m.label}>
-            <b>{m.big}</b>
-            <span>{m.label}</span>
-          </div>
-        ))}
-      </div>
-      {awards.length > 0 && (
-        <div className="aws">
-          {awards.map((a) => (
-            <span
-              key={a.title}
-              style={{
-                background: dark ? t.accent : INK,
-                color: dark ? INK : t.accent,
-              }}
-            >
-              ★ {a.title}
-            </span>
+
+      <div className="poster-bottom">
+        <div className="big3">
+          {metrics.map((m) => (
+            <div key={m.label}>
+              <b>{m.big}</b>
+              <span>{m.label}</span>
+            </div>
           ))}
         </div>
-      )}
-      <div className="row label foot">
-        <span>{name ? `${name.toUpperCase()} · ${wrappedTitle} ${CURRENT_YEAR}` : `${wrappedTitle} · ${CURRENT_YEAR}`}</span>
-        <span className="sig">
-          <EmojiImg emoji={d.identity.emoji} size={isSquare ? 24 : isFeed ? 26 : 30} />
-        </span>
+        {awards.length > 0 && (
+          <div className="aws">
+            {awards.map((a) => (
+              <span
+                key={a.title}
+                style={{
+                  background: dark ? t.accent : INK,
+                  color: dark ? INK : t.accent,
+                }}
+              >
+                ★ {a.title}
+              </span>
+            ))}
+          </div>
+        )}
+        <div className="row label foot">
+          <span>{name ? `${name.toUpperCase()} · ${wrappedTitle} ${CURRENT_YEAR}` : `${wrappedTitle} · ${CURRENT_YEAR}`}</span>
+          <span className="sig">
+            <EmojiImg emoji={d.identity.emoji} size={isSquare ? 24 : isFeed ? 26 : 30} />
+          </span>
+        </div>
       </div>
     </div>
   );
@@ -481,7 +492,7 @@ function GrainCard({ sub, f, t, displayName }: CardProps) {
   const name = cleanCardName(displayName);
   const isSquare = f.id === "square";
   const isFeed = f.id === "feed";
-  const topPrompts = pickCardRepeatedPrompts(d, isSquare ? 2 : isFeed ? 2 : 3);
+  const topPrompts = pickCardRepeatedPrompts(d, isSquare ? 2 : 3);
   const grainUrl = useMemo(() => getGrainDataUrl(), []);
   const dark = Boolean(t.isDark);
   const glassBg = dark ? "rgba(11, 11, 11, 0.38)" : "rgba(255, 255, 255, 0.48)";
@@ -549,7 +560,7 @@ function GrainCard({ sub, f, t, displayName }: CardProps) {
 
           <FitText
             className="display nm grain-persona"
-            size={isSquare ? (name ? "28px" : "33px") : isFeed ? (name ? "33px" : "38px") : name ? "42px" : "46px"}
+            size={isSquare ? (name ? "27px" : "32px") : isFeed ? (name ? "35px" : "40px") : name ? "43px" : "48px"}
             lines={2}
           >
             {d.identity.persona}
@@ -565,28 +576,29 @@ function GrainCard({ sub, f, t, displayName }: CardProps) {
               </span>
             )}
           </div>
+
+          <FitText
+            className="grain-roast"
+            size={isSquare ? "10.5px" : isFeed ? "13px" : "14.5px"}
+            lines={isSquare ? 2 : isFeed ? 3 : 4}
+            min={8.5}
+          >
+            {d.identity.roast}
+          </FitText>
         </div>
 
-        <FitText
-          className="grain-roast"
-          size={isSquare ? "10.5px" : isFeed ? "12px" : "13.5px"}
-          lines={isSquare ? 2 : isFeed ? 3 : 4}
-          min={8.5}
-        >
-          {d.identity.roast}
-        </FitText>
-
-        <div className="grow" />
-
         {topPrompts.length > 0 && (
-          <div className="cv-prompts grain-prompts">
-            <span className="label cv-prompts-lbl">Top prompts</span>
+          <div className="cv-prompts grain-prompts" style={{ background: glassBg, borderColor: glassBorder }}>
+            <span className="label cv-prompts-lbl">Most repeated prompts</span>
             <div className="cv-prompts-list">
               {topPrompts.map((p) => (
                 <span
                   key={p}
                   className="cv-prompt-chip"
-                  style={{ background: glassBg, borderColor: glassBorder }}
+                  style={{
+                    background: dark ? "rgba(255, 255, 255, 0.08)" : "rgba(11, 11, 11, 0.06)",
+                    borderColor: glassBorder,
+                  }}
                 >
                   &ldquo;{p}&rdquo;
                 </span>
@@ -595,34 +607,36 @@ function GrainCard({ sub, f, t, displayName }: CardProps) {
           </div>
         )}
 
-        <div className="grain-stats" style={{ background: glassBg, borderColor: glassBorder }}>
-          {metrics.map((m, idx) => (
-            <div
-              key={m.label}
-              className="grain-stat"
-              style={idx > 0 ? { borderColor: glassBorder } : undefined}
-            >
-              <b className="display">{m.big}</b>
-              <span className="label">{m.label}</span>
-            </div>
-          ))}
-        </div>
-
-        {awards.length > 0 && (
-          <div className="grain-awards">
-            {awards.map((a) => (
-              <span key={a.title} className="label" style={{ background: glassBg, borderColor: glassBorder }}>
-                ★ {a.title}
-              </span>
+        <div className="grain-bottom">
+          <div className="grain-stats" style={{ background: glassBg, borderColor: glassBorder }}>
+            {metrics.map((m, idx) => (
+              <div
+                key={m.label}
+                className="grain-stat"
+                style={idx > 0 ? { borderColor: glassBorder } : undefined}
+              >
+                <b className="display">{m.big}</b>
+                <span className="label">{m.label}</span>
+              </div>
             ))}
           </div>
-        )}
 
-        <div className="row label grain-foot">
-          <span>{name ? `${name.toUpperCase()} · ${wrappedTitle}` : `${wrappedTitle} · ${CURRENT_YEAR}`}</span>
-          <span className="sig">
-            <EmojiImg emoji={d.identity.emoji} size={isSquare ? 23 : isFeed ? 25 : 28} />
-          </span>
+          {awards.length > 0 && (
+            <div className="grain-awards">
+              {awards.map((a) => (
+                <span key={a.title} className="label" style={{ background: glassBg, borderColor: glassBorder }}>
+                  ★ {a.title}
+                </span>
+              ))}
+            </div>
+          )}
+
+          <div className="row label grain-foot">
+            <span>{name ? `${name.toUpperCase()} · ${wrappedTitle}` : `${wrappedTitle} · ${CURRENT_YEAR}`}</span>
+            <span className="sig">
+              <EmojiImg emoji={d.identity.emoji} size={isSquare ? 23 : isFeed ? 25 : 28} />
+            </span>
+          </div>
         </div>
       </div>
     </div>
