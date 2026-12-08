@@ -1681,7 +1681,7 @@ function FinalCard({
     c.hold(true);
     pingFunnelMilestone("story_complete", sub.detected_chatbot, sub.data.meta.coverage);
   }, [c, sub.detected_chatbot, sub.data.meta.coverage]);
-  return <CardStudio sub={sub} compact extra={<SeeMore />} onUpdateSub={onUpdateSub} />;
+  return <CardStudio sub={sub} compact centered extra={<SeeMore />} onUpdateSub={onUpdateSub} />;
 }
 
 /* ------------------------------------------------------------------- builder */

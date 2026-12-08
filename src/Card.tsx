@@ -1038,11 +1038,13 @@ const STRIP_PAD = 10;
 export function CardStudio({
   sub,
   compact,
+  centered,
   extra,
   onUpdateSub,
 }: {
   sub: SubmissionRecord;
   compact?: boolean;
+  centered?: boolean;
   extra?: ReactNode;
   onUpdateSub?: (next: SubmissionRecord) => void;
 }) {
@@ -1099,7 +1101,9 @@ export function CardStudio({
       const h = el.clientHeight;
       if (!w || !h) return;
       const maxH = h * 0.78;
-      const maxW = Math.max(160, w - STRIP_PAD);
+      const maxW = centered
+        ? Math.max(176, w - (w < 370 ? 134 : 142))
+        : Math.max(160, w - STRIP_PAD);
       const cardW = Math.min(maxW, maxH * (previewFormat.w / previewFormat.h));
       setCardBox({ w: cardW, h: cardW * (previewFormat.h / previewFormat.w) });
     };
@@ -1107,7 +1111,7 @@ export function CardStudio({
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [compact, previewFormat.w, previewFormat.h]);
+  }, [compact, centered, previewFormat.w, previewFormat.h]);
 
   useEffect(() => {
     loadSnapdom().catch(() => {});
@@ -1393,7 +1397,7 @@ export function CardStudio({
 
     return (
       <div
-        className="studio compact"
+        className={`studio compact${centered ? " centered" : ""}`}
         data-no-nav
         data-swipe-x
         style={{ "--cw": `${cardBox.w}px`, "--ch": `${cardBox.h}px` } as CSSProperties}
