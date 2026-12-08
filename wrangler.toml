@@ -6,6 +6,10 @@ name = "ai-wrapped-2026"
 compatibility_date = "2026-12-08"
 pages_build_output_dir = "dist"
 
+[vars]
+ALLOWED_ORIGINS = "https://ai-wrapped-2026.pages.dev,https://meneon114.github.io,http://localhost:8766,http://127.0.0.1:8766,http://localhost:4321"
+ENABLE_FUNNEL_PING = "1"
+
 [[d1_databases]]
 binding = "DB"
 database_name = "ai-wrapped-research"
