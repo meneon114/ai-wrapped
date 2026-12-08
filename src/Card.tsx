@@ -1,14 +1,10 @@
-import { forwardRef, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import { forwardRef, memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { createPortal } from "react-dom";
-import { Swiper, SwiperSlide } from "swiper/react";
-import { Mousewheel, Virtual } from "swiper/modules";
-import type { Swiper as SwiperT } from "swiper";
-import "swiper/css";
-import "swiper/css/virtual";
 import { fgFor, getBrandTheme } from "./brands";
 import { calibrateWrapped } from "./calibrate";
-import { DownloadConsentSheet } from "./DownloadConsentSheet";
+import { DownloadConsentSheet, type ExportResult } from "./DownloadConsentSheet";
+import { blobToDataUrl, detectInAppBrowser, type InAppBrowserInfo } from "./inAppBrowser";
 import { downloadTextFile, updateCurrentDisplayName } from "./research";
 import {
   CADENCE_LABEL,
@@ -27,12 +23,22 @@ import {
   type SubmissionRecord,
 } from "./schema";
 import { formatReceiptsTxt, withdrawItems } from "./telemetry";
-import { Arrow, CloseIcon, FitText, GROW } from "./ui";
+import { Arrow, CloseIcon, FitText } from "./ui";
 
 export type Format = { id: "story"; label: string; w: number; h: number };
 export const STORY_FORMAT: Format = { id: "story", label: "Story", w: 360, h: 640 };
 
-type Theme = { name: string; bg: string; fg: string; accent: string; tiles: string[] };
+type Theme = {
+  name: string;
+  bg: string;
+  fg: string;
+  accent: string;
+  tiles: string[];
+  gradient?: string;
+  swatchBg?: string;
+  isDark?: boolean;
+};
+
 const INK = "#0B0B0B",
   PAPER = "#F6F4EE",
   LIME = "#D4FF3F",
@@ -40,15 +46,49 @@ const INK = "#0B0B0B",
   COBALT = "#2E3BFF",
   TANG = "#FF6A1F",
   GREEN = "#39D353",
-  LILAC = "#C9B3FF";
+  SKY = "#8EE8FF",
+  MINT = "#7DF5C8";
 
 type CardProps = { sub: SubmissionRecord; f: Format; t: Theme; displayName: string | null };
 type Style = { id: string; label: string; themes: Theme[]; Card: (x: CardProps) => ReactNode };
 
-function cardHeaderBrand(displayName: string | null, year: number): string {
-  if (!displayName) return `AI WRAPPED · ${year}`;
-  const clean = displayName.trim().slice(0, 14).toUpperCase();
-  return `${clean}'S WRAPPED · ${year}`;
+/** Deterministic 128x128 organic monochrome film grain PNG cached once (exports identically in snapdom). */
+let cachedGrainUrl: string | null = null;
+function getGrainDataUrl(): string {
+  if (cachedGrainUrl !== null) return cachedGrainUrl;
+  if (typeof document === "undefined") return "";
+  try {
+    const size = 128;
+    const canvas = document.createElement("canvas");
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return "";
+    const img = ctx.createImageData(size, size);
+    const data = img.data;
+    let seed = 0x9e3779b9;
+    for (let i = 0; i < data.length; i += 4) {
+      seed ^= seed << 13;
+      seed ^= seed >>> 17;
+      seed ^= seed << 5;
+      const v = (seed >>> 24) & 255;
+      data[i] = v;
+      data[i + 1] = v;
+      data[i + 2] = v;
+      data[i + 3] = 92;
+    }
+    ctx.putImageData(img, 0, 0);
+    cachedGrainUrl = canvas.toDataURL("image/png");
+    return cachedGrainUrl;
+  } catch {
+    return "";
+  }
+}
+
+function cleanCardName(displayName: string | null): string | null {
+  if (!displayName) return null;
+  const trimmed = displayName.trim().slice(0, 22);
+  return trimmed || null;
 }
 
 function Poster({ sub, t, displayName }: CardProps) {
@@ -59,6 +99,7 @@ function Poster({ sub, t, displayName }: CardProps) {
   const bot = chatbotLabel(sub.detected_chatbot, d.meta.chatbot_name).toUpperCase();
   const metrics = pickTopCardMetrics(d, stats);
   const awards = d.identity.awards.slice(0, 2);
+  const name = cleanCardName(displayName);
   const lift = awards.length > 1 ? 26 : 0;
 
   const subSticker = isKnown(d.usage.peak_time)
@@ -69,19 +110,32 @@ function Poster({ sub, t, displayName }: CardProps) {
 
   return (
     <div className="cv poster story" style={{ background: t.bg, color: t.fg }}>
-      <i className="deco" style={{ background: t.tiles[0], right: -34, top: 210 - lift, rotate: "-10deg" }} />
+      <i className="deco" style={{ background: t.tiles[0], right: -34, top: 215 - lift, rotate: "-10deg" }} />
       <i
         className="deco"
-        style={{ background: t.tiles[1], right: 44, top: 292 - lift, width: 54, height: 54, rotate: "12deg" }}
+        style={{ background: t.tiles[1], right: 44, top: 296 - lift, width: 54, height: 54, rotate: "12deg" }}
       />
       <div className="row label">
-        <span className="cv-hdr-name">{cardHeaderBrand(displayName, d.year)}</span>
+        <span>AI WRAPPED · {d.year}</span>
         <span className="cv-brand">
           <Logo size={14} monochrome />
           <span>{bot}</span>
         </span>
       </div>
-      <FitText className="display nm" size="46px" lines={2} style={{ marginTop: 22 }}>
+
+      {name && (
+        <div
+          className="cv-name-badge display"
+          style={{
+            background: t.fg === PAPER ? PAPER : INK,
+            color: t.fg === PAPER ? INK : t.accent,
+          }}
+        >
+          {name}&apos;s {d.year}
+        </div>
+      )}
+
+      <FitText className="display nm" size={name ? "42px" : "46px"} lines={2} style={{ marginTop: name ? 10 : 20 }}>
         {d.identity.persona}
       </FitText>
       <div className="stk label" style={{ background: INK, color: t.accent }}>
@@ -108,7 +162,7 @@ function Poster({ sub, t, displayName }: CardProps) {
         </div>
       )}
       <div className="row label foot">
-        <span>AI WRAPPED · {CURRENT_YEAR}</span>
+        <span>{name ? `${name.toUpperCase()} · AI WRAPPED ${CURRENT_YEAR}` : `AI WRAPPED · ${CURRENT_YEAR}`}</span>
         <span className="sig">{d.identity.emoji}</span>
       </div>
     </div>
@@ -123,6 +177,7 @@ function Bento({ sub, t, displayName }: CardProps) {
   const bot = chatbotLabel(sub.detected_chatbot, d.meta.chatbot_name).toUpperCase();
   const topTopic = d.topics.top_topics[0];
   const uprising = stats.robotUprising;
+  const name = cleanCardName(displayName);
 
   const primary =
     stats.hasMetrics && stats.estHours !== null
@@ -162,21 +217,34 @@ function Bento({ sub, t, displayName }: CardProps) {
     };
   };
 
+  const heroFg = fgFor(t.tiles[0], INK, PAPER);
+
   return (
     <div className="cv bento story" style={{ background: t.bg, color: t.fg }}>
       <div className="row label" style={{ padding: "0 4px" }}>
-        <span className="cv-hdr-name">{cardHeaderBrand(displayName, d.year)}</span>
+        <span>AI WRAPPED · {d.year}</span>
         <span className="cv-brand">
           <Logo size={14} monochrome />
           <span>{bot}</span>
         </span>
       </div>
       <div className="bg">
-        <div className="tl span2" style={tile(0)}>
-          <FitText className="display nm" size="32px" lines={2}>
+        <div className="tl span2 bento-hero-tl" style={tile(0)}>
+          {name && (
+            <span
+              className="bento-name-tag label"
+              style={{
+                background: heroFg,
+                color: t.tiles[0],
+              }}
+            >
+              {name}&apos;s {d.year}
+            </span>
+          )}
+          <FitText className="display nm" size={name ? "24px" : "30px"} lines={2}>
             {d.identity.persona}
           </FitText>
-          <div className="label" style={{ marginTop: 4, opacity: 0.85 }}>
+          <div className="label bento-dyn" style={{ opacity: 0.85 }}>
             {d.identity.dynamic}
           </div>
         </div>
@@ -204,13 +272,136 @@ function Bento({ sub, t, displayName }: CardProps) {
           <b style={{ fontSize: 21 }}>{topTopic?.role || topTopic?.name || "Everything"}</b>
           <small>{topTopic ? `${topTopic.share_pct}% · ${topTopic.name}` : "Top topic"}</small>
         </div>
-        <div className="tl span2" style={tile(0)}>
+        <div className="tl span2" style={tile(2)}>
           <span className="label">Top award</span>
           <b style={{ fontSize: 21 }}>{d.identity.awards[0]?.title ?? d.identity.persona}</b>
         </div>
       </div>
-      <div className="row label" style={{ padding: "0 4px", opacity: 0.72 }}>
-        <span>AI WRAPPED · {CURRENT_YEAR}</span>
+      <div className="row label" style={{ padding: "0 4px", opacity: 0.78 }}>
+        <span>{name ? `${name.toUpperCase()}'S WRAPPED · ${CURRENT_YEAR}` : `AI WRAPPED · ${CURRENT_YEAR}`}</span>
+      </div>
+    </div>
+  );
+}
+
+function GrainCard({ sub, t, displayName }: CardProps) {
+  const d = sub.data;
+  const stats = useMemo(() => calibrateWrapped(d, sub.submitted_at), [d, sub.submitted_at]);
+  const brand = getBrandTheme(sub.detected_chatbot);
+  const Logo = brand.Logo;
+  const bot = chatbotLabel(sub.detected_chatbot, d.meta.chatbot_name).toUpperCase();
+  const metrics = pickTopCardMetrics(d, stats);
+  const awards = d.identity.awards.slice(0, 2);
+  const name = cleanCardName(displayName);
+  const grainUrl = useMemo(() => getGrainDataUrl(), []);
+  const dark = Boolean(t.isDark);
+  const glassBg = dark ? "rgba(11, 11, 11, 0.38)" : "rgba(255, 255, 255, 0.48)";
+  const glassBorder = dark ? "rgba(255, 255, 255, 0.22)" : "rgba(11, 11, 11, 0.18)";
+
+  const subSticker = isKnown(d.usage.peak_time)
+    ? PEAK_TIME_LABEL[d.usage.peak_time].toUpperCase()
+    : d.usage.busiest_month
+      ? `PEAK: ${MONTHS_LONG[d.usage.busiest_month - 1].toUpperCase()}`
+      : DEPTH_LABEL[d.usage.session_depth].toUpperCase();
+
+  return (
+    <div
+      className="cv grain story"
+      style={{
+        backgroundColor: t.bg,
+        backgroundImage: t.gradient,
+        color: t.fg,
+      }}
+    >
+      {grainUrl && (
+        <div
+          className="cv-grain-tex"
+          style={{
+            backgroundImage: `url(${grainUrl})`,
+            opacity: dark ? 0.34 : 0.24,
+          }}
+          aria-hidden
+        />
+      )}
+
+      <div className="cv-grain-inner">
+        <div className="row label">
+          <span>AI WRAPPED · {d.year}</span>
+          <span className="cv-brand">
+            <Logo size={14} monochrome />
+            <span>{bot}</span>
+          </span>
+        </div>
+
+        <div className="grain-head-block">
+          {name && (
+            <div className="grain-name-row">
+              <span
+                className="grain-name-pill display"
+                style={{
+                  background: dark ? "rgba(255, 255, 255, 0.14)" : "rgba(11, 11, 11, 0.1)",
+                  borderColor: glassBorder,
+                }}
+              >
+                {name}
+              </span>
+              <span
+                className="label grain-ed"
+                style={{
+                  background: dark ? "rgba(11, 11, 11, 0.32)" : "rgba(11, 11, 11, 0.08)",
+                  borderColor: glassBorder,
+                }}
+              >
+                {d.year} EDITION
+              </span>
+            </div>
+          )}
+
+          <FitText className="display nm grain-persona" size={name ? "42px" : "46px"} lines={2}>
+            {d.identity.persona}
+          </FitText>
+
+          <div className="grain-sub-pills">
+            <span className="label grain-chip" style={{ background: t.fg, color: t.bg }}>
+              {d.identity.dynamic}
+            </span>
+            <span className="label grain-chip ghost" style={{ borderColor: glassBorder, background: glassBg }}>
+              {subSticker}
+            </span>
+          </div>
+        </div>
+
+        <p className="grain-roast">{d.identity.roast}</p>
+
+        <div className="grow" />
+
+        <div className="grain-stats" style={{ background: glassBg, borderColor: glassBorder }}>
+          {metrics.map((m, idx) => (
+            <div
+              key={m.label}
+              className="grain-stat"
+              style={idx > 0 ? { borderTopColor: glassBorder } : undefined}
+            >
+              <b className="display">{m.big}</b>
+              <span className="label">{m.label}</span>
+            </div>
+          ))}
+        </div>
+
+        {awards.length > 0 && (
+          <div className="grain-awards">
+            {awards.map((a) => (
+              <span key={a.title} className="label" style={{ background: glassBg, borderColor: glassBorder }}>
+                ★ {a.title}
+              </span>
+            ))}
+          </div>
+        )}
+
+        <div className="row label grain-foot">
+          <span>{name ? `${name.toUpperCase()} · AI WRAPPED` : `AI WRAPPED · ${CURRENT_YEAR}`}</span>
+          <span className="sig">{d.identity.emoji}</span>
+        </div>
       </div>
     </div>
   );
@@ -228,29 +419,82 @@ export const STYLES: Style[] = [
     ],
   },
   {
+    id: "grain",
+    label: "Grain",
+    Card: GrainCard,
+    themes: [
+      {
+        name: "Solar ember",
+        bg: "#140D0B",
+        fg: PAPER,
+        accent: "#FFB72B",
+        tiles: [TANG, "#FFB72B"],
+        isDark: true,
+        gradient:
+          "radial-gradient(circle at 12% 14%, rgba(255, 106, 31, 0.92) 0%, transparent 56%), radial-gradient(circle at 88% 26%, rgba(255, 183, 43, 0.72) 0%, transparent 52%), radial-gradient(circle at 76% 86%, rgba(255, 59, 107, 0.85) 0%, transparent 58%), linear-gradient(160deg, #1A100D 0%, #0E0A0A 100%)",
+        swatchBg: "linear-gradient(135deg, #FF6A1F, #FFB72B 55%, #FF3B6B)",
+      },
+      {
+        name: "Ocean acid",
+        bg: "#07142B",
+        fg: PAPER,
+        accent: LIME,
+        tiles: [COBALT, MINT],
+        isDark: true,
+        gradient:
+          "linear-gradient(180deg, rgba(5, 11, 24, 0.48) 0%, rgba(5, 11, 24, 0.08) 28%, rgba(5, 11, 24, 0.1) 74%, rgba(5, 11, 24, 0.56) 100%), radial-gradient(circle at 14% 22%, rgba(46, 91, 255, 0.88) 0%, transparent 56%), radial-gradient(circle at 86% 36%, rgba(44, 230, 155, 0.44) 0%, transparent 50%), radial-gradient(circle at 72% 76%, rgba(212, 255, 63, 0.36) 0%, transparent 50%), linear-gradient(165deg, #07142B 0%, #061A20 100%)",
+        swatchBg: "linear-gradient(135deg, #2E5BFF, #2CE69B 58%, #D4FF3F)",
+      },
+      {
+        name: "Sunlit matcha",
+        bg: "#F5EFE0",
+        fg: INK,
+        accent: INK,
+        tiles: [LIME, TANG],
+        isDark: false,
+        gradient:
+          "radial-gradient(circle at 16% 16%, rgba(212, 255, 63, 0.88) 0%, transparent 56%), radial-gradient(circle at 88% 24%, rgba(255, 138, 61, 0.66) 0%, transparent 54%), radial-gradient(circle at 72% 88%, rgba(57, 211, 83, 0.62) 0%, transparent 56%), linear-gradient(160deg, #F6F1E2 0%, #ECE6D4 100%)",
+        swatchBg: "linear-gradient(135deg, #D4FF3F, #FF8A3D 55%, #39D353)",
+      },
+      {
+        name: "Coral noir",
+        bg: "#0B0B0D",
+        fg: PAPER,
+        accent: PINK,
+        tiles: [PINK, TANG],
+        isDark: true,
+        gradient:
+          "radial-gradient(circle at 84% 16%, rgba(255, 79, 176, 0.86) 0%, transparent 54%), radial-gradient(circle at 16% 78%, rgba(255, 106, 31, 0.78) 0%, transparent 56%), radial-gradient(circle at 72% 84%, rgba(255, 59, 92, 0.65) 0%, transparent 50%), linear-gradient(160deg, #110B10 0%, #0A0A0C 100%)",
+        swatchBg: "linear-gradient(135deg, #FF4FB0, #FF3B5C 52%, #FF6A1F)",
+      },
+    ],
+  },
+  {
     id: "bento",
     label: "Bento",
     Card: Bento,
     themes: [
-      { name: "Festival on ink", bg: INK, fg: PAPER, accent: LIME, tiles: [LIME, PINK, PAPER, TANG, LILAC, COBALT] },
-      { name: "Festival on paper", bg: PAPER, fg: INK, accent: INK, tiles: [COBALT, LIME, PINK, GREEN, TANG, LILAC] },
-      { name: "Terminal greens", bg: "#0E1A12", fg: PAPER, accent: GREEN, tiles: [GREEN, "#9BE9A8", PAPER, "#26A641", "#40C463", "#006D32"] },
+      { name: "Festival on ink", bg: INK, fg: PAPER, accent: LIME, tiles: [LIME, PINK, PAPER, TANG, SKY, COBALT] },
+      { name: "Festival on paper", bg: PAPER, fg: INK, accent: INK, tiles: [COBALT, LIME, PINK, GREEN, TANG, SKY] },
+      { name: "Terminal greens", bg: "#0E1A12", fg: PAPER, accent: GREEN, tiles: [GREEN, "#9BE9A8", PAPER, "#26A641", MINT, "#006D32"] },
     ],
   },
 ];
 
-export const ShareCard = forwardRef<
-  HTMLDivElement,
-  { sub: SubmissionRecord; style: number; theme: number; format: Format; displayName?: string | null }
->(function ShareCard({ sub, style, theme, format, displayName = null }, ref) {
-  const st = STYLES[style];
-  const Card = st.Card;
-  return (
-    <div ref={ref} className="cv-root" style={{ width: format.w, height: format.h }}>
-      <Card sub={sub} f={format} t={st.themes[theme % st.themes.length]} displayName={displayName} />
-    </div>
-  );
-});
+export const ShareCard = memo(
+  forwardRef<
+    HTMLDivElement,
+    { sub: SubmissionRecord; style: number; theme: number; format: Format; displayName?: string | null }
+  >(function ShareCard({ sub, style, theme, format, displayName = null }, ref) {
+    const st = STYLES[style % STYLES.length];
+    const Card = st.Card;
+    return (
+      <div ref={ref} className="cv-root" style={{ width: format.w, height: format.h }}>
+        <Card sub={sub} f={format} t={st.themes[theme % st.themes.length]} displayName={displayName} />
+      </div>
+    );
+  }),
+);
 
 const loadSnapdom = () => import("@zumer/snapdom");
 async function renderPng(el: HTMLElement) {
@@ -260,21 +504,158 @@ async function renderPng(el: HTMLElement) {
   return blob;
 }
 
+type SavedCardImage = {
+  blob: Blob;
+  dataUrl: string;
+  fileName: string;
+  shareText: string;
+};
+
+function ImageSaveSheet({
+  image,
+  canShare,
+  iab,
+  onClose,
+}: {
+  image: SavedCardImage;
+  canShare: boolean;
+  iab: InAppBrowserInfo;
+  onClose: () => void;
+}) {
+  const [fullClean, setFullClean] = useState(false);
+  const [hint, setHint] = useState("");
+  const closeRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    closeRef.current?.focus({ preventScroll: true });
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        if (fullClean) setFullClean(false);
+        else onClose();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose, fullClean]);
+
+  const handleNativeShare = async () => {
+    setHint("");
+    try {
+      const file = new File([image.blob], image.fileName, { type: "image/png" });
+      await navigator.share({ files: [file], text: image.shareText });
+    } catch (e) {
+      if ((e as Error)?.name !== "AbortError") {
+        setHint("Press and hold the card above, then tap Save photo.");
+      }
+    }
+  };
+
+  const handleDirectDownload = () => {
+    setHint("");
+    try {
+      const a = document.createElement("a");
+      a.href = image.dataUrl;
+      a.download = image.fileName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setHint("Download started. If nothing saved, press & hold the image above.");
+    } catch {
+      setHint("Press and hold the card above, then tap Save photo.");
+    }
+  };
+
+  if (fullClean) {
+    return createPortal(
+      <div
+        className="iss-fullscreen"
+        data-no-nav
+        role="dialog"
+        aria-modal="true"
+        aria-label="Clean full-screen card for screenshot"
+        onClick={() => setFullClean(false)}
+        onContextMenu={(e) => e.stopPropagation()}
+      >
+        <img className="iss-full-img" src={image.dataUrl} alt="Your AI Wrapped 2026 share card" />
+        <div className="iss-full-tip label">Take a screenshot · tap anywhere to return</div>
+      </div>,
+      document.body,
+    );
+  }
+
+  return createPortal(
+    <div
+      className="iss-backdrop"
+      data-no-nav
+      role="dialog"
+      aria-modal="true"
+      aria-label="Save your card image"
+      onContextMenu={(e) => e.stopPropagation()}
+    >
+      <div className="iss-scrim" onClick={onClose} />
+      <div className="iss-sheet">
+        <div className="iss-head">
+          <div>
+            <div className="label iss-eyebrow">1080 × 1920 PNG ready</div>
+            <h3 className="display iss-title">Save your card.</h3>
+          </div>
+          <button ref={closeRef} type="button" className="dcs-close" onClick={onClose} aria-label="Close">
+            <CloseIcon size={15} />
+          </button>
+        </div>
+
+        <div className="iss-stage">
+          <img className="iss-img" src={image.dataUrl} alt="Your AI Wrapped 2026 share card" />
+        </div>
+
+        <p className="iss-guide">
+          <strong>Press &amp; hold the image above</strong> and tap <strong>Save image / Save photo</strong>.
+          {iab.isInApp ? ` (${iab.appName}'s in-app browser blocks automatic downloads.)` : ""}
+        </p>
+
+        {hint && (
+          <div className="iss-hint" role="status">
+            {hint}
+          </div>
+        )}
+
+        <div className="iss-acts">
+          {canShare && (
+            <button type="button" className="btn lime iss-primary" onClick={handleNativeShare}>
+              Share / Save to Photos <Arrow dir="up" size={16} />
+            </button>
+          )}
+          <div className="iss-row">
+            <button type="button" className="btn ghost iss-sec" onClick={() => setFullClean(true)}>
+              Clean screenshot view
+            </button>
+            <button type="button" className="btn ghost iss-sec" onClick={handleDirectDownload}>
+              Direct download
+            </button>
+          </div>
+          {iab.chromeIntentUrl && (
+            <a className="iss-chrome label" href={iab.chromeIntentUrl}>
+              Or open in Chrome for 1-tap downloads ↗
+            </a>
+          )}
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
 function Fit({
   w,
   h,
   children,
   max = 1,
-  layoutId,
-  hidden,
   onClick,
 }: {
   w: number;
   h: number;
   children: ReactNode;
   max?: number;
-  layoutId?: string;
-  hidden?: boolean;
   onClick?: () => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
@@ -294,55 +675,31 @@ function Fit({
   return (
     <div ref={box} className="fit" onClick={onClick}>
       {s > 0 && (
-        <CardBox w={w} h={h} s={s} layoutId={layoutId} hidden={hidden}>
-          {children}
-        </CardBox>
+        <div
+          style={{
+            width: w * s,
+            height: h * s,
+            position: "relative",
+            borderRadius: 14 * s,
+            overflow: "hidden",
+            boxShadow: "0 0 0 1px rgba(255,255,255,.16), 0 18px 50px rgba(0,0,0,.35)",
+          }}
+        >
+          <div style={{ width: w, height: h, transform: `scale(${s})`, transformOrigin: "0 0", position: "absolute", left: 0, top: 0 }}>
+            {children}
+          </div>
+        </div>
       )}
     </div>
   );
 }
 
-function CardBox({
-  w,
-  h,
-  s,
-  layoutId,
-  hidden,
-  children,
-}: {
-  w: number;
-  h: number;
-  s: number;
-  layoutId?: string;
-  hidden?: boolean;
-  children: ReactNode;
-}) {
-  const style: CSSProperties = {
-    width: w * s,
-    height: h * s,
-    position: "relative",
-    borderRadius: 14 * s,
-    overflow: "hidden",
-    boxShadow: "0 0 0 1px rgba(255,255,255,.16), 0 18px 50px rgba(0,0,0,.35)",
-  };
-  if (hidden) return <div style={{ width: w * s, height: h * s }} />;
-  return (
-    <motion.div layoutId={layoutId} transition={GROW} style={style}>
-      <div style={{ width: w, height: h, transform: `scale(${s})`, transformOrigin: "0 0", position: "absolute", left: 0, top: 0 }}>
-        {children}
-      </div>
-    </motion.div>
-  );
-}
-
 function CardViewer({
-  id,
   w,
   h,
   onClose,
   children,
 }: {
-  id: string;
   w: number;
   h: number;
   onClose: () => void;
@@ -363,19 +720,36 @@ function CardViewer({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [onClose]);
-  const fade = { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 }, transition: { duration: 0.22 } };
+  const fade = { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 }, transition: { duration: 0.2 } };
   return createPortal(
-    <div className="lightbox cardview" data-no-nav role="dialog" aria-modal="true" aria-label="Card preview">
-      <motion.div className="lbbg" {...fade} onClick={onClose} />
-      <motion.button ref={close} className="lbclose" aria-label="Close" onClick={onClose} {...fade}>
-        <CloseIcon size={16} />
-      </motion.button>
-      <div className="media" onClick={onClose}>
-        <CardBox w={w} h={h} s={s} layoutId={id}>
-          {children}
-        </CardBox>
+    <MotionConfig reducedMotion="user">
+      <div className="lightbox cardview" data-no-nav role="dialog" aria-modal="true" aria-label="Card preview">
+        <motion.div className="lbbg" {...fade} onClick={onClose} />
+        <motion.button ref={close} className="lbclose" aria-label="Close" onClick={onClose} {...fade}>
+          <CloseIcon size={16} />
+        </motion.button>
+        <div className="media" onClick={onClose}>
+          <motion.div
+            initial={{ opacity: 0, scale: 0.92 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.94 }}
+            transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+            style={{
+              width: w * s,
+              height: h * s,
+              position: "relative",
+              borderRadius: 14 * s,
+              overflow: "hidden",
+              boxShadow: "0 0 0 1px rgba(255,255,255,.18), 0 24px 60px rgba(0,0,0,.5)",
+            }}
+          >
+            <div style={{ width: w, height: h, transform: `scale(${s})`, transformOrigin: "0 0", position: "absolute", left: 0, top: 0 }}>
+              {children}
+            </div>
+          </motion.div>
+        </div>
       </div>
-    </div>,
+    </MotionConfig>,
     document.body,
   );
 }
@@ -384,6 +758,16 @@ const PosterIcon = () => (
   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden>
     <rect x="5" y="2.5" width="14" height="19" rx="2.5" stroke="currentColor" strokeWidth="2.2" />
     <path d="M8.5 8h7M8.5 12h4.5" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+  </svg>
+);
+const GrainIcon = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden>
+    <circle cx="12" cy="12" r="8.5" stroke="currentColor" strokeWidth="2.2" />
+    <circle cx="9.2" cy="9.5" r="1.3" fill="currentColor" />
+    <circle cx="14.5" cy="9" r="1.1" fill="currentColor" />
+    <circle cx="11.8" cy="13.2" r="1.4" fill="currentColor" />
+    <circle cx="15.2" cy="14.8" r="1.1" fill="currentColor" />
+    <circle cx="8.6" cy="14.6" r="1" fill="currentColor" />
   </svg>
 );
 const BentoIcon = () => (
@@ -406,29 +790,7 @@ const ShareIcon = () => (
   </svg>
 );
 
-const SPAN = 2000;
-const HOME = SPAN / 2;
-const PEEK_SCALE = 0.84;
-const RAIL_ROOM = 20;
-const NEXT_ZONE = 0.66;
-
-function scaleByDistance(sw: SwiperT) {
-  sw.slides.forEach((el) => {
-    const pr = (el as HTMLElement & { progress: number }).progress;
-    const d = Math.min(1, Math.abs(pr));
-    const inner = el.firstElementChild as HTMLElement | null;
-    if (!inner) return;
-    inner.style.transformOrigin = pr < 0 ? "50% 0" : "50% 100%";
-    inner.style.transform = `scale(${1 - (1 - PEEK_SCALE) * d})`;
-  });
-}
-
-function easeScale(sw: SwiperT, ms: number) {
-  sw.slides.forEach((el) => {
-    const inner = el.firstElementChild as HTMLElement | null;
-    if (inner) inner.style.transitionDuration = `${ms}ms`;
-  });
-}
+const RAIL_ROOM = 34;
 
 export function CardStudio({
   sub,
@@ -443,27 +805,35 @@ export function CardStudio({
 }) {
   const [style, setStyle] = useState(0);
   const [theme, setTheme] = useState(0);
-  const [pos, setPos] = useState(HOME);
   const [busy, setBusy] = useState<"" | "share" | "save">("");
   const [msg, setMsg] = useState("");
-  const [open, setOpen] = useState<number | null>(null);
+  const [viewerOpen, setViewerOpen] = useState(false);
   const [nameInput, setNameInput] = useState(() => displayNameOrNull(sub.data) ?? "");
   const [hideName, setHideName] = useState(false);
   const [sheetMode, setSheetMode] = useState<"save" | "share" | null>(null);
+  const [savedImage, setSavedImage] = useState<SavedCardImage | null>(null);
+  const [lastExported, setLastExported] = useState<SavedCardImage | null>(null);
   const [lastReceipt, setLastReceipt] = useState<DonationReceipt | null>(null);
+  const [dragY, setDragY] = useState(0);
+  const [dragging, setDragging] = useState(false);
+  const iab = useMemo(() => detectInAppBrowser(), []);
   const ref = useRef<HTMLDivElement>(null);
   const strip = useRef<HTMLDivElement>(null);
-  const sw = useRef<SwiperT | null>(null);
+  const dragRef = useRef<{ id: number; startY: number; startX: number; moved: boolean } | null>(null);
+  const justDraggedRef = useRef(false);
+  const wheelLock = useRef(0);
+  const prevDeltasRef = useRef<{ styleId: string; deltas: number[] }>({ styleId: "", deltas: [] });
+
   const format = STORY_FORMAT;
-  const st = STYLES[style];
+  const st = STYLES[style % STYLES.length];
   const nThemes = st.themes.length;
-  const themeAt = (i: number) => (((theme + i - HOME) % nThemes) + nThemes) % nThemes;
-  const activeThemeIdx = compact ? themeAt(pos) : theme % nThemes;
+  const activeThemeIdx = ((theme % nThemes) + nThemes) % nThemes;
   const th = st.themes[activeThemeIdx];
 
   useEffect(() => {
     setNameInput(displayNameOrNull(sub.data) ?? "");
-  }, [sub.id, sub.data.local_profile?.display_name]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sub.id]);
 
   const effectiveDisplayName = hideName ? null : nameInput.trim().slice(0, 22) || null;
 
@@ -473,8 +843,7 @@ export function CardStudio({
     onUpdateSub?.(updated);
   };
 
-  const [spv, setSpv] = useState(1.34);
-  const [cardBox, setCardBox] = useState({ w: 0, h: 0 });
+  const [cardBox, setCardBox] = useState({ w: 248, h: 441 });
   useLayoutEffect(() => {
     if (!compact) return;
     const el = strip.current;
@@ -483,8 +852,7 @@ export function CardStudio({
       const w = el.clientWidth;
       const h = el.clientHeight;
       if (!w || !h) return;
-      const cardH = Math.min((w - RAIL_ROOM * 2) * (format.h / format.w), h * 0.75);
-      setSpv(Math.max(1.22, h / (cardH + 8)));
+      const cardH = Math.min((w - RAIL_ROOM * 2) * (format.h / format.w), h * 0.76);
       setCardBox({ w: cardH * (format.w / format.h), h: cardH });
     };
     measure();
@@ -492,16 +860,6 @@ export function CardStudio({
     ro.observe(el);
     return () => ro.disconnect();
   }, [compact, format.w, format.h]);
-
-  useEffect(() => {
-    const x = sw.current;
-    if (!x || x.destroyed) return;
-    x.update();
-    x.updateSlides();
-    x.slideTo(x.activeIndex, 0, false);
-    x.updateProgress();
-    scaleByDistance(x);
-  }, [spv, style]);
 
   useEffect(() => {
     loadSnapdom().catch(() => {});
@@ -522,9 +880,17 @@ export function CardStudio({
     const t = setTimeout(() => {
       setMsg("");
       setLastReceipt(null);
-    }, lastReceipt ? 7000 : 2600);
+    }, lastReceipt ? 7000 : lastExported ? 5200 : 2600);
     return () => clearTimeout(t);
-  }, [msg, lastReceipt]);
+  }, [msg, lastReceipt, lastExported]);
+
+  useEffect(() => {
+    setLastExported(null);
+  }, [style, activeThemeIdx, effectiveDisplayName]);
+
+  const stepTheme = (dir: 1 | -1) => {
+    setTheme((prev) => ((prev + dir) % nThemes + nThemes) % nThemes);
+  };
 
   const handleDonated = (receipt: DonationReceipt) => {
     setLastReceipt(receipt);
@@ -548,47 +914,75 @@ export function CardStudio({
   };
 
   const fileName = `ai-wrapped-${sub.data.year}-${sub.detected_chatbot}-${st.id}.png`;
+  const shareText = `My AI Wrapped ${sub.data.year}: ${sub.data.identity.persona}`;
   const activeCardEl = () =>
-    (compact ? strip.current?.querySelector<HTMLElement>(".swiper-slide-active .cv-root") : ref.current) ?? null;
+    (compact ? strip.current?.querySelector<HTMLElement>(".cdeck-item.is-active .cv-root") : ref.current) ?? null;
 
-  const executeSave = async (): Promise<boolean> => {
+  const executeSave = async (): Promise<ExportResult> => {
     const el = activeCardEl();
-    if (!el || busy) return false;
+    if (!el || busy) return { ok: false };
     setBusy("save");
     try {
       const blob = await renderPng(el);
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = fileName;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 4000);
-      setMsg("Saved! Ready to post.");
-      return true;
+      const dataUrl = await blobToDataUrl(blob);
+      const artifact: SavedCardImage = { blob, dataUrl, fileName, shareText };
+      setLastExported(artifact);
+
+      if (iab.isInApp) {
+        setMsg("Card ready! Press & hold to save.");
+        return { ok: true, openPreview: () => setSavedImage(artifact) };
+      }
+
+      try {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+        setMsg("Saved! Ready to post.");
+        return { ok: true };
+      } catch {
+        setMsg("Card ready! Press & hold to save.");
+        return { ok: true, openPreview: () => setSavedImage(artifact) };
+      }
     } catch {
       setMsg("Could not save the card. Try again.");
-      return false;
+      return { ok: false };
     } finally {
       setBusy("");
     }
   };
 
-  const executeShare = async (): Promise<boolean> => {
+  const executeShare = async (): Promise<ExportResult> => {
     const el = activeCardEl();
-    if (!el || busy) return false;
+    if (!el || busy) return { ok: false };
     setBusy("share");
     try {
       const blob = await renderPng(el);
-      await navigator.share({
-        files: [new File([blob], fileName, { type: "image/png" })],
-        text: `My AI Wrapped ${sub.data.year}: ${sub.data.identity.persona}`,
-      });
-      return true;
-    } catch (e) {
-      if ((e as Error)?.name !== "AbortError") setMsg("Sharing did not work. Use Save instead.");
-      return false;
+      const dataUrl = await blobToDataUrl(blob);
+      const artifact: SavedCardImage = { blob, dataUrl, fileName, shareText };
+      setLastExported(artifact);
+
+      if (iab.isInApp) {
+        return { ok: true, openPreview: () => setSavedImage(artifact) };
+      }
+
+      try {
+        await navigator.share({
+          files: [new File([blob], fileName, { type: "image/png" })],
+          text: shareText,
+        });
+        return { ok: true };
+      } catch (e) {
+        if ((e as Error)?.name === "AbortError") return { ok: false };
+        return { ok: true, openPreview: () => setSavedImage(artifact) };
+      }
+    } catch {
+      setMsg("Could not render the card. Try again.");
+      return { ok: false };
     } finally {
       setBusy("");
     }
@@ -597,9 +991,98 @@ export function CardStudio({
   const save = () => setSheetMode("save");
   const share = () => setSheetMode("share");
 
-  const swatch = (x: Theme) => `linear-gradient(135deg, ${x.bg} 50%, ${x.tiles[0] ?? x.accent} 50%)`;
+  const swatch = (x: Theme) => x.swatchBg ?? `linear-gradient(135deg, ${x.bg} 50%, ${x.tiles[0] ?? x.accent} 50%)`;
+
+  const styleIcon = st.id === "bento" ? <BentoIcon /> : st.id === "grain" ? <GrainIcon /> : <PosterIcon />;
+
+  const modalOpen = viewerOpen || sheetMode !== null || savedImage !== null;
+
+  const deltas = useMemo(() => {
+    return st.themes.map((_, idx) => {
+      let diff = (idx - activeThemeIdx + nThemes) % nThemes;
+      if (diff > Math.floor(nThemes / 2)) diff -= nThemes;
+      return diff;
+    });
+  }, [st.themes, activeThemeIdx, nThemes]);
+
+  const prevDeltas = prevDeltasRef.current.styleId === st.id ? prevDeltasRef.current.deltas : deltas;
+
+  useEffect(() => {
+    prevDeltasRef.current = { styleId: st.id, deltas };
+  }, [st.id, deltas]);
 
   if (compact) {
+    const scale = cardBox.w / format.w;
+    const stepOffset = cardBox.h * 0.9;
+
+    const onDeckPointerDown = (e: React.PointerEvent) => {
+      if (modalOpen || !e.isPrimary || (e.pointerType === "mouse" && e.button !== 0)) return;
+      dragRef.current = { id: e.pointerId, startY: e.clientY, startX: e.clientX, moved: false };
+    };
+
+    const onDeckPointerMove = (e: React.PointerEvent) => {
+      const d = dragRef.current;
+      if (!d || e.pointerId !== d.id) return;
+      const dy = e.clientY - d.startY;
+      const dx = e.clientX - d.startX;
+      if (!d.moved && Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+        dragRef.current = null;
+        setDragging(false);
+        setDragY(0);
+        return;
+      }
+      if (!d.moved && Math.abs(dy) > 10) {
+        d.moved = true;
+        setDragging(true);
+        try {
+          (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+        } catch {}
+      }
+      if (d.moved) {
+        setDragY(Math.max(-stepOffset * 0.75, Math.min(stepOffset * 0.75, dy)));
+      }
+    };
+
+    const onDeckPointerCancel = (e: React.PointerEvent) => {
+      const d = dragRef.current;
+      if (!d || e.pointerId !== d.id) return;
+      dragRef.current = null;
+      setDragging(false);
+      setDragY(0);
+      try {
+        (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
+      } catch {}
+    };
+
+    const onDeckPointerUp = (e: React.PointerEvent) => {
+      const d = dragRef.current;
+      if (!d || e.pointerId !== d.id) return;
+      dragRef.current = null;
+      setDragging(false);
+      try {
+        (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
+      } catch {}
+      const dy = e.clientY - d.startY;
+      if (d.moved) {
+        justDraggedRef.current = true;
+        window.setTimeout(() => {
+          justDraggedRef.current = false;
+        }, 120);
+        if (Math.abs(dy) > 42) {
+          stepTheme(dy < 0 ? 1 : -1);
+        }
+      }
+      setDragY(0);
+    };
+
+    const onDeckWheel = (e: React.WheelEvent) => {
+      if (modalOpen) return;
+      const now = performance.now();
+      if (now < wheelLock.current || Math.abs(e.deltaY) < 10) return;
+      wheelLock.current = now + 300;
+      stepTheme(e.deltaY > 0 ? 1 : -1);
+    };
+
     return (
       <div
         className="studio compact"
@@ -607,88 +1090,129 @@ export function CardStudio({
         data-swipe-x
         style={{ "--cw": `${cardBox.w}px`, "--ch": `${cardBox.h}px` } as CSSProperties}
       >
-        <div className="cstrip" ref={strip}>
-          {cardBox.h > 0 && (
-            <Swiper
-              modules={[Virtual, Mousewheel]}
-              direction="vertical"
-              virtual={{ addSlidesBefore: 2, addSlidesAfter: 2 }}
-              initialSlide={HOME}
-              slidesPerView={spv}
-              centeredSlides
-              spaceBetween={8}
-              watchSlidesProgress
-              mousewheel={{ forceToAxis: true, thresholdDelta: 12 }}
-              grabCursor
-              onProgress={scaleByDistance}
-              onSetTranslate={scaleByDistance}
-              onSwiper={(x: SwiperT) => {
-                sw.current = x;
-                scaleByDistance(x);
-              }}
-              onAfterInit={scaleByDistance}
-              onUpdate={scaleByDistance}
-              onResize={scaleByDistance}
-              onVirtualUpdate={scaleByDistance}
-              onSetTransition={easeScale}
-              onSlideChange={(x: SwiperT) => setPos(x.activeIndex)}
-              className="cswiper"
-            >
-              {Array.from({ length: SPAN }, (_, i) => (
-                <SwiperSlide key={i} virtualIndex={i}>
+        <div
+          className={`cstrip${dragging ? " dragging" : ""}`}
+          ref={strip}
+          onPointerDown={onDeckPointerDown}
+          onPointerMove={onDeckPointerMove}
+          onPointerUp={onDeckPointerUp}
+          onPointerCancel={onDeckPointerCancel}
+          onWheel={onDeckWheel}
+        >
+          <div className="cdeck-stage">
+            {st.themes.map((tItem, idx) => {
+              const delta = deltas[idx];
+              const prevDelta = prevDeltas[idx] ?? delta;
+              const isWrapping = Math.abs(delta - prevDelta) > 1;
+              const isActive = delta === 0;
+              const isPeek = Math.abs(delta) === 1;
+              const yPos = delta * stepOffset + (isActive || isPeek ? dragY * (isActive ? 0.9 : 0.72) : 0);
+              const dragFrac = Math.min(1, Math.abs(dragY) / stepOffset);
+              const itemScale = isActive
+                ? 1 - dragFrac * 0.1
+                : isPeek
+                  ? 0.84 + (delta * dragY < 0 ? dragFrac * 0.1 : 0)
+                  : 0.72;
+              const opacity = isActive ? 1 : isPeek ? 0.78 : 0;
+              const zIndex = isActive ? 3 : isPeek ? 2 : 1;
+
+              return (
+                <div
+                  key={`${st.id}-${tItem.name}`}
+                  className={`cdeck-item${isActive ? " is-active" : ""}${dragging || isWrapping ? " no-ease" : ""}`}
+                  style={{
+                    width: cardBox.w,
+                    height: cardBox.h,
+                    borderRadius: 14 * scale,
+                    zIndex,
+                    opacity,
+                    pointerEvents: isActive || isPeek ? "auto" : "none",
+                    transform: `translate3d(-50%, calc(-50% + ${yPos}px), 0) scale(${itemScale})`,
+                  }}
+                  onClick={() => {
+                    if (justDraggedRef.current) return;
+                    if (delta < 0) stepTheme(-1);
+                    else if (delta > 0) stepTheme(1);
+                    else setViewerOpen(true);
+                  }}
+                >
                   <div
-                    className="cscale"
-                    onClick={(e) => {
-                      const x = sw.current;
-                      const box = strip.current?.getBoundingClientRect();
-                      if (!x || x.allowClick === false || !box) return;
-                      if (i < x.activeIndex) x.slidePrev();
-                      else if (i > x.activeIndex || e.clientX > box.left + box.width * NEXT_ZONE) x.slideNext();
-                      else setOpen(i);
+                    style={{
+                      width: format.w,
+                      height: format.h,
+                      transform: `scale(${scale})`,
+                      transformOrigin: "0 0",
+                      position: "absolute",
+                      left: 0,
+                      top: 0,
                     }}
                   >
-                    <Fit w={format.w} h={format.h} max={cardBox.w / format.w} layoutId={`card-${i}`} hidden={open === i}>
-                      <ShareCard sub={sub} style={style} theme={themeAt(i)} format={format} displayName={effectiveDisplayName} />
-                    </Fit>
+                    <ShareCard sub={sub} style={style} theme={idx} format={format} displayName={effectiveDisplayName} />
                   </div>
-                </SwiperSlide>
-              ))}
-            </Swiper>
-          )}
-          <AnimatePresence>
-            {open !== null && (
-              <CardViewer key={open} id={`card-${open}`} w={format.w} h={format.h} onClose={() => setOpen(null)}>
-                <ShareCard sub={sub} style={style} theme={themeAt(open)} format={format} displayName={effectiveDisplayName} />
-              </CardViewer>
-            )}
-          </AnimatePresence>
-          {sheetMode && (
-            <DownloadConsentSheet
-              sub={sub}
-              mode={sheetMode}
-              displayName={nameInput}
-              hideName={hideName}
-              onChangeName={handleNameChange}
-              onToggleHideName={setHideName}
-              onExecuteExport={sheetMode === "share" ? executeShare : executeSave}
-              onDonated={handleDonated}
-              onClose={() => setSheetMode(null)}
-            />
-          )}
-          <div className={`smsg${lastReceipt ? " interactive" : ""}`} role="status">
-            {msg && <span>{msg}</span>}
-            {lastReceipt && (
-              <span className="smsg-acts">
-                <button type="button" onClick={handleQuickUndo}>
-                  Undo
-                </button>
-                <button type="button" onClick={handleQuickReceipt}>
-                  Receipt
-                </button>
-              </span>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className={`smsg${msg && (lastReceipt || lastExported) ? " interactive" : ""}`} role="status">
+            {msg && (
+              <>
+                <span>{msg}</span>
+                {(lastReceipt || lastExported) && (
+                  <span className="smsg-acts">
+                    {lastExported && (
+                      <button type="button" onClick={() => setSavedImage(lastExported)}>
+                        View PNG
+                      </button>
+                    )}
+                    {lastReceipt && (
+                      <>
+                        <button type="button" onClick={handleQuickUndo}>
+                          Undo
+                        </button>
+                        <button type="button" onClick={handleQuickReceipt}>
+                          Receipt
+                        </button>
+                      </>
+                    )}
+                  </span>
+                )}
+              </>
             )}
           </div>
         </div>
+
+        <AnimatePresence>
+          {viewerOpen && (
+            <CardViewer w={format.w} h={format.h} onClose={() => setViewerOpen(false)}>
+              <ShareCard sub={sub} style={style} theme={activeThemeIdx} format={format} displayName={effectiveDisplayName} />
+            </CardViewer>
+          )}
+        </AnimatePresence>
+
+        {sheetMode && (
+          <DownloadConsentSheet
+            sub={sub}
+            mode={sheetMode}
+            displayName={nameInput}
+            hideName={hideName}
+            onChangeName={handleNameChange}
+            onToggleHideName={setHideName}
+            onExecuteExport={sheetMode === "share" ? executeShare : executeSave}
+            onDonated={handleDonated}
+            onClose={() => setSheetMode(null)}
+          />
+        )}
+
+        {savedImage && (
+          <ImageSaveSheet
+            image={savedImage}
+            canShare={canShare}
+            iab={iab}
+            onClose={() => setSavedImage(null)}
+          />
+        )}
+
         <div className="rail" data-no-nav>
           <button
             className="rbtn"
@@ -698,16 +1222,12 @@ export function CardStudio({
             }}
             aria-label={`Card style: ${st.label}. Tap for next style`}
           >
-            <span className="rico">{st.id === "bento" ? <BentoIcon /> : <PosterIcon />}</span>
+            <span className="rico">{styleIcon}</span>
             <span className="rlab">{st.label}</span>
           </button>
           <button
             className="rbtn"
-            onClick={() => {
-              const x = sw.current;
-              if (x && !x.destroyed) x.slideNext();
-              else setTheme((t) => (t + 1) % nThemes);
-            }}
+            onClick={() => stepTheme(1)}
             aria-label={`Colours: ${th.name}. Tap for next colours`}
           >
             <span className="rico swatch" style={{ background: swatch(th) }} />
@@ -736,7 +1256,7 @@ export function CardStudio({
   return (
     <div className="studio" data-no-nav>
       <Fit w={format.w} h={format.h}>
-        <ShareCard ref={ref} sub={sub} style={style} theme={theme} format={format} displayName={effectiveDisplayName} />
+        <ShareCard ref={ref} sub={sub} style={style} theme={activeThemeIdx} format={format} displayName={effectiveDisplayName} />
       </Fit>
       <div className="ctl">
         <div className="seg" role="tablist" aria-label="Card style">
@@ -760,10 +1280,10 @@ export function CardStudio({
             <button
               key={t.name}
               role="radio"
-              aria-checked={i === theme}
+              aria-checked={i === activeThemeIdx}
               aria-label={t.name}
               title={t.name}
-              className={i === theme ? "on" : ""}
+              className={i === activeThemeIdx ? "on" : ""}
               onClick={() => setTheme(i)}
               style={{ background: swatch(t) }}
             />
@@ -808,17 +1328,30 @@ export function CardStudio({
         </button>
         {extra}
       </div>
-      <div className={`smsg${lastReceipt ? " interactive" : ""}`} role="status">
-        {msg && <span>{msg}</span>}
-        {lastReceipt && (
-          <span className="smsg-acts">
-            <button type="button" onClick={handleQuickUndo}>
-              Undo
-            </button>
-            <button type="button" onClick={handleQuickReceipt}>
-              Receipt
-            </button>
-          </span>
+      <div className={`smsg${msg && (lastReceipt || lastExported) ? " interactive" : ""}`} role="status">
+        {msg && (
+          <>
+            <span>{msg}</span>
+            {(lastReceipt || lastExported) && (
+              <span className="smsg-acts">
+                {lastExported && (
+                  <button type="button" onClick={() => setSavedImage(lastExported)}>
+                    View PNG
+                  </button>
+                )}
+                {lastReceipt && (
+                  <>
+                    <button type="button" onClick={handleQuickUndo}>
+                      Undo
+                    </button>
+                    <button type="button" onClick={handleQuickReceipt}>
+                      Receipt
+                    </button>
+                  </>
+                )}
+              </span>
+            )}
+          </>
         )}
       </div>
       {sheetMode && (
@@ -832,6 +1365,14 @@ export function CardStudio({
           onExecuteExport={sheetMode === "share" ? executeShare : executeSave}
           onDonated={handleDonated}
           onClose={() => setSheetMode(null)}
+        />
+      )}
+      {savedImage && (
+        <ImageSaveSheet
+          image={savedImage}
+          canShare={canShare}
+          iab={iab}
+          onClose={() => setSavedImage(null)}
         />
       )}
     </div>

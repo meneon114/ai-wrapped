@@ -1,14 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { copyTextSafe } from "./inAppBrowser";
 import { parseWrappedJson, peekMetaFromRaw, sanitizeDisplayName } from "./parser";
-import { REPAIR_PROMPT, WRAPPED_PROMPT } from "./prompt";
+import { MEMORY_REMINDER_PROMPT, REPAIR_PROMPT, WRAPPED_PROMPT } from "./prompt";
 import { recordSubmission } from "./research";
 import {
   CURRENT_YEAR,
   PLAN_LABELS,
   chatbotLabel,
   type SubmissionRecord,
+  type WrappedPayload,
 } from "./schema";
-import { pingFunnelMilestone } from "./telemetry";
+import { RECEIPTS_CHANGED_EVENT, loadReceipts, pingFunnelMilestone } from "./telemetry";
 import { Arrow, CheckIcon, CopyIcon } from "./ui";
 
 export function Logo() {
@@ -72,7 +74,21 @@ export function Landing({
   const [nameTouched, setNameTouched] = useState(false);
   const [err, setErr] = useState("");
   const [repairCopied, setRepairCopied] = useState(false);
-  const [limitedPrompt, setLimitedPrompt] = useState<SubmissionRecord | null>(null);
+  const [showRepairText, setShowRepairText] = useState(false);
+  const [memoryCopied, setMemoryCopied] = useState(false);
+  const [showMemoryText, setShowMemoryText] = useState(false);
+  const [limitedPrompt, setLimitedPrompt] = useState<{ data: WrappedPayload; sparse: boolean } | null>(null);
+  const [hasReceipts, setHasReceipts] = useState(() => loadReceipts().length > 0);
+
+  useEffect(() => {
+    const sync = () => setHasReceipts(loadReceipts().length > 0);
+    window.addEventListener(RECEIPTS_CHANGED_EVENT, sync);
+    window.addEventListener("storage", sync);
+    return () => {
+      window.removeEventListener(RECEIPTS_CHANGED_EVENT, sync);
+      window.removeEventListener("storage", sync);
+    };
+  }, []);
 
   const detected = useMemo(() => peekMetaFromRaw(rawJson), [rawJson]);
   const hasDetected = detected.chatbot !== null;
@@ -88,23 +104,33 @@ export function Landing({
   };
 
   const copyPrompt = async () => {
-    try {
-      await navigator.clipboard.writeText(WRAPPED_PROMPT);
+    const ok = await copyTextSafe(WRAPPED_PROMPT);
+    if (ok) {
       setCopied(true);
       pingFunnelMilestone("prompt_copy");
       setTimeout(() => setCopied(false), 2600);
-    } catch {
+    } else {
       setShowPrompt(true);
     }
   };
 
   const copyRepair = async () => {
-    try {
-      await navigator.clipboard.writeText(REPAIR_PROMPT);
+    const ok = await copyTextSafe(REPAIR_PROMPT);
+    if (ok) {
       setRepairCopied(true);
       setTimeout(() => setRepairCopied(false), 2600);
-    } catch {
-      /* ignore */
+    } else {
+      setShowRepairText(true);
+    }
+  };
+
+  const copyMemoryReminder = async () => {
+    const ok = await copyTextSafe(MEMORY_REMINDER_PROMPT);
+    if (ok) {
+      setMemoryCopied(true);
+      setTimeout(() => setMemoryCopied(false), 2800);
+    } else {
+      setShowMemoryText(true);
     }
   };
 
@@ -112,6 +138,8 @@ export function Landing({
     e.preventDefault();
     setErr("");
     setLimitedPrompt(null);
+    setShowRepairText(false);
+    setShowMemoryText(false);
     const res = parseWrappedJson(rawJson);
     if (!res.ok) {
       setErr(res.error);
@@ -122,12 +150,12 @@ export function Landing({
       ...res.data,
       local_profile: { display_name: finalName },
     };
-    const rec = recordSubmission(finalData);
-    if (res.limitedHistory) {
+    if (res.limitedHistory || res.sparseHistory) {
       pingFunnelMilestone("unwrap_limited_history", finalData.meta.chatbot_id, finalData.meta.coverage);
-      setLimitedPrompt(rec);
+      setLimitedPrompt({ data: finalData, sparse: res.sparseHistory });
       return;
     }
+    const rec = recordSubmission(finalData);
     pingFunnelMilestone("unwrap_local", finalData.meta.chatbot_id, finalData.meta.coverage);
     onUnwrap(rec);
   };
@@ -141,7 +169,10 @@ export function Landing({
 
   return (
     <div className="page landing">
-      <div className="wrap nav">
+      <a href="#unwrap" className="skip-link label">
+        Skip to unwrap studio
+      </a>
+      <header className="wrap nav">
         <Logo />
         <div className="nav-links">
           <a href="#/about" className="nav-text label">
@@ -153,11 +184,11 @@ export function Landing({
             </a>
           ) : (
             <button type="button" className="navcta label" onClick={scrollToStudio}>
-              Play <Arrow size={14} />
+              Unwrap <Arrow size={14} />
             </button>
           )}
         </div>
-      </div>
+      </header>
 
       <main className="wrap lhero">
         <div className="lcopy">
@@ -227,7 +258,7 @@ export function Landing({
               </button>
               <button
                 type="button"
-                className="btn ghost small-btn"
+                className="btn ghost"
                 onClick={() => setShowPrompt((v) => !v)}
                 aria-expanded={showPrompt}
               >
@@ -246,8 +277,11 @@ export function Landing({
             <h2 className="display step-h">2. Paste the reply.</h2>
 
             <div className="paste-wrap">
+              <label htmlFor="paste-json-area" className="label paste-label">
+                AI JSON reply
+              </label>
               <textarea
-                aria-label="Paste your AI JSON reply"
+                id="paste-json-area"
                 className="paste-area"
                 rows={7}
                 placeholder='Paste everything your AI returned (```json { ... } ```).'
@@ -299,22 +333,51 @@ export function Landing({
                 <button type="button" className="btn ghost small-btn" onClick={copyRepair}>
                   {repairCopied ? "Fix prompt copied" : "Copy quick fix prompt"}
                 </button>
+                {showRepairText && (
+                  <pre className="prompt-preview" tabIndex={0}>
+                    {REPAIR_PROMPT}
+                  </pre>
+                )}
               </div>
             )}
 
             {limitedPrompt && (
               <div className="warn-box" role="status">
                 <div className="body" style={{ fontSize: 16 }}>
-                  Your AI could not see past {CURRENT_YEAR} chats.
+                  {limitedPrompt.sparse ? "Your AI returned mostly empty data." : "Your AI saw very little chat history."}
                 </div>
-                <p style={{ margin: "6px 0 12px", fontSize: 14, lineHeight: 1.45 }}>
-                  Turn on chat history or memory in your AI settings and run the prompt again, or view what it found.
+                <p style={{ margin: "6px 0 12px", fontSize: 14, lineHeight: 1.48 }}>
+                  It probably skipped checking your chat memory. Go back to the same chat and remind it:{" "}
+                  <b>"You have memory access, why didn't you look into it?"</b> Then paste the updated reply here.
                 </p>
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-                  <button type="button" className="btn small-btn" onClick={() => onUnwrap(limitedPrompt)}>
+                  <button type="button" className="btn small-btn" onClick={copyMemoryReminder}>
+                    {memoryCopied ? (
+                      <>
+                        <CheckIcon size={15} /> Reminder copied!
+                      </>
+                    ) : (
+                      <>
+                        <CopyIcon size={15} /> Copy memory reminder
+                      </>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn ghost small-btn"
+                    onClick={() => {
+                      const rec = recordSubmission(limitedPrompt.data);
+                      onUnwrap(rec);
+                    }}
+                  >
                     Show it anyway <Arrow size={15} />
                   </button>
                 </div>
+                {showMemoryText && (
+                  <pre className="prompt-preview" style={{ marginTop: 10 }} tabIndex={0}>
+                    {MEMORY_REMINDER_PROMPT}
+                  </pre>
+                )}
               </div>
             )}
 
@@ -329,7 +392,7 @@ export function Landing({
 
       <section className="lstats wrap">
         <div>
-          <b className="display">18+</b>
+          <b className="display">20+</b>
           <span>slides of stats, quizzes, receipts and awards</span>
         </div>
         <div>
@@ -338,14 +401,21 @@ export function Landing({
         </div>
         <div>
           <b className="display">1080px</b>
-          <span>poster and bento cards ready to post</span>
+          <span>poster, grain, and bento cards ready to post</span>
         </div>
       </section>
 
       <section className="band">
         <div className="wrap">
-          <h2 className="display band-h">Every day of {CURRENT_YEAR}.</h2>
-          <p className="sub">One square per day. The brighter it is, the more you asked.</p>
+          <div className="band-top">
+            <div>
+              <h2 className="display band-h">Every day of {CURRENT_YEAR}.</h2>
+              <p className="sub">One square per day. The brighter it is, the more you asked.</p>
+            </div>
+            <button type="button" className="btn lime" onClick={scrollToStudio}>
+              Unwrap {CURRENT_YEAR} <Arrow />
+            </button>
+          </div>
           <YearHeat />
         </div>
         <div className="names" aria-hidden>
@@ -360,8 +430,7 @@ export function Landing({
         <span className="footer-links">
           <a href="#/about">About</a>
           <a href="#/terms">Terms &amp; Privacy</a>
-          <a href="#/audit">Verify Logs</a>
-          <a href="#/withdraw">Withdraw Data</a>
+          {hasReceipts && <a href="#/withdraw">Withdraw Data</a>}
           <a href="#/research">Research</a>
         </span>
       </footer>

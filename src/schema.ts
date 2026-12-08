@@ -673,3 +673,126 @@ export function pickTopCardMetrics(d: WrappedPayload, stats: CalibratedStats): C
 
   return out.slice(0, 3);
 }
+
+export type ArchiveEntry = {
+  kind: "repeat" | "ooc" | "leak_bad" | "leak_good" | "exchange" | "receipt" | "obsession" | "graveyard";
+  kicker: string;
+  badge: string;
+  prompt: string;
+  reply: string;
+  meta?: string;
+};
+
+/**
+ * Curates a rich Chat Archive of at least 5 real entries (up to 7) by pooling repeated prompts,
+ * out-of-context prompts, leak-report highlights, classic exchange turns, legacy receipts, and
+ * fallback obsessions/graveyard items without altering the upstream AI prompt.
+ */
+const ARCHIVE_JUNK_RE =
+  /^(n\/?a|none|none seen|none found|null|undefined|unknown|no data|no evidence|not enough (data|history)|insufficient\b.*|\.{2,}|-+)$/i;
+
+export function buildArchiveEntries(d: WrappedPayload): ArchiveEntry[] {
+  const out: ArchiveEntry[] = [];
+  const seen = new Set<string>();
+  const add = (entry: ArchiveEntry) => {
+    const clean = entry.prompt.trim();
+    if (!clean || clean.length < 3 || ARCHIVE_JUNK_RE.test(clean)) return;
+    const key = (clean.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim() || clean.toLowerCase()).slice(0, 80);
+    if (!key || seen.has(key)) return;
+    seen.add(key);
+    out.push({ ...entry, prompt: clean });
+  };
+
+  for (const r of d.repeated_prompts) {
+    add({
+      kind: "repeat",
+      kicker: "Most repeated",
+      badge: r.frequency || "On repeat",
+      prompt: r.prompt,
+      reply: r.reply,
+    });
+  }
+
+  for (const q of d.out_of_context) {
+    add({
+      kind: "ooc",
+      kicker: "Out of context",
+      badge: "Zero setup",
+      prompt: q,
+      reply: "",
+      meta: "Dropped into chat with zero explanation",
+    });
+  }
+
+  if (d.leak_report?.hardest_to_explain) {
+    add({
+      kind: "leak_bad",
+      kicker: "Leak report",
+      badge: `Hardest to explain`,
+      prompt: d.leak_report.hardest_to_explain,
+      reply: "",
+      meta: `Cringe rating ${d.leak_report.cringe_score}/10 if leaked`,
+    });
+  }
+
+  if (d.leak_report?.makes_you_look_smart) {
+    add({
+      kind: "leak_good",
+      kicker: "Leak report",
+      badge: "Saves your rep",
+      prompt: d.leak_report.makes_you_look_smart,
+      reply: "",
+      meta: "The one receipt worth framing",
+    });
+  }
+
+  for (let i = 0; i < d.classic_exchange.length && out.length < 7; i++) {
+    const turn = d.classic_exchange[i];
+    if (turn.who === "user") {
+      const nextTurn = d.classic_exchange[i + 1];
+      add({
+        kind: "exchange",
+        kicker: "Classic exchange",
+        badge: "Every session",
+        prompt: turn.text,
+        reply: nextTurn && nextTurn.who === "ai" ? nextTurn.text : "",
+      });
+    }
+  }
+
+  for (const r of d.receipts) {
+    if (out.length >= 7) break;
+    add({
+      kind: "receipt",
+      kicker: r.label || "Archive receipt",
+      badge: r.month || `${d.year}`,
+      prompt: r.prompt,
+      reply: r.reply,
+    });
+  }
+
+  if (out.length < 5 && d.topics.roman_empire?.topic) {
+    add({
+      kind: "obsession",
+      kicker: "Roman Empire",
+      badge: `All of ${d.year}`,
+      prompt: d.topics.roman_empire.topic,
+      reply: d.topics.roman_empire.why || "",
+      meta: "Kept circling back to this all year",
+    });
+  }
+
+  for (const idea of d.topics.graveyard) {
+    if (out.length >= 5) break;
+    add({
+      kind: "graveyard",
+      kicker: "Idea graveyard",
+      badge: `R.I.P. ${d.year}`,
+      prompt: idea,
+      reply: "",
+      meta: "Started hyped, abandoned mid-flight",
+    });
+  }
+
+  return out.slice(0, 7);
+}

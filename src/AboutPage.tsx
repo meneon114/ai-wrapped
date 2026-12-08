@@ -1,9 +1,21 @@
+import { useEffect, useState } from "react";
 import { Logo } from "./Landing";
 import { CURRENT_YEAR } from "./schema";
-import { STUDY_META } from "./telemetry";
+import { RECEIPTS_CHANGED_EVENT, STUDY_META, loadReceipts } from "./telemetry";
 import { Arrow } from "./ui";
 
 export function AboutPage() {
+  const [hasReceipts, setHasReceipts] = useState(() => loadReceipts().length > 0);
+
+  useEffect(() => {
+    const sync = () => setHasReceipts(loadReceipts().length > 0);
+    window.addEventListener(RECEIPTS_CHANGED_EVENT, sync);
+    window.addEventListener("storage", sync);
+    return () => {
+      window.removeEventListener(RECEIPTS_CHANGED_EVENT, sync);
+      window.removeEventListener("storage", sync);
+    };
+  }, []);
   return (
     <div className="page about-page">
       <div className="wrap nav">
@@ -31,8 +43,7 @@ export function AboutPage() {
             <p>
               Chatbots cannot query an exact message counter across all of {CURRENT_YEAR}. Your interactive story uses
               local calibration to estimate annual hours and monthly pacing for fun visual storytelling. Those visual
-              estimates stay strictly in your browser and are never mixed into empirical research statistics. Want exact
-              numbers? Drop your official export into our offline <a href="#/audit">Log Verifier (#/audit)</a>.
+              estimates stay strictly in your browser and are never mixed into empirical research statistics.
             </p>
           </section>
 
@@ -66,12 +77,11 @@ export function AboutPage() {
           <a href="#/terms" className="btn ghost">
             Terms &amp; Privacy (EN / বাংলা)
           </a>
-          <a href="#/audit" className="btn ghost">
-            Verify real export logs
-          </a>
-          <a href="#/withdraw" className="btn ghost">
-            Withdraw data
-          </a>
+          {hasReceipts && (
+            <a href="#/withdraw" className="btn ghost">
+              Withdraw data
+            </a>
+          )}
         </div>
       </main>
     </div>

@@ -36,7 +36,7 @@ import {
 } from "./schema";
 
 export type ParseResult =
-  | { ok: true; data: WrappedPayload; warnings: string[]; limitedHistory: boolean }
+  | { ok: true; data: WrappedPayload; warnings: string[]; limitedHistory: boolean; sparseHistory: boolean }
   | { ok: false; error: string };
 
 const MAX_RAW_CHARS = 120_000;
@@ -857,6 +857,7 @@ export function normalizeWrappedObject(root: Record<string, unknown>): {
   data: WrappedPayload;
   warnings: string[];
   limitedHistory: boolean;
+  sparseHistory: boolean;
 } {
   const warnings: string[] = [];
   const qualityFlags: string[] = [];
@@ -944,8 +945,8 @@ export function normalizeWrappedObject(root: Record<string, unknown>): {
   const out_of_context = allowQuotes ? strArray(root.out_of_context, 280, 4).map(stripOuterQuotes).filter(Boolean) : [];
 
   const leakR = rec(root.leak_report);
-  const leakHardest = sanitizeHumanText(leakR.hardest_to_explain, "", 260);
-  const leakSmart = sanitizeHumanText(leakR.makes_you_look_smart, "", 260);
+  const leakHardest = stripOuterQuotes(sanitizeHumanText(leakR.hardest_to_explain, "", 260));
+  const leakSmart = stripOuterQuotes(sanitizeHumanText(leakR.makes_you_look_smart, "", 260));
   const leakScore = num(leakR.cringe_score, 1, 10);
   const leak_report: LeakReport | null =
     allowQuotes && (leakHardest || leakSmart)
@@ -1129,7 +1130,24 @@ export function normalizeWrappedObject(root: Record<string, unknown>): {
     quality_flags: qualityFlags,
   };
 
-  return { data, warnings, limitedHistory };
+  const allMonthsZero = data.usage.monthly_intensity.every((n) => n === 0);
+  const noUsageNums =
+    data.usage.recent_chats_seen === null &&
+    data.usage.avg_user_prompts_per_chat === null &&
+    (data.meta.chats_sampled_approx ?? 0) <= 0;
+  const fewTopics = data.topics.top_topics.length <= 1;
+  const noPromptsOrReceipts = data.repeated_prompts.length === 0 && data.receipts.length === 0;
+  const noExtras =
+    data.topics.graveyard.length === 0 &&
+    data.out_of_context.length === 0 &&
+    !data.leak_report &&
+    !data.topics.roman_empire;
+  const noMix = data.research.context_mix === null && data.research.intent_mix === null;
+  const missingCoreCount = [allMonthsZero, noUsageNums, fewTopics, noPromptsOrReceipts, noExtras, noMix].filter(Boolean).length;
+  const sparseHistory =
+    limitedHistory || missingCoreCount >= 4 || (coverage === "memory_only" && missingCoreCount >= 3);
+
+  return { data, warnings, limitedHistory, sparseHistory };
 }
 
 export function parseWrappedJson(raw: string): ParseResult {
@@ -1163,8 +1181,8 @@ export function parseWrappedJson(raw: string): ParseResult {
     };
   }
 
-  const { data, warnings, limitedHistory } = normalizeWrappedObject(root);
-  return { ok: true, data, warnings, limitedHistory };
+  const { data, warnings, limitedHistory, sparseHistory } = normalizeWrappedObject(root);
+  return { ok: true, data, warnings, limitedHistory, sparseHistory };
 }
 
 export async function sha256Hex(input: string): Promise<string> {

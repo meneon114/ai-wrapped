@@ -1,13 +1,24 @@
 import { useEffect, useState } from "react";
 import { Logo } from "./Landing";
 import { CURRENT_YEAR, type SubmissionRecord } from "./schema";
-import { STUDY_META, buildDonationPayload } from "./telemetry";
+import { RECEIPTS_CHANGED_EVENT, STUDY_META, buildDonationPayload, loadReceipts } from "./telemetry";
 import { Arrow } from "./ui";
 
 export function TermsPage({ sub }: { sub?: SubmissionRecord | null }) {
   const [lang, setLang] = useState<"en" | "bn">("en");
   const [showJson, setShowJson] = useState(false);
   const [previewJson, setPreviewJson] = useState("");
+  const [hasReceipts, setHasReceipts] = useState(() => loadReceipts().length > 0);
+
+  useEffect(() => {
+    const sync = () => setHasReceipts(loadReceipts().length > 0);
+    window.addEventListener(RECEIPTS_CHANGED_EVENT, sync);
+    window.addEventListener("storage", sync);
+    return () => {
+      window.removeEventListener(RECEIPTS_CHANGED_EVENT, sync);
+      window.removeEventListener("storage", sync);
+    };
+  }, []);
 
   useEffect(() => {
     if (!showJson || !sub) return;
@@ -77,18 +88,16 @@ export function TermsPage({ sub }: { sub?: SubmissionRecord | null }) {
             </section>
 
             <section className="about-card">
-              <h2 className="display">3. Voluntary Research Donation (Adults 18+ Only)</h2>
+              <h2 className="display">3. Voluntary Research Donation (Adult Participants Only)</h2>
               <p>
-                If you explicitly check the opt-in box when downloading your card (or inside <a href="#/audit">#/audit</a>),
-                you confirm you are <b>18 years or older</b>. We collect ONLY:
+                If you explicitly tap <b>Download &amp; help research</b> when saving your card,
+                you confirm you are at least <b>18 years old</b>. We collect ONLY:
                 <br />• <b>Tier 1 Structured Stats:</b> Chatbot platform, plan tier, model family, usage cadence, NBER
                 context/intent splits, Clio collaboration mode, ISO language codes, coarse device class (mobile/tablet/desktop),
-                country code (derived ephemerally from Cloudflare edge headers; raw IP is never stored), coarse local time
-                bucket, and optional 3-question survey answers.
-                <br />• <b>Optional Multi-AI Linking:</b> Only if you tick the separate linking sub-box do we store a random
-                UUID in your browser to group your ChatGPT, Claude, and Gemini donations together.
-                <br />• <b>Optional Tier 2 Reviewed Text:</b> Only if you tick the separate text sub-box and review/edit
-                the scrubbed topic labels and up to 3 repeated prompt patterns. Verbatim Tier 2 text is NEVER published.
+                country code (derived ephemerally from Cloudflare edge headers; raw IP is never stored), and coarse local time
+                bucket.
+                <br />• <b>Zero Personal Content:</b> Your display name, roasts, prompt quotes, leak report, and chat archive
+                stay strictly in your browser and are never transmitted.
               </p>
             </section>
 
@@ -121,7 +130,7 @@ export function TermsPage({ sub }: { sub?: SubmissionRecord | null }) {
               <h2 className="display">6. Your Right to Withdraw Anytime (GDPR Art. 7(3) &amp; Art. 11(2))</h2>
               <p>
                 Every donation issues a private random withdrawal receipt code. You can delete your record immediately with
-                the 5-minute Undo button or anytime before the dataset freeze cutoff (<b>{STUDY_META.withdrawalCutoff}</b>)
+                the instant Undo button or anytime before the dataset freeze cutoff (<b>{STUDY_META.withdrawalCutoff}</b>)
                 at <a href="#/withdraw">#/withdraw</a>. Because we store zero email addresses or names, lost withdrawal
                 codes cannot be recovered (GDPR Art. 11(2)).
               </p>
@@ -145,15 +154,15 @@ export function TermsPage({ sub }: { sub?: SubmissionRecord | null }) {
                 <b>যোগাযোগ ও গোপনীয়তা অনুরোধ:</b> {STUDY_META.contactEmail}
                 <br />
                 <b>নৈতিক মানদণ্ড:</b> স্বাধীন ন্যূনতম-ঝুঁকি গবেষণা (<b>Belmont Report</b> ও <b>Menlo Report</b> অনুসরণ
-                করে; কোনো বিশ্ববিদ্যালয়ের IRB অনুমোদনের অধীনে নয়, বরং সম্পূর্ণ স্বেচ্ছায় ১৮+ সম্মতি ও জিরো-PII নীতিতে
+                করে; কোনো বিশ্ববিদ্যালয়ের IRB অনুমোদনের অধীনে নয়, বরং সম্পূর্ণ স্বেচ্ছায় প্রাপ্তবয়স্ক সম্মতি ও জিরো-PII নীতিতে
                 পরিচালিত)।
               </p>
             </section>
 
             <section className="about-card">
-              <h2 className="display">৩. স্বেচ্ছায় গবেষণা দান (শুধুমাত্র ১৮+ বয়সীদের জন্য)</h2>
+              <h2 className="display">৩. স্বেচ্ছায় গবেষণা দান (প্রাপ্তবয়স্ক অংশগ্রহণকারীদের জন্য)</h2>
               <p>
-                কার্ড ডাউনলোডের সময় বা <a href="#/audit">#/audit</a> পেজে আপনি নিজ ইচ্ছায় টিক চিহ্ন দিলে নিশ্চিত করছেন যে আপনার
+                কার্ড ডাউনলোডের সময় আপনি নিজ ইচ্ছায় গবেষণা অপশনটি বেছে নিলে নিশ্চিত করছেন যে আপনার
                 বয়স <b>১৮ বছর বা তার বেশি</b>। শুধুমাত্র নামবিহীন ও পরিসংখ্যানগত ব্যবহারের তথ্য (চ্যাটবট, ফ্রি/পেইড প্ল্যান,
                 কাজের ধরন, ভাষা, সাধারণ ডিভাইস ক্যাটাগরি এবং দেশের কোড) সংরক্ষিত হবে। আপনার নাম, ইমেইল, ফোন নম্বর বা
                 ব্যক্তিগত চ্যাট কোট পাঠানো হয় না।
@@ -206,9 +215,11 @@ export function TermsPage({ sub }: { sub?: SubmissionRecord | null }) {
           <a href="#/" className="btn big">
             Back to Home <Arrow />
           </a>
-          <a href="#/withdraw" className="btn ghost">
-            Withdraw My Data
-          </a>
+          {hasReceipts && (
+            <a href="#/withdraw" className="btn ghost">
+              Withdraw My Data
+            </a>
+          )}
         </div>
       </main>
     </div>

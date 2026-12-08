@@ -9,6 +9,13 @@ import "../styles.css";
 
 const base = import.meta.env.BASE_URL.endsWith("/") ? import.meta.env.BASE_URL : `${import.meta.env.BASE_URL}/`;
 const cfAnalyticsToken = ((import.meta.env.PUBLIC_CF_ANALYTICS_TOKEN as string | undefined) ?? "").trim();
+const siteOrigin = (
+  (import.meta.env.PUBLIC_SITE_URL as string | undefined) ??
+  import.meta.env.SITE ??
+  "https://ai-wrapped-2026.pages.dev"
+).replace(/\/$/, "");
+const pageUrl = `${siteOrigin}${base}`;
+const ogImageUrl = `${siteOrigin}${base}og-card.png`;
 const title = "AI Wrapped 2026: Your Year with AI";
 const desc =
   "Copy one prompt into ChatGPT, Claude, or Gemini, paste back the JSON reply, and unwrap your 2026 hours, prompts, manners, and receipts.";
@@ -24,11 +31,19 @@ const desc =
     <meta name="description" content={desc} />
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <meta property="og:type" content="website" />
+    <meta property="og:url" content={pageUrl} />
+    <meta property="og:site_name" content="AI Wrapped 2026" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={desc} />
+    <meta property="og:image" content={ogImageUrl} />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="AI Wrapped 2026: Unwrap your year with ChatGPT, Claude, and Gemini" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={desc} />
+    <meta name="twitter:image" content={ogImageUrl} />
   </head>
   <body>
     <div id="root"><App client:only="react" /></div>

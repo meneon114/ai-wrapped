@@ -319,32 +319,12 @@ export function CheckIcon({ size = 18 }: { size?: number }) {
   );
 }
 
-const LOOP_STEP_MS = 1650;
+const LOOP_STEP_MS = 2150;
 
-function LoopArrow({ dir, active }: { dir: "right" | "down" | "left" | "up" | "se" | "ne"; active: boolean }) {
-  const rot: Record<typeof dir, number> = { right: 0, se: 42, down: 90, left: 180, up: 270, ne: 318 };
-  return (
-    <span className={`loop-edge dir-${dir}${active ? " firing" : ""}`} aria-hidden>
-      <svg
-        width="20"
-        height="20"
-        viewBox="0 0 24 24"
-        fill="none"
-        style={{ transform: `rotate(${rot[dir]}deg)`, display: "block" }}
-      >
-        <path
-          d="M4 12h15M13 6l6 6-6 6"
-          stroke="currentColor"
-          strokeWidth="3"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
-    </span>
-  );
-}
-
-/** Clockwise animated cycle diagram for 3 or 4 repeating prompt steps. */
+/**
+ * Physical 3D depth-looping card wheel: each card physically surges forward closer
+ * to the screen while the rest recede smaller into the loop, then cycles seamlessly.
+ */
 export function ToxicLoopDiagram({
   steps,
   compact,
@@ -357,121 +337,92 @@ export function ToxicLoopDiagram({
   const items = steps.slice(0, 4);
   const count = items.length;
   const [tick, setTick] = useState(0);
-  const [paused, setPaused] = useState(false);
+  const [userPaused, setUserPaused] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const effectivePaused = userPaused || hovered;
 
   useEffect(() => {
-    if (!run || paused || count < 2 || reduced()) return;
+    if (!run || effectivePaused || count < 2 || reduced()) return;
     const id = window.setInterval(() => setTick((t) => t + 1), LOOP_STEP_MS);
     return () => window.clearInterval(id);
-  }, [run, paused, count]);
+  }, [run, effectivePaused, count]);
 
   if (count < 2) return null;
 
-  const cur = run && !reduced() ? tick % count : -1;
-  const isFour = count >= 4;
-  const hubDeg = run && !reduced() ? tick * (isFour ? 90 : 120) : 0;
+  const isReduced = reduced();
+  const cur = ((tick % count) + count) % count;
 
-  const renderNode = (idx: number, posClass: string) => {
-    const isOn = cur === idx;
-    return (
-      <button
-        type="button"
-        key={idx}
-        className={`loop-node ${posClass}${isOn ? " on" : ""}`}
-        onClick={() => setTick(idx)}
-        onMouseEnter={() => setPaused(true)}
-        onMouseLeave={() => setPaused(false)}
-        aria-label={`Step ${idx + 1}: ${items[idx]}`}
-      >
-        <span className="loop-badge display">0{idx + 1}</span>
-        <span className="loop-copy">{items[idx]}</span>
-      </button>
-    );
+  const slotOf = (idx: number): "front" | "next" | "prev" | "back" => {
+    const rel = (((idx - cur) % count) + count) % count;
+    if (rel === 0) return "front";
+    if (rel === 1) return "next";
+    if (rel === count - 1) return "prev";
+    return "back";
   };
 
   return (
     <div
-      className={`loop-cycle${compact ? " compact" : ""}${isFour ? " four" : " three"}${run ? " running" : ""}`}
+      className={`loop-wheel${compact ? " compact" : ""}${isReduced ? " static" : ""}`}
       data-no-nav
+      data-swipe-x
+      onPointerEnter={(e) => {
+        if (e.pointerType === "mouse") setHovered(true);
+      }}
+      onPointerLeave={(e) => {
+        if (e.pointerType === "mouse") setHovered(false);
+      }}
     >
-      <svg className="loop-orbit" viewBox="0 0 320 260" preserveAspectRatio="none" aria-hidden>
-        <rect
-          x="76"
-          y="54"
-          width="168"
-          height="152"
-          rx="28"
-          fill="none"
-          className="loop-track-base"
-        />
-        <rect
-          x="76"
-          y="54"
-          width="168"
-          height="152"
-          rx="28"
-          fill="none"
-          className="loop-track-pulse"
-        />
-      </svg>
-
-      {isFour ? (
-        <div className="loop-grid four">
-          {renderNode(0, "n1")}
-          <LoopArrow dir="right" active={cur === 0} />
-          {renderNode(1, "n2")}
-
-          <LoopArrow dir="up" active={cur === 3} />
-          <div className="loop-hub" aria-hidden>
-            <svg
-              width={compact ? 18 : 22}
-              height={compact ? 18 : 22}
-              viewBox="0 0 24 24"
-              fill="none"
-              style={{ transform: `rotate(${hubDeg}deg)` }}
+      <div className="loop-wheel-stage">
+        {items.map((text, idx) => {
+          const slot = slotOf(idx);
+          const isFront = slot === "front";
+          return (
+            <button
+              type="button"
+              key={idx}
+              className={`loop-card slot-${slot}${isFront ? " is-front" : ""}`}
+              onClick={() => setTick(idx)}
+              aria-current={isFront ? "step" : undefined}
+              aria-label={`Step ${idx + 1} of ${count}: ${text}`}
             >
-              <path
-                d="M20 12a8 8 0 1 1-2.34-5.66L20 8.5M20 4v4.5h-4.5"
-                stroke="currentColor"
-                strokeWidth="2.6"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </div>
-          <LoopArrow dir="down" active={cur === 1} />
+              <div className="loop-card-top">
+                <span className="loop-step-pill label">
+                  STEP 0{idx + 1} / 0{count}
+                </span>
+                <span className="loop-card-dir label" aria-hidden>
+                  {isFront ? "NOW" : slot === "next" ? "NEXT ↓" : slot === "prev" ? "AGAIN ↑" : "LOOP"}
+                </span>
+              </div>
+              <div className="loop-card-copy display">{text}</div>
+            </button>
+          );
+        })}
+      </div>
 
-          {renderNode(3, "n4")}
-          <LoopArrow dir="left" active={cur === 2} />
-          {renderNode(2, "n3")}
-        </div>
-      ) : (
-        <div className="loop-grid three">
-          {renderNode(0, "n-top")}
-          <LoopArrow dir="ne" active={cur === count - 1} />
-          <div className="loop-hub" aria-hidden>
-            <svg
-              width={compact ? 18 : 22}
-              height={compact ? 18 : 22}
-              viewBox="0 0 24 24"
-              fill="none"
-              style={{ transform: `rotate(${hubDeg}deg)` }}
-            >
-              <path
-                d="M20 12a8 8 0 1 1-2.34-5.66L20 8.5M20 4v4.5h-4.5"
-                stroke="currentColor"
-                strokeWidth="2.6"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </div>
-          <LoopArrow dir="se" active={cur === 0} />
-          {renderNode(count - 1, "n-bl")}
-          <LoopArrow dir="left" active={cur === 1} />
-          {renderNode(1, "n-br")}
-        </div>
-      )}
+      <div className="loop-wheel-controls" role="tablist" aria-label="Loop steps">
+        {items.map((_, idx) => (
+          <button
+            type="button"
+            key={idx}
+            role="tab"
+            aria-selected={cur === idx}
+            className={`loop-dot${cur === idx ? " on" : ""}`}
+            onClick={() => setTick(idx)}
+            aria-label={`Jump to step ${idx + 1}`}
+          >
+            0{idx + 1}
+          </button>
+        ))}
+        <button
+          type="button"
+          className="loop-pause-btn label"
+          onClick={() => setUserPaused((p) => !p)}
+          aria-pressed={userPaused}
+          aria-label={userPaused ? "Resume loop animation" : "Pause loop animation"}
+        >
+          {userPaused ? "Play" : "Pause"}
+        </button>
+      </div>
     </div>
   );
 }

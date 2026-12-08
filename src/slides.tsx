@@ -11,6 +11,7 @@ import {
   PEAK_TIME_LABEL,
   SWEAR_LEVEL_LABEL,
   activeSpanLabel,
+  buildArchiveEntries,
   chatbotLabel,
   displayNameOrNull,
   fmt,
@@ -19,6 +20,7 @@ import {
   languagesList,
   planShortLabel,
   titleize,
+  type ArchiveEntry,
   type CalibratedStats,
   type DayVsNight,
   type ExchangeTurn,
@@ -46,7 +48,7 @@ const C = {
   pink: "#FF4FB0",
   cobalt: "#2E3BFF",
   tangerine: "#FF6A1F",
-  lilac: "#C9B3FF",
+  sky: "#8EE8FF",
 };
 const NORMAL = 10500;
 
@@ -78,12 +80,14 @@ function Intro({ sub, brand }: { sub: SubmissionRecord; brand: BrandTheme }) {
             } as CSSProperties
           }
         >
-          <Logo size={42} />
+          <Logo size={36} />
         </div>
-        <div className="iword display">{brand.wordmark}</div>
+        <FitText className="iword display" size="10.4cqw" lines={1} min={18}>
+          {brand.wordmark}
+        </FitText>
       </div>
 
-      <div style={{ marginTop: 30 }}>
+      <div className="icopy">
         <div className="display h ifade" style={{ fontSize: userName ? "13.2cqw" : "15cqw", animationDelay: "320ms" }}>
           {userName ? `${userName}, your ${d.year}` : `Your ${d.year}`}
           <br />
@@ -92,7 +96,7 @@ function Intro({ sub, brand }: { sub: SubmissionRecord; brand: BrandTheme }) {
             {bot}.
           </span>
         </div>
-        <div className="body ifade" style={{ fontSize: "5.8cqw", marginTop: 16, animationDelay: "560ms" }}>
+        <div className="body ifade isub" style={{ animationDelay: "560ms" }}>
           Hours, red flags, repeated prompts, and everything you would hate leaked.
         </div>
       </div>
@@ -783,26 +787,24 @@ function ErasSlide({ sub }: { sub: SubmissionRecord }) {
 /* --------------------------------------- 10 Your Toxic 4-Step Prompt Loop */
 
 function ToxicLoopSlide({ steps }: { steps: string[] }) {
-  const on = useReveal(1700);
+  const on = useReveal(1450);
   return (
     <>
       <Swap
         on={on}
         className="body h"
-        style={{ marginTop: 10 }}
-        a="Every single session followed the same script..."
+        style={{ marginTop: 4 }}
+        a="Every session ran the exact same loop..."
         b="Your toxic prompt loop."
       />
-      <div className="grow" />
-      <div className={on ? "on" : ""}>
-        <R i={1}>
+      <div className={`loop-slide-body${on ? " on" : ""}`}>
+        <R i={1} className="loop-slide-inner">
           <ToxicLoopDiagram steps={steps} compact active={on} />
         </R>
       </div>
-      <div className="grow" />
       <div className={on ? "on" : ""}>
-        <R i={3} className="label" style={{ color: C.lime, opacity: 0.9 }}>
-          ON REPEAT ALL YEAR
+        <R i={2} className="label" style={{ color: C.lime, opacity: 0.92 }}>
+          ON REPEAT ALL YEAR · TAP ANY CARD
         </R>
       </div>
     </>
@@ -1218,18 +1220,11 @@ function ExchangeSlide({ turns, bot, brand, c }: { turns: ExchangeTurn[]; bot: s
   );
 }
 
-/* ------------------------------ 19 Prompt Hall of Fame (Most Repeated!) */
+/* ------------------------------ 19 Prompt Hall of Fame (5+ Chat Archive!) */
 
-type DeckEntry = {
-  badge: string;
-  prompt: string;
-  reply: string;
-  meta?: string;
-};
-
-const DECK_COLORS = [C.paper, C.lime, C.pink, C.lilac, C.tangerine, "#7AD6AE"];
-const DEAL_GAP = 150;
-const DEAL_DEPTH = 4;
+const DECK_COLORS = [C.paper, C.lime, C.pink, C.sky, C.tangerine, "#A6F4C5", "#FDE08D"];
+const DEAL_GAP = 120;
+const DEAL_DEPTH = 5;
 const dealDelay = (i: number) => Math.max(0, DEAL_DEPTH - 1 - i) * DEAL_GAP;
 
 const DeckCard = memo(function DeckCard({
@@ -1240,7 +1235,7 @@ const DeckCard = memo(function DeckCard({
   total,
   color,
 }: {
-  item: DeckEntry;
+  item: ArchiveEntry;
   bot: string;
   brand: BrandTheme;
   n: number;
@@ -1249,42 +1244,49 @@ const DeckCard = memo(function DeckCard({
 }) {
   const Logo = brand.Logo;
   const aiAvBg = brand.id === "chatgpt" ? C.ink : "#FFFFFF";
-  const corner = (
-    <>
-      <b className="display">{n}</b>
-      <span>/{total}</span>
-    </>
-  );
+  const hasReply = Boolean(item.reply?.trim());
   return (
     <div className="lcard" style={{ background: color }}>
-      <div className="lcorner label">{corner}</div>
-      <div className="freq-badge label">{item.badge}</div>
-      <PromptBubble
-        who="You"
-        text={item.prompt}
-        note={item.reply || undefined}
-        noteWho={bot}
-        noteIcon={<Logo size={16} />}
-        time={item.meta || undefined}
-        accent={C.ink}
-        noteAccent={aiAvBg}
-        replyBg={C.ink}
-        compact
-      />
-      <div className="lcorner label flip">{corner}</div>
+      <div className="arc-top">
+        <div className="arc-idx label">
+          <b className="display">{String(n).padStart(2, "0")}</b>
+          <span>/{String(total).padStart(2, "0")}</span>
+        </div>
+        <div className="arc-pill label">{item.badge}</div>
+      </div>
+
+      <div className="arc-main">
+        <div className="arc-kicker label">{item.kicker}</div>
+        <div className="arc-quote-box">
+          <span className="arc-qmark display" aria-hidden>
+            &ldquo;
+          </span>
+          <FitText className="body arc-quote" size="25px" lines={5} min={15}>
+            {item.prompt}
+          </FitText>
+        </div>
+      </div>
+
+      <div className="arc-foot">
+        <span className="arc-bot-av" style={{ background: aiAvBg, color: brand.id === "chatgpt" ? C.paper : C.ink }} aria-hidden>
+          <Logo size={15} />
+        </span>
+        <div className="arc-foot-col">
+          <div className="arc-foot-who label">{hasReply ? `${bot} verdict` : item.kicker}</div>
+          <div className="arc-foot-txt">{hasReply ? item.reply : item.meta || `Archived from your ${bot} history`}</div>
+        </div>
+      </div>
     </div>
   );
 });
 
 function HallOfFameSlide({
   entries,
-  isRepeated,
   bot,
   brand,
   c,
 }: {
-  entries: DeckEntry[];
-  isRepeated: boolean;
+  entries: ArchiveEntry[];
   bot: string;
   brand: BrandTheme;
   c: Ctx;
@@ -1296,6 +1298,7 @@ function HallOfFameSlide({
   const held = useRef(false);
   const cRef = useRef(c);
   cRef.current = c;
+  const [activeIdx, setActiveIdx] = useState(0);
 
   const holdOnce = () => {
     if (!held.current) {
@@ -1306,6 +1309,7 @@ function HallOfFameSlide({
   useEffect(() => () => cRef.current.hold(false), []);
 
   const nextCard = useRef<(() => void) | null>(null);
+  const jumpToCard = useRef<((idx: number) => void) | null>(null);
   const found = useRef(false);
   useEffect(() => {
     c.intercept(() => {
@@ -1318,7 +1322,7 @@ function HallOfFameSlide({
   }, [c, n]);
 
   useEffect(() => {
-    const t = window.setTimeout(() => deckRef.current?.classList.add("dealt"), DEAL_DEPTH * DEAL_GAP + 800);
+    const t = window.setTimeout(() => deckRef.current?.classList.add("dealt"), DEAL_DEPTH * DEAL_GAP + 650);
     return () => window.clearTimeout(t);
   }, [n]);
 
@@ -1332,8 +1336,9 @@ function HallOfFameSlide({
     let startX = 0;
     let startY = 0;
     let startPos = 0;
+    let movedDist = 0;
     let axis: "" | "y" = "";
-    let cardH = 380;
+    let cardH = 340;
     let lastY = 0;
     let lastT = 0;
     let vel = 0;
@@ -1344,14 +1349,18 @@ function HallOfFameSlide({
     const prevHidden = new Array<boolean | null>(n).fill(null);
     const prevZ = new Array<number>(n).fill(-999);
 
+    const prefersReduced = () =>
+      typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
     const apply = () => {
       rafId = 0;
-      const inMotion = dragging || animId !== 0;
+      const inMotion = !prefersReduced() && (dragging || animId !== 0);
       for (let i = 0; i < n; i++) {
         const el = slideRefs.current[i];
         if (!el) continue;
         let raw = (((pos - i) % n) + n) % n;
-        if (raw > 2) raw -= n;
+        const wrapLimit = n <= 5 ? n / 2 : 2;
+        if (raw > wrapLimit) raw -= n;
         const hidden = raw > 1.001 || raw < -4.5;
         if (hidden !== prevHidden[i]) {
           prevHidden[i] = hidden;
@@ -1360,26 +1369,31 @@ function HallOfFameSlide({
         if (hidden) continue;
         const progress = Math.min(Math.max(raw, -4), 4);
         const absP = Math.abs(progress);
-        const tZ = -100 * absP;
+        const tZ = -90 * absP;
         let tX = 0;
-        let scale = 1;
+        let scale = 1 - Math.min(absP, 3.5) * 0.032;
         let rotate = 0;
-        let tYAdd = 8 - absP * 0.7;
+        let tYAdd = 6 - absP * 0.5;
         if (inMotion && raw > 0 && raw < 1) {
           const subVal = Math.sqrt(1 - Math.abs((absP - 0.5) / 0.5));
-          rotate = -26 * progress * subVal;
-          scale = 1 - 0.45 * subVal * absP;
-          tYAdd += 96 * subVal;
-          tX = -24 * subVal * absP;
+          rotate = -22 * progress * subVal;
+          scale = 1 - 0.36 * subVal * absP;
+          tYAdd += 90 * subVal;
+          tX = -20 * subVal * absP;
         }
         const tY = progress < 0 ? tYAdd * absP : -tYAdd * absP;
-        const z = n - Math.abs(Math.round(raw));
+        const z = Math.round((n - absP) * 10) + (raw >= 0 ? 1 : 0);
         if (z !== prevZ[i]) {
           prevZ[i] = z;
           el.style.zIndex = String(z);
         }
         el.style.transform = `translate3d(${tX}%,${tY}%,${tZ}px) rotateZ(${rotate}deg) scale(${scale})`;
       }
+    };
+
+    const syncActive = (val: number) => {
+      const idx = ((Math.round(val) % n) + n) % n;
+      setActiveIdx(idx);
     };
 
     const scheduleApply = () => {
@@ -1391,15 +1405,17 @@ function HallOfFameSlide({
         animId = 0;
       }
     };
-    const animateTo = (target: number, duration = 280) => {
+    const animateTo = (target: number, duration = 260) => {
       stopAnim();
       const from = pos;
       const delta = target - from;
-      if (Math.abs(delta) < 0.0005) {
+      if (prefersReduced() || Math.abs(delta) < 0.0005) {
         pos = ((target % n) + n) % n;
+        syncActive(pos);
         apply();
         return;
       }
+      syncActive(target);
       const t0 = performance.now();
       const step = (now: number) => {
         const u = Math.min(1, (now - t0) / duration);
@@ -1411,6 +1427,7 @@ function HallOfFameSlide({
         } else {
           animId = 0;
           pos = ((target % n) + n) % n;
+          syncActive(pos);
           apply();
         }
       };
@@ -1420,7 +1437,19 @@ function HallOfFameSlide({
     nextCard.current = () => {
       holdOnce();
       stopAnim();
-      animateTo(Math.round(pos) + 1, 320);
+      animateTo(Math.round(pos) + 1, 300);
+    };
+
+    jumpToCard.current = (targetIdx: number) => {
+      holdOnce();
+      found.current = true;
+      stopAnim();
+      const cur = ((Math.round(pos) % n) + n) % n;
+      if (cur === targetIdx) return;
+      const fwd = (targetIdx - cur + n) % n;
+      const bwd = fwd - n;
+      const diff = Math.abs(fwd) <= Math.abs(bwd) ? fwd : bwd;
+      animateTo(Math.round(pos) + diff, 280);
     };
 
     const onPointerDown = (e: PointerEvent) => {
@@ -1429,11 +1458,12 @@ function HallOfFameSlide({
       stopAnim();
       dragging = true;
       axis = "";
+      movedDist = 0;
       pointerId = e.pointerId;
       startX = e.clientX;
       startY = e.clientY;
       startPos = pos;
-      cardH = stage.clientHeight || 380;
+      cardH = stage.clientHeight || 340;
       lastY = e.clientY;
       lastT = performance.now();
       vel = 0;
@@ -1445,9 +1475,10 @@ function HallOfFameSlide({
 
     const onPointerMove = (e: PointerEvent) => {
       if (!dragging || e.pointerId !== pointerId) return;
+      const dx = e.clientX - startX;
+      const dy = e.clientY - startY;
+      movedDist = Math.max(movedDist, Math.hypot(dx, dy));
       if (!axis) {
-        const dx = e.clientX - startX,
-          dy = e.clientY - startY;
         if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.2) {
           dragging = false;
           stage.classList.remove("grabbing");
@@ -1485,6 +1516,11 @@ function HallOfFameSlide({
         cancelAnimationFrame(rafId);
         rafId = 0;
       }
+      if (movedDist < 8 && n > 1) {
+        found.current = true;
+        animateTo(Math.round(pos) + 1, 280);
+        return;
+      }
       let target = Math.round(pos);
       if (Math.abs(vel) > 0.00045) target = vel > 0 ? Math.ceil(pos) : Math.floor(pos);
       animateTo(target, 260);
@@ -1496,8 +1532,8 @@ function HallOfFameSlide({
       holdOnce();
       const now = performance.now();
       if (now < wheelCooldown || Math.abs(e.deltaY) < 4) return;
-      wheelCooldown = now + 260;
-      animateTo(Math.round(pos) + (e.deltaY > 0 ? 1 : -1), 280);
+      wheelCooldown = now + 240;
+      animateTo(Math.round(pos) + (e.deltaY > 0 ? 1 : -1), 260);
     };
 
     apply();
@@ -1509,6 +1545,7 @@ function HallOfFameSlide({
 
     return () => {
       nextCard.current = null;
+      jumpToCard.current = null;
       stopAnim();
       if (rafId) cancelAnimationFrame(rafId);
       stage.removeEventListener("pointerdown", onPointerDown);
@@ -1524,14 +1561,29 @@ function HallOfFameSlide({
       <FitText className="body t" size="7.6cqw" lines={1} style={{ marginTop: 4 }}>
         Prompt Hall of Fame
       </FitText>
-      <div className="label larphint on" style={{ marginTop: 4 }}>
-        {isRepeated ? `Most repeated prompts · swipe (${n})` : `Top receipts · swipe (${n})`}
+      <div className="arc-subrow">
+        <div className="label larphint on">
+          Chat archive · {n} receipts · tap or swipe
+        </div>
+        <div className="arc-dots" data-no-nav role="tablist" aria-label="Archive cards">
+          {entries.map((_, i) => (
+            <button
+              key={i}
+              type="button"
+              role="tab"
+              aria-selected={activeIdx === i}
+              className={`arc-dot${activeIdx === i ? " on" : ""}`}
+              onClick={() => jumpToCard.current?.(i)}
+              aria-label={`View archive card ${i + 1} of ${n}`}
+            />
+          ))}
+        </div>
       </div>
       <div ref={deckRef} className="ldeck" data-no-nav data-swipe-x>
         <div ref={stageRef} className="larpswiper">
           {entries.map((item, i) => (
             <div
-              key={`${item.badge}-${i}`}
+              key={`${item.kind}-${i}`}
               ref={(el) => {
                 slideRefs.current[i] = el;
               }}
@@ -1691,29 +1743,9 @@ function PersonaSlide({ sub }: { sub: SubmissionRecord }) {
 /* ----------------------------------------------------- 25 share card studio */
 
 function SeeMore() {
-  const [wide, setWide] = useState(false);
-  useEffect(() => {
-    try {
-      if (sessionStorage.getItem("aiwrapped.seemore")) return;
-    } catch {}
-    const a = setTimeout(() => {
-      setWide(true);
-      try {
-        sessionStorage.setItem("aiwrapped.seemore", "1");
-      } catch {}
-    }, 500);
-    const b = setTimeout(() => setWide(false), 3200);
-    return () => {
-      clearTimeout(a);
-      clearTimeout(b);
-    };
-  }, []);
   return (
-    <a className={`rbtn more${wide ? " wide" : ""}`} href="#/me" aria-label="See full deep-dive">
+    <a className="rbtn more" href="#/me" aria-label="See full deep-dive">
       <span className="rico">
-        <span className="rpill" aria-hidden>
-          <span>See more</span>
-        </span>
         <Arrow />
       </span>
       <span className="rlab">See more</span>
@@ -1775,7 +1807,7 @@ export function buildSlides(sub: SubmissionRecord, onUpdateSub?: (next: Submissi
   if (romanEmpire) {
     out.push({
       id: "roman-empire",
-      bg: C.lilac,
+      bg: C.sky,
       duration: 9500,
       render: () => <RomanEmpireSlide empire={romanEmpire} year={d.year} />,
     });
@@ -1843,23 +1875,20 @@ export function buildSlides(sub: SubmissionRecord, onUpdateSub?: (next: Submissi
   if (d.classic_exchange.length >= 2) {
     out.push({
       id: "exchange",
-      bg: C.lilac,
+      bg: C.sky,
       duration: exchangeMs(d.classic_exchange),
       render: (c) => <ExchangeSlide turns={d.classic_exchange} bot={bot} brand={brand} c={c} />,
     });
   }
 
-  const isRepeated = d.repeated_prompts.length > 0;
-  const deckEntries: DeckEntry[] = isRepeated
-    ? d.repeated_prompts.map((r) => ({ badge: r.frequency, prompt: r.prompt, reply: r.reply }))
-    : d.receipts.map((r) => ({ badge: r.label, prompt: r.prompt, reply: r.reply, meta: r.month || undefined }));
+  const deckEntries = buildArchiveEntries(d);
 
   if (deckEntries.length > 0) {
     out.push({
       id: "hall-of-fame",
       bg: C.green,
       duration: DEAL_DEPTH * DEAL_GAP + 12000,
-      render: (c) => <HallOfFameSlide entries={deckEntries} isRepeated={isRepeated} bot={bot} brand={brand} c={c} />,
+      render: (c) => <HallOfFameSlide entries={deckEntries} bot={bot} brand={brand} c={c} />,
     });
   }
 
@@ -1883,7 +1912,7 @@ export function buildSlides(sub: SubmissionRecord, onUpdateSub?: (next: Submissi
   );
 
   // Guard against adjacent identical colors if optional slides were omitted
-  const alts = [C.paper, C.lime, C.lilac, C.tangerine, C.cobalt, C.pink, C.green];
+  const alts = [C.paper, C.lime, C.sky, C.tangerine, C.cobalt, C.pink, C.green];
   for (let i = 1; i < out.length - 1; i++) {
     if (out[i].bg === out[i - 1].bg) {
       out[i].bg = alts.find((col) => col !== out[i - 1].bg && col !== out[i + 1]?.bg) ?? C.paper;

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { MotionConfig, motion, useInView, type Variants } from "motion/react";
 import { getBrandTheme } from "./brands";
 import { calibrateWrapped } from "./calibrate";
@@ -20,6 +20,7 @@ import {
   SWEAR_LEVEL_LABEL,
   VERIFICATION_LABEL,
   activeSpanLabel,
+  buildArchiveEntries,
   chatbotLabel,
   displayNameOrNull,
   fmt,
@@ -30,6 +31,7 @@ import {
   titleize,
   type SubmissionRecord,
 } from "./schema";
+import { RECEIPTS_CHANGED_EVENT, loadReceipts } from "./telemetry";
 import { Arrow, CountUp, FitText, PromptBubble, ToxicLoopDiagram } from "./ui";
 import "./me.css";
 
@@ -146,6 +148,17 @@ export function MePage({
   const sections = useRef<(HTMLElement | null)[]>([]);
   const dashes = useRef<(HTMLElement | null)[]>([]);
   const cardRef = useRef<HTMLDivElement>(null);
+  const [hasReceipts, setHasReceipts] = useState(() => loadReceipts().length > 0);
+
+  useEffect(() => {
+    const sync = () => setHasReceipts(loadReceipts().length > 0);
+    window.addEventListener(RECEIPTS_CHANGED_EVENT, sync);
+    window.addEventListener("storage", sync);
+    return () => {
+      window.removeEventListener(RECEIPTS_CHANGED_EVENT, sync);
+      window.removeEventListener("storage", sync);
+    };
+  }, []);
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -184,8 +197,8 @@ export function MePage({
   const bot = chatbotLabel(sub.detected_chatbot, d.meta.chatbot_name);
   const plan = planShortLabel(sub.plan_tier, d.meta.plan_note);
 
-  const hasRepeated = d.repeated_prompts.length > 0;
-  const hasHall = hasRepeated || d.receipts.length > 0;
+  const archiveItems = buildArchiveEntries(d);
+  const hasHall = archiveItems.length > 0;
   const chapters: Chapter[] = [
     { id: "you", name: "You" },
     { id: "numbers", name: "Time & prompts" },
@@ -694,43 +707,28 @@ export function MePage({
             )}
           </Band>
 
-          {/* 07 · Prompt Hall of Fame (Most Repeated Prompts or fallback Receipts) */}
+          {/* 07 · Prompt Hall of Fame (5+ Chat Archive) */}
           {hasHall && (
             <Band
               ch={chapters[6]}
-              tone="lilac"
-              title={hasRepeated ? "Your most repeated prompts." : "The receipts that survived."}
+              tone="sky"
+              title="Prompt Hall of Fame."
               refCb={reg(6)}
             >
               <ol className="me-bangers">
-                {hasRepeated
-                  ? d.repeated_prompts.map((item, i) => (
-                      <motion.li key={`${item.frequency}-${i}`} {...rise}>
-                        <span className="display rank">{i + 1}</span>
-                        <PromptBubble
-                          who={`You · ${item.frequency}`}
-                          text={item.prompt}
-                          note={item.reply || undefined}
-                          noteWho={bot}
-                          noteIcon={<BotLogo size={16} />}
-                          noteAccent={botAvBg}
-                        />
-                      </motion.li>
-                    ))
-                  : d.receipts.map((item, i) => (
-                      <motion.li key={`${item.tag}-${i}`} {...rise}>
-                        <span className="display rank">{i + 1}</span>
-                        <PromptBubble
-                          who={`You · ${item.label}`}
-                          text={item.prompt}
-                          note={item.reply || undefined}
-                          noteWho={bot}
-                          noteIcon={<BotLogo size={16} />}
-                          noteAccent={botAvBg}
-                          time={item.month || undefined}
-                        />
-                      </motion.li>
-                    ))}
+                {archiveItems.map((item, i) => (
+                  <motion.li key={`${item.kind}-${i}`} {...rise}>
+                    <span className="display rank">{i + 1}</span>
+                    <PromptBubble
+                      who={`You · ${item.kicker} (${item.badge})`}
+                      text={item.prompt}
+                      note={item.reply || item.meta || undefined}
+                      noteWho={item.reply ? bot : item.kicker}
+                      noteIcon={<BotLogo size={16} />}
+                      noteAccent={botAvBg}
+                    />
+                  </motion.li>
+                ))}
               </ol>
             </Band>
           )}
@@ -765,12 +763,11 @@ export function MePage({
                   <a className="btn ghost" href="#/">
                     Unwrap another AI
                   </a>
-                  <a className="btn ghost" href="#/audit">
-                    Verify real logs
-                  </a>
-                  <a className="btn ghost" href="#/withdraw">
-                    Withdraw data
-                  </a>
+                  {hasReceipts && (
+                    <a className="btn ghost" href="#/withdraw">
+                      Withdraw donated data
+                    </a>
+                  )}
                 </div>
               </motion.div>
             </div>

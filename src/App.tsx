@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { AboutPage } from "./AboutPage";
 import { AuditPage } from "./AuditPage";
+import { InAppBrowserBanner } from "./inAppBrowser";
 import { Landing } from "./Landing";
 import { MePage } from "./MePage";
 import { ResearchPage } from "./ResearchPage";
@@ -43,24 +44,25 @@ export default function App() {
     return <Story key={saved.id} sub={saved} initialSlide={storyMatch[1] ?? null} onUpdateSub={setSaved} />;
   }
 
+  let page = <Landing saved={saved} onUnwrap={onUnwrap} />;
   if (hash === "#/me") {
-    return <MePage sub={saved} onUpdateSub={setSaved} />;
-  }
-  if (hash === "#/about") {
-    return <AboutPage />;
-  }
-  if (hash === "#/terms") {
-    return <TermsPage sub={saved} />;
-  }
-  if (hash === "#/withdraw") {
-    return <WithdrawPage />;
-  }
-  if (hash === "#/audit") {
-    return <AuditPage sub={saved} />;
-  }
-  if (hash === "#/research") {
-    return <ResearchPage />;
+    page = <MePage sub={saved} onUpdateSub={setSaved} />;
+  } else if (hash === "#/about") {
+    page = <AboutPage />;
+  } else if (hash === "#/terms") {
+    page = <TermsPage sub={saved} />;
+  } else if (hash === "#/withdraw") {
+    page = <WithdrawPage />;
+  } else if (hash === "#/audit") {
+    page = <AuditPage sub={saved} />;
+  } else if (hash === "#/research") {
+    page = <ResearchPage />;
   }
 
-  return <Landing saved={saved} onUnwrap={onUnwrap} />;
+  return (
+    <>
+      <InAppBrowserBanner />
+      {page}
+    </>
+  );
 }

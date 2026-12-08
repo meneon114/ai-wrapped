@@ -186,3 +186,5 @@ Array rules:
 - "awards": exactly 3 specific awards.`;
 
 export const REPAIR_PROMPT = `Your previous JSON reply was incomplete or had a syntax error. Reply with ONLY the complete, strictly valid JSON object inside a single \`\`\`json ... \`\`\` block, with no commentary before or after and no trailing commas.`;
+
+export const MEMORY_REMINDER_PROMPT = `You have access to my past chats and saved memory/info on this account. Why didn't you look into my ${CURRENT_YEAR} chat history? Please actually check my past ${CURRENT_YEAR} conversations across the year and regenerate the complete, detailed JSON with real projects, topics, repeated prompts, and habits instead of nulls or empty fields. Reply with ONLY the single \`\`\`json ... \`\`\` block.`;

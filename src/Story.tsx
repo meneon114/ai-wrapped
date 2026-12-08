@@ -153,6 +153,7 @@ export function Story({
 
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
+      if (document.querySelector('[role="dialog"]')) return;
       const tag = (e.target as HTMLElement)?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA") return;
       if (e.key === "ArrowRight") advance();
@@ -251,7 +252,6 @@ export function Story({
     <div className="stage">
       <button
         className="navbtn"
-        style={{ left: "calc(50% - 195px - 84px)" }}
         onClick={back}
         disabled={idx === 0}
         aria-label="Previous slide"
@@ -272,7 +272,7 @@ export function Story({
           setPressHold(false);
         }}
         onContextMenu={(e) => {
-          if (!(e.target as Element).closest?.(".lightbox")) e.preventDefault();
+          if (!(e.target as Element).closest?.(".lightbox, .iss-backdrop, .iss-fullscreen")) e.preventDefault();
         }}
         role="region"
         aria-roledescription="story"
@@ -349,7 +349,6 @@ export function Story({
       </div>
       <button
         className="navbtn"
-        style={{ left: "calc(50% + 195px + 32px)" }}
         onClick={advance}
         disabled={idx >= slides.length - 1}
         aria-label="Next slide"

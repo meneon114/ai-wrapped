@@ -162,9 +162,14 @@ export function loadReceipts(): DonationReceipt[] {
   }
 }
 
+export const RECEIPTS_CHANGED_EVENT = "aiwrapped:receipts-changed";
+
 export function saveReceipts(receipts: DonationReceipt[]): void {
   try {
     localStorage.setItem(RECEIPTS_KEY, JSON.stringify(receipts.slice(0, 40)));
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new Event(RECEIPTS_CHANGED_EVENT));
+    }
   } catch {
     /* storage blocked */
   }
@@ -195,6 +200,9 @@ export function clearSavedReceiptsFromBrowser(): void {
   try {
     localStorage.removeItem(RECEIPTS_KEY);
     localStorage.removeItem(GROUP_ID_KEY);
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new Event(RECEIPTS_CHANGED_EVENT));
+    }
   } catch {
     /* ignore */
   }

@@ -6,6 +6,11 @@ import { Arrow, CloseIcon } from "./ui";
 
 type Mode = "save" | "share";
 
+export type ExportResult = {
+  ok: boolean;
+  openPreview?: () => void;
+};
+
 export function DownloadConsentSheet({
   sub,
   mode,
@@ -23,7 +28,7 @@ export function DownloadConsentSheet({
   hideName: boolean;
   onChangeName: (next: string) => void;
   onToggleHideName: (hide: boolean) => void;
-  onExecuteExport: () => Promise<boolean>;
+  onExecuteExport: () => Promise<ExportResult>;
   onDonated: (receipt: DonationReceipt) => void;
   onClose: () => void;
 }) {
@@ -69,9 +74,14 @@ export function DownloadConsentSheet({
     if (busy) return;
     setBusy("plain");
     setErr("");
-    const ok = await onExecuteExport();
+    const exported = await onExecuteExport();
     setBusy("");
-    if (ok) onClose();
+    if (!exported.ok) {
+      setErr("Could not render the card image. Please try again.");
+      return;
+    }
+    onClose();
+    exported.openPreview?.();
   };
 
   const handleDonateAndDownload = async () => {
@@ -79,25 +89,28 @@ export function DownloadConsentSheet({
     setBusy("donate");
     setErr("");
 
-    const [exportOk, res] = await Promise.all([
-      onExecuteExport(),
-      submitDonation({
-        data: sub.data,
-        consentTier: 1,
-        linkMultiAi: false,
-        turnstileToken: turnstileTokenRef.current,
-      }),
-    ]);
-
-    setBusy("");
-    if (!exportOk) {
+    const exported = await onExecuteExport();
+    if (!exported.ok) {
+      setBusy("");
       setErr("Could not render the card image. Please try again.");
       return;
     }
-    if (res.ok) {
-      onDonated(res.receipt);
+
+    const res = await submitDonation({
+      data: sub.data,
+      consentTier: 1,
+      linkMultiAi: false,
+      turnstileToken: turnstileTokenRef.current,
+    });
+
+    setBusy("");
+    if (!res.ok) {
+      setErr(res.error);
+      return;
     }
+    onDonated(res.receipt);
     onClose();
+    exported.openPreview?.();
   };
 
   const hasName = Boolean((displayNameOrNull(sub.data) ?? displayName.trim()));
@@ -182,7 +195,7 @@ export function DownloadConsentSheet({
           </div>
 
           <p className="dcs-footnote">
-            * Shares anonymous usage stats for an independent AI research paper (adults 18+). Your name and chat quotes
+            * Shares anonymous usage stats for an independent AI research paper (adults only). Your name and chat quotes
             are never sent.{" "}
             <a href="#/terms" onClick={onClose}>
               Learn more
