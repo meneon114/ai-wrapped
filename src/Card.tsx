@@ -137,7 +137,13 @@ function peakContext(d: SubmissionRecord["data"]): { label: string; value: strin
   return { label: "Session style", value: DEPTH_LABEL[d.usage.session_depth] };
 }
 
-function Poster({ sub, f, t, displayName }: CardProps) {
+function EditorialCard({
+  sub,
+  f,
+  t,
+  displayName,
+  textured,
+}: CardProps & { textured: boolean }) {
   const d = sub.data;
   const stats = useMemo(() => calibrateWrapped(d, sub.submitted_at), [d, sub.submitted_at]);
   const brand = getBrandTheme(sub.detected_chatbot);
@@ -150,98 +156,113 @@ function Poster({ sub, f, t, displayName }: CardProps) {
   const name = cleanCardName(displayName);
   const isSquare = f.id === "square";
   const isFeed = f.id === "feed";
+  const grainUrl = useMemo(() => (textured ? getGrainDataUrl() : ""), [textured]);
   const dark = Boolean(t.isDark);
-  const badgeBg = dark ? t.accent : INK;
-  const badgeFg = dark ? INK : t.accent;
-  const decoShadow = t.bg === INK ? "5px 5px 0 rgba(246, 244, 238, 0.22)" : "5px 5px 0 #0b0b0b";
-  const emojiSize = isSquare ? 42 : isFeed ? 52 : 66;
+  const glassBg = textured
+    ? dark
+      ? "rgba(11, 11, 11, 0.38)"
+      : "rgba(255, 255, 255, 0.48)"
+    : dark
+      ? t.bg === INK
+        ? "rgba(255, 255, 255, 0.08)"
+        : "rgba(11, 11, 11, 0.30)"
+      : "rgba(255, 255, 255, 0.36)";
+  const glassBorder = dark ? "rgba(255, 255, 255, 0.22)" : "rgba(11, 11, 11, 0.20)";
+  const emojiSize = isSquare ? 42 : isFeed ? 50 : 62;
+  const statsHoriz = isSquare || isFeed;
 
   return (
-    <div className={`cv poster ratio-${f.id}${dark ? " is-dark" : ""}`} style={{ background: t.bg, color: t.fg }}>
-      <i
-        className="deco"
-        style={{
-          background: t.tiles[0],
-          boxShadow: decoShadow,
-          right: -66,
-          top: isSquare ? 82 : 124,
-          width: 78,
-          height: 78,
-          rotate: "-10deg",
-        }}
-      />
-      <i
-        className="deco"
-        style={{
-          background: t.tiles[1],
-          boxShadow: decoShadow,
-          right: -34,
-          top: isSquare ? 142 : 196,
-          width: 44,
-          height: 44,
-          rotate: "12deg",
-        }}
-      />
+    <div
+      className={`cv grain ratio-${f.id}`}
+      style={{
+        backgroundColor: t.bg,
+        backgroundImage: textured ? t.gradient : undefined,
+        color: t.fg,
+      }}
+    >
+      {textured && grainUrl && (
+        <div
+          className="cv-grain-tex"
+          style={{
+            backgroundImage: `url(${grainUrl})`,
+            opacity: dark ? 0.34 : 0.24,
+          }}
+          aria-hidden
+        />
+      )}
 
-      <div className="row label cv-top-brand">
-        <span>
-          {wrappedTitle} {d.year}
-        </span>
-        <span className="cv-brand" aria-label={bot}>
-          <Logo size={16} monochrome />
-        </span>
-      </div>
+      <div className="cv-grain-inner">
+        <div className="row label cv-top-brand">
+          <span>
+            {wrappedTitle} {d.year}
+          </span>
+          <span className="cv-brand" aria-label={bot}>
+            <Logo size={16} monochrome />
+          </span>
+        </div>
 
-      <div className="cv-hero is-center">
-        <div className="display cv-you-line" style={{ fontSize: isSquare ? 15 : isFeed ? 17.5 : 21.5 }}>
-          {name ? `${name}, you are` : "You are"}
-        </div>
-        <FitText className="display nm" size={isSquare ? "28px" : isFeed ? "35px" : "46px"} lines={2}>
-          {d.identity.persona}.
-        </FitText>
-        <FitText
-          className="cv-roast-line"
-          size={isSquare ? "11px" : isFeed ? "12.5px" : "15px"}
-          lines={isSquare ? 2 : 3}
-          min={8.5}
-        >
-          {d.identity.roast}
-        </FitText>
-      </div>
-
-      <div className="cv-flex-pair">
-        <div className="cv-rank-badge" style={{ background: badgeBg, color: badgeFg }}>
-          <span className="label cv-rank-k">{tier.kicker}</span>
-          <b className="display cv-rank-pct">{tier.pct}</b>
-          <span className="label cv-rank-sub">{tier.tier}</span>
-        </div>
-        <div className="cv-emoji-spot">
-          <EmojiImg emoji={d.identity.emoji} size={emojiSize} />
-        </div>
-      </div>
-
-      <div className="poster-bottom">
-        <div className="big3 is-horiz">
-          {metrics.map((m) => (
-            <div key={m.label}>
-              <b>{m.big}</b>
-              <span>{m.label}</span>
-            </div>
-          ))}
-        </div>
-        <div className="cv-meta-row is-center">
-          <div className="cv-meta-item">
-            <span className="label cv-meta-k">Your role</span>
-            <b className="cv-meta-v">{d.identity.dynamic}</b>
+        <div className="grain-head-block is-center">
+          <div className="display cv-you-line" style={{ fontSize: isSquare ? 15 : isFeed ? 17 : 20, opacity: 0.9 }}>
+            {name ? `${name}, you are` : "You are"}
           </div>
-          <div className="cv-meta-item">
-            <span className="label cv-meta-k">{peak.label}</span>
-            <b className="cv-meta-v">{peak.value}</b>
+          <FitText className="display nm grain-persona" size={isSquare ? "28px" : isFeed ? "35px" : "43px"} lines={2}>
+            {d.identity.persona}.
+          </FitText>
+          <FitText
+            className="grain-roast"
+            size={isSquare ? "11px" : isFeed ? "12.5px" : "14px"}
+            lines={isSquare ? 2 : 3}
+            min={8.5}
+          >
+            {d.identity.roast}
+          </FitText>
+        </div>
+
+        <div className="grain-flex-band is-center" style={{ background: glassBg, borderColor: glassBorder }}>
+          <div className="cv-emoji-spot">
+            <EmojiImg emoji={d.identity.emoji} size={emojiSize} />
+          </div>
+          <div className="grain-rank-col">
+            <span className="label cv-rank-k">{tier.kicker}</span>
+            <b className="display cv-rank-pct">{tier.pct}</b>
+            <span className="label cv-rank-sub">{tier.tier}</span>
+          </div>
+        </div>
+
+        <div className="grain-bottom">
+          <div
+            className={`grain-stats${statsHoriz ? " is-horiz" : ""}`}
+            style={{ background: glassBg, borderColor: glassBorder }}
+          >
+            {metrics.map((m, idx) => (
+              <div
+                key={m.label}
+                className="grain-stat"
+                style={idx > 0 ? { borderColor: glassBorder } : undefined}
+              >
+                <b className="display">{m.big}</b>
+                <span className="label">{m.label}</span>
+              </div>
+            ))}
+          </div>
+          <div className="cv-meta-row grain-meta-row is-center">
+            <div className="cv-meta-item">
+              <span className="label cv-meta-k">Your role</span>
+              <b className="cv-meta-v">{d.identity.dynamic}</b>
+            </div>
+            <div className="cv-meta-item">
+              <span className="label cv-meta-k">{peak.label}</span>
+              <b className="cv-meta-v">{peak.value}</b>
+            </div>
           </div>
         </div>
       </div>
     </div>
   );
+}
+
+function Poster(props: CardProps) {
+  return <EditorialCard {...props} textured={false} />;
 }
 
 function Bento({ sub, f, t, displayName }: CardProps) {
@@ -341,114 +362,8 @@ function Bento({ sub, f, t, displayName }: CardProps) {
   );
 }
 
-function GrainCard({ sub, f, t, displayName }: CardProps) {
-  const d = sub.data;
-  const stats = useMemo(() => calibrateWrapped(d, sub.submitted_at), [d, sub.submitted_at]);
-  const brand = getBrandTheme(sub.detected_chatbot);
-  const Logo = brand.Logo;
-  const bot = chatbotLabel(sub.detected_chatbot, d.meta.chatbot_name).toUpperCase();
-  const wrappedTitle = wrappedBrandLabel(bot);
-  const metrics = pickTopCardMetrics(d, stats);
-  const tier = computeUsageTier(stats, d);
-  const peak = peakContext(d);
-  const name = cleanCardName(displayName);
-  const isSquare = f.id === "square";
-  const isFeed = f.id === "feed";
-  const grainUrl = useMemo(() => getGrainDataUrl(), []);
-  const dark = Boolean(t.isDark);
-  const glassBg = dark ? "rgba(11, 11, 11, 0.38)" : "rgba(255, 255, 255, 0.48)";
-  const glassBorder = dark ? "rgba(255, 255, 255, 0.22)" : "rgba(11, 11, 11, 0.18)";
-  const emojiSize = isSquare ? 42 : isFeed ? 50 : 62;
-  const statsHoriz = isSquare || isFeed;
-
-  return (
-    <div
-      className={`cv grain ratio-${f.id}`}
-      style={{
-        backgroundColor: t.bg,
-        backgroundImage: t.gradient,
-        color: t.fg,
-      }}
-    >
-      {grainUrl && (
-        <div
-          className="cv-grain-tex"
-          style={{
-            backgroundImage: `url(${grainUrl})`,
-            opacity: dark ? 0.34 : 0.24,
-          }}
-          aria-hidden
-        />
-      )}
-
-      <div className="cv-grain-inner">
-        <div className="row label cv-top-brand">
-          <span>
-            {wrappedTitle} {d.year}
-          </span>
-          <span className="cv-brand" aria-label={bot}>
-            <Logo size={16} monochrome />
-          </span>
-        </div>
-
-        <div className="grain-head-block is-center">
-          <div className="display cv-you-line" style={{ fontSize: isSquare ? 15 : isFeed ? 17 : 20, opacity: 0.9 }}>
-            {name ? `${name}, you are` : "You are"}
-          </div>
-          <FitText className="display nm grain-persona" size={isSquare ? "28px" : isFeed ? "35px" : "43px"} lines={2}>
-            {d.identity.persona}.
-          </FitText>
-          <FitText
-            className="grain-roast"
-            size={isSquare ? "11px" : isFeed ? "12.5px" : "14px"}
-            lines={isSquare ? 2 : 3}
-            min={8.5}
-          >
-            {d.identity.roast}
-          </FitText>
-        </div>
-
-        <div className="grain-flex-band is-center" style={{ background: glassBg, borderColor: glassBorder }}>
-          <div className="cv-emoji-spot">
-            <EmojiImg emoji={d.identity.emoji} size={emojiSize} />
-          </div>
-          <div className="grain-rank-col">
-            <span className="label cv-rank-k">{tier.kicker}</span>
-            <b className="display cv-rank-pct">{tier.pct}</b>
-            <span className="label cv-rank-sub">{tier.tier}</span>
-          </div>
-        </div>
-
-        <div className="grain-bottom">
-          <div
-            className={`grain-stats${statsHoriz ? " is-horiz" : ""}`}
-            style={{ background: glassBg, borderColor: glassBorder }}
-          >
-            {metrics.map((m, idx) => (
-              <div
-                key={m.label}
-                className="grain-stat"
-                style={idx > 0 ? { borderColor: glassBorder } : undefined}
-              >
-                <b className="display">{m.big}</b>
-                <span className="label">{m.label}</span>
-              </div>
-            ))}
-          </div>
-          <div className="cv-meta-row grain-meta-row is-center">
-            <div className="cv-meta-item">
-              <span className="label cv-meta-k">Your role</span>
-              <b className="cv-meta-v">{d.identity.dynamic}</b>
-            </div>
-            <div className="cv-meta-item">
-              <span className="label cv-meta-k">{peak.label}</span>
-              <b className="cv-meta-v">{peak.value}</b>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
+function GrainCard(props: CardProps) {
+  return <EditorialCard {...props} textured />;
 }
 
 export const STYLES: Style[] = [
