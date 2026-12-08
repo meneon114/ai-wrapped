@@ -81,7 +81,7 @@ export function Landing({
     if (next === 2) setShowPrompt(false);
     setStep(next);
     if (next === 2) {
-      window.setTimeout(() => pasteRef.current?.focus({ preventScroll: true }), 270);
+      window.setTimeout(() => pasteRef.current?.focus({ preventScroll: true }), 480);
     }
   };
 
@@ -116,8 +116,8 @@ export function Landing({
       window.setTimeout(() => {
         setShowPrompt(false);
         setStep(2);
-        window.setTimeout(() => pasteRef.current?.focus({ preventScroll: true }), 270);
-      }, 420);
+        window.setTimeout(() => pasteRef.current?.focus({ preventScroll: true }), 480);
+      }, 520);
       window.setTimeout(() => setCopied(false), 2200);
     } else {
       setShowPrompt(true);

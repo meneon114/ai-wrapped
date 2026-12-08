@@ -13,10 +13,10 @@
   --display: "Archivo Variable", "Archivo", system-ui, sans-serif;
   --mono: "JetBrains Mono", ui-monospace, monospace;
   --text: "Rethink Sans", system-ui, sans-serif;
-  --page-slide-dur: 250ms;
-  --page-fade-dur: 250ms;
-  --page-slide-distance: 8px;
-  --page-blur: 3px;
+  --page-slide-dur: 460ms;
+  --page-fade-dur: 460ms;
+  --page-slide-distance: 14px;
+  --page-blur: 4px;
   --page-stagger: 0ms;
   --page-exit-enabled: 1;
   --page-slide-ease: cubic-bezier(0.22, 1, 0.36, 1);
