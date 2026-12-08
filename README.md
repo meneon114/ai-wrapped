@@ -1,18 +1,27 @@
 # AI Wrapped 2026
 
-A Spotify Wrapped-style year-in-review for ChatGPT, Claude, and Gemini covering 1 January 2026 onward.
+Saw a joke going around saying "thank god there's no ChatGPT Wrapped," so I made one. Didn't expect it to expose me this accurately though 😭
 
-## How it works
+**[Try it live here ->](https://ai-wrapped-2026.pages.dev/)**
 
-1. **Copy the prompt** from the homepage and paste it into ChatGPT, Claude, or Gemini.
-2. **Paste the JSON reply** back on the site and click **Unwrap 2026**. The site detects your chatbot automatically, calibrates believable annual hours and prompt counts in the browser, strips personal info, and opens with a logo-inspired intro card.
-3. **Explore your ~3-minute story**, interactive quizzes, live chat replay, swipeable Prompt Receipts deck, tap-to-reveal awards, downloadable **1080px Poster & Bento share cards**, and the **"See more"** scrolling breakdown.
+![AI Wrapped 2026](docs/hero.png)
 
-## Commands
+Works with **ChatGPT**, **Claude**, and **Gemini**.
 
-```bash
-npm install
-npm run dev
-npm run typecheck
-npm run build
-```
+## What it exposes
+
+- How many hours and prompts you actually burned this year
+- Your #1 obsession (and the graveyard of side projects you abandoned)
+- Your toxic 4-step prompt loop
+- How polite (or brutal) you are, plus your robot uprising survival odds
+- The prompts you type over and over without realizing
+- Things you would never want leaked out of context
+- Your shareable 2026 Wrapped card (Poster, Grain, and Bento styles in Story, Feed, and Square sizes)
+
+## How to get yours
+
+1. Open [ai-wrapped-2026.pages.dev](https://ai-wrapped-2026.pages.dev/) and tap **Copy 2026 prompt**.
+2. Paste it into **ChatGPT**, **Claude**, or **Gemini**.
+3. Paste the reply back on the site and sit through ~3 minutes of getting roasted by your own chat history.
+
+Everything runs right on your device. Your chats and personal details stay with you.
