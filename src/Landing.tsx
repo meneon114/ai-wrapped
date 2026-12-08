@@ -180,7 +180,7 @@ export function Landing({
           </a>
           {saved ? (
             <a href="#/story" className="navcta label">
-              Play <Arrow size={14} />
+              Replay <Arrow size={14} />
             </a>
           ) : (
             <button type="button" className="navcta label" onClick={scrollToStudio}>
@@ -206,8 +206,8 @@ export function Landing({
               Unwrap {CURRENT_YEAR} <Arrow />
             </button>
             {saved && (
-              <a href="#/story" className="btn ghost big2">
-                Skip to my story
+              <a href="#/story/card" className="btn ghost big2">
+                Skip to my card
               </a>
             )}
           </div>

@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import { fgFor, getBrandTheme } from "./brands";
 import { calibrateWrapped } from "./calibrate";
 import { DownloadConsentSheet, type ExportResult } from "./DownloadConsentSheet";
+import { EmojiImg, waitForImages } from "./Emoji";
 import { blobToDataUrl, copyTextSafe, detectInAppBrowser, type InAppBrowserInfo } from "./inAppBrowser";
 import { downloadTextFile, updateCurrentDisplayName } from "./research";
 import {
@@ -211,7 +212,9 @@ function Poster({ sub, f, t, displayName }: CardProps) {
       )}
       <div className="row label foot">
         <span>{name ? `${name.toUpperCase()} · AI WRAPPED ${CURRENT_YEAR}` : `AI WRAPPED · ${CURRENT_YEAR}`}</span>
-        <span className="sig">{d.identity.emoji}</span>
+        <span className="sig">
+          <EmojiImg emoji={d.identity.emoji} size={isSquare ? 24 : isFeed ? 26 : 30} />
+        </span>
       </div>
     </div>
   );
@@ -309,7 +312,9 @@ function Bento({ sub, f, t, displayName }: CardProps) {
         </div>
         <div className="tl emo" style={tile(2)}>
           <span className="label">Vibe</span>
-          <b>{d.identity.emoji}</b>
+          <b>
+            <EmojiImg emoji={d.identity.emoji} size={isSquare ? 42 : isFeed ? 46 : 56} />
+          </b>
         </div>
         {!isSquare && (
           <>
@@ -466,7 +471,9 @@ function GrainCard({ sub, f, t, displayName }: CardProps) {
 
         <div className="row label grain-foot">
           <span>{name ? `${name.toUpperCase()} · AI WRAPPED` : `AI WRAPPED · ${CURRENT_YEAR}`}</span>
-          <span className="sig">{d.identity.emoji}</span>
+          <span className="sig">
+            <EmojiImg emoji={d.identity.emoji} size={isSquare ? 23 : isFeed ? 25 : 28} />
+          </span>
         </div>
       </div>
     </div>
@@ -692,6 +699,7 @@ export const ShareCard = memo(
 
 const loadSnapdom = () => import("@zumer/snapdom");
 async function renderPng(el: HTMLElement) {
+  await waitForImages(el, 3000);
   const { snapdom } = await loadSnapdom();
   const blob = await snapdom.toBlob(el, { scale: 1080 / 360, dpr: 1, format: "png", embedFonts: true });
   if (!blob) throw new Error("Could not render card.");
@@ -1025,7 +1033,7 @@ const ShareIcon = () => (
   </svg>
 );
 
-const RAIL_ROOM = 34;
+const STRIP_PAD = 10;
 
 export function CardStudio({
   sub,
@@ -1054,6 +1062,7 @@ export function CardStudio({
   const [dragging, setDragging] = useState(false);
   const iab = useMemo(() => detectInAppBrowser(), []);
   const ref = useRef<HTMLDivElement>(null);
+  const exportRef = useRef<HTMLDivElement>(null);
   const strip = useRef<HTMLDivElement>(null);
   const dragRef = useRef<{ id: number; startY: number; startX: number; moved: boolean } | null>(null);
   const justDraggedRef = useRef(false);
@@ -1061,6 +1070,7 @@ export function CardStudio({
   const prevDeltasRef = useRef<{ styleId: string; deltas: number[] }>({ styleId: "", deltas: [] });
 
   const format = CARD_FORMATS[formatIdx] ?? CARD_FORMATS[0];
+  const previewFormat = compact ? STORY_FORMAT : format;
   const st = STYLES[style % STYLES.length];
   const nThemes = st.themes.length;
   const activeThemeIdx = ((theme % nThemes) + nThemes) % nThemes;
@@ -1088,16 +1098,16 @@ export function CardStudio({
       const w = el.clientWidth;
       const h = el.clientHeight;
       if (!w || !h) return;
-      const maxH = h * 0.76;
-      const maxW = Math.max(160, w - RAIL_ROOM * 2);
-      const cardW = Math.min(maxW, maxH * (format.w / format.h));
-      setCardBox({ w: cardW, h: cardW * (format.h / format.w) });
+      const maxH = h * 0.78;
+      const maxW = Math.max(160, w - STRIP_PAD);
+      const cardW = Math.min(maxW, maxH * (previewFormat.w / previewFormat.h));
+      setCardBox({ w: cardW, h: cardW * (previewFormat.h / previewFormat.w) });
     };
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [compact, format.w, format.h]);
+  }, [compact, previewFormat.w, previewFormat.h]);
 
   useEffect(() => {
     loadSnapdom().catch(() => {});
@@ -1154,8 +1164,13 @@ export function CardStudio({
   const ratioTag = format.ratio.replace(":", "x");
   const fileName = `ai-wrapped-${sub.data.year}-${sub.detected_chatbot}-${st.id}-${ratioTag}.png`;
   const shareText = `My AI Wrapped ${sub.data.year}: ${sub.data.identity.persona}`;
-  const activeCardEl = () =>
-    (compact ? strip.current?.querySelector<HTMLElement>(".cdeck-item.is-active .cv-root") : ref.current) ?? null;
+  const activeCardEl = () => {
+    if (compact) {
+      if (format.id !== "story" && exportRef.current) return exportRef.current;
+      return strip.current?.querySelector<HTMLElement>(".cdeck-item.is-active .cv-root") ?? null;
+    }
+    return ref.current;
+  };
 
   const executeSave = async (): Promise<ExportResult> => {
     const el = activeCardEl();
@@ -1305,7 +1320,7 @@ export function CardStudio({
   }, [st.id, deltas]);
 
   if (compact) {
-    const scale = cardBox.w / format.w;
+    const scale = cardBox.w / STORY_FORMAT.w;
     const stepOffset = cardBox.h * 0.9;
 
     const onDeckPointerDown = (e: React.PointerEvent) => {
@@ -1431,8 +1446,8 @@ export function CardStudio({
                 >
                   <div
                     style={{
-                      width: format.w,
-                      height: format.h,
+                      width: STORY_FORMAT.w,
+                      height: STORY_FORMAT.h,
                       transform: `scale(${scale})`,
                       transformOrigin: "0 0",
                       position: "absolute",
@@ -1440,7 +1455,7 @@ export function CardStudio({
                       top: 0,
                     }}
                   >
-                    <ShareCard sub={sub} style={style} theme={idx} format={format} displayName={effectiveDisplayName} />
+                    <ShareCard sub={sub} style={style} theme={idx} format={STORY_FORMAT} displayName={effectiveDisplayName} />
                   </div>
                 </div>
               );
@@ -1450,11 +1465,24 @@ export function CardStudio({
 
         <AnimatePresence>
           {viewerOpen && (
-            <CardViewer w={format.w} h={format.h} onClose={() => setViewerOpen(false)}>
-              <ShareCard sub={sub} style={style} theme={activeThemeIdx} format={format} displayName={effectiveDisplayName} />
+            <CardViewer w={STORY_FORMAT.w} h={STORY_FORMAT.h} onClose={() => setViewerOpen(false)}>
+              <ShareCard sub={sub} style={style} theme={activeThemeIdx} format={STORY_FORMAT} displayName={effectiveDisplayName} />
             </CardViewer>
           )}
         </AnimatePresence>
+
+        {format.id !== "story" && (
+          <div className="cv-export-stage" aria-hidden>
+            <ShareCard
+              ref={exportRef}
+              sub={sub}
+              style={style}
+              theme={activeThemeIdx}
+              format={format}
+              displayName={effectiveDisplayName}
+            />
+          </div>
+        )}
 
         {sheetMode && (
           <DownloadConsentSheet

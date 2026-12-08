@@ -226,12 +226,19 @@
 .me-outro h2 { font-size: clamp(40px, 10vw, 72px); line-height: 0.98; margin: 14px 0 0; }
 .me-outro h2 .fitname { line-height: 0.92; margin-top: 4px; color: var(--lime); }
 .me-outro .me-line { margin-top: 20px; opacity: 0.85; }
+.me-outro .me-card {
+  width: min(100%, 390px);
+  height: clamp(540px, 76dvh, 690px);
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+}
 @media (min-width: 900px) {
   .me-outro { padding-top: 40px; padding-bottom: 44px; }
-  .me-outro-in { grid-template-columns: minmax(0, 1fr) 380px; grid-template-areas: "head card" "end card"; column-gap: 72px; row-gap: 24px; align-items: center; }
+  .me-outro-in { grid-template-columns: minmax(0, 1fr) 390px; grid-template-areas: "head card" "end card"; column-gap: 64px; row-gap: 24px; align-items: center; }
   .me-outro-head { grid-area: head; align-self: end; }
   .me-outro-end { grid-area: end; align-self: start; }
-  .me-outro .me-card { grid-area: card; }
+  .me-outro .me-card { grid-area: card; width: 100%; height: clamp(580px, 78dvh, 710px); }
 }
 .me-outro .acts { display: flex; flex-wrap: wrap; gap: 10px; }
 .me-outro .btn.ghost { color: var(--paper); }

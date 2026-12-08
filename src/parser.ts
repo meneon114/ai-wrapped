@@ -930,12 +930,12 @@ export function normalizeWrappedObject(root: Record<string, unknown>): {
     ? rawRepeated
         .map((item) => {
           const p = rec(item);
-          const prompt = stripOuterQuotes(sanitizeHumanText(p.prompt, "", 360));
+          const prompt = stripOuterQuotes(sanitizeHumanText(p.prompt ?? p.text ?? p.phrase, "", 360));
           if (!prompt) return null;
           return {
             prompt,
-            frequency: sanitizeHumanText(p.frequency, "On repeat", 56).replace(/^~\s*/, ""),
-            reply: sanitizeHumanText(p.reply, "", 220),
+            frequency: sanitizeHumanText(p.frequency ?? p.count, "On repeat", 56).replace(/^~\s*/, ""),
+            reply: sanitizeHumanText(p.reply ?? p.reaction ?? p.verdict, "", 220),
           };
         })
         .filter((x): x is RepeatedPrompt => !!x)

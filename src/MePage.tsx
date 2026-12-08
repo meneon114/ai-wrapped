@@ -31,6 +31,7 @@ import {
   titleize,
   type SubmissionRecord,
 } from "./schema";
+import { EmojiImg } from "./Emoji";
 import { RECEIPTS_CHANGED_EVENT, loadReceipts } from "./telemetry";
 import { Arrow, CountUp, FitText, PromptBubble, ToxicLoopDiagram } from "./ui";
 import "./me.css";
@@ -412,7 +413,9 @@ export function MePage({
                   transition={{ type: "spring", stiffness: 200, damping: 16, delay: 0.35 }}
                 >
                   <div className="label">Your {d.year} vibe</div>
-                  <div className="emo">{d.identity.emoji}</div>
+                  <div className="emo">
+                    <EmojiImg emoji={d.identity.emoji} size={92} />
+                  </div>
                   <div className="label">{plan ? `${bot} · ${plan}` : bot}</div>
                 </motion.div>
               </div>
@@ -753,7 +756,7 @@ export function MePage({
                 viewport={{ once: true, amount: 0.1 }}
                 transition={{ duration: 0.6 }}
               >
-                <CardStudio sub={sub} onUpdateSub={onUpdateSub} />
+                <CardStudio sub={sub} compact onUpdateSub={onUpdateSub} />
               </motion.div>
               <motion.div className="me-outro-end" {...rise}>
                 <div className="acts">

@@ -24,11 +24,10 @@ RULES:
    - In "manners.toxic_loop", list 4 tiny sequential beats of my real repeating cycle with you.
    - In "manners.red_flags" and "manners.green_flags", list 2 hyper-specific red flags and 2 green flags from how I actually prompt you.
    - In "manners.robot_uprising", pick my honest survival_pct (0 to 100) based strictly on how politely or bluntly I treated you, plus a sharp 1-line reason why.
-   - In "repeated_prompts", pull up to 3 of my MOST REPEATED recurring prompts or catchphrases with a rough frequency badge ("12+ times", "Every week") and dry reaction. Return [] if coverage is "memory_only" or "almost_none".
+   - In "repeated_prompts", pull 5 to 6 of my MOST USED recurring short prompts, commands, or catchphrases I type over and over across chats (like "next", "explain in simple words", "make no mistake", "make it shorter", "fix this", "try again") with a rough frequency badge ("30+ times", "Every chat") and dry reaction. Prioritize genuine high-frequency habits over one-off recent questions. Return [] if coverage is "memory_only" or "almost_none".
    - In "out_of_context", list 2 bizarre real prompts I sent with zero explanation. Return [] if none seen or memory_only.
    - In "leak_report", rate how embarrassing my leaked chat history would be (1 to 10), plus the hardest prompt to explain and the one that makes me look smart. Set null if memory_only or unseen.
    - In "day_vs_night", contrast serious daytime/work me vs unhinged late-night/side-quest me.
-   - In "classic_exchange", recreate a funny 4-turn mini-chat ("user" / "ai") capturing our real dynamic.
 
 4. OBSERVABLE FACTS & PRIVACY CARVE-OUT:
    - Put ONLY the user's own first name or casual nickname in "local_profile.display_name" if clearly known, else null; omit all other people's names, full legal names, emails, phone numbers, home addresses, handles, and passwords everywhere.
@@ -150,17 +149,11 @@ RULES:
     "hardest_to_explain": "Most incriminating real ask (max 105 chars)",
     "makes_you_look_smart": "Most impressive real ask (max 105 chars)"
   },
-  "classic_exchange": [
-    { "who": "user", "text": "Short typical prompt I send (max 75 chars)" },
-    { "who": "ai", "text": "My typical reply (max 75 chars)" },
-    { "who": "user", "text": "How I push back or follow up (max 75 chars)" },
-    { "who": "ai", "text": "How it ends (max 75 chars)" }
-  ],
   "repeated_prompts": [
     {
-      "prompt": "Recurring prompt or catchphrase I kept sending (max 130 chars)",
-      "frequency": "12+ times or Every week",
-      "reply": "Short dry friend-style reaction (max 62 chars)"
+      "prompt": "Most used short command or recurring prompt (e.g. next, explain in simple words, make no mistake; max 110 chars)",
+      "frequency": "25+ times or Every chat",
+      "reply": "Short dry friend-style reaction (max 58 chars)"
     }
   ],
   "identity": {
@@ -181,8 +174,7 @@ Array rules:
 - "red_flags", "green_flags": 2 items each.
 - "toxic_loop": 4 short steps.
 - "out_of_context": 2 items (or [] if memory_only / none seen).
-- "classic_exchange": 4 alternating turns (or [] if history_access is false).
-- "repeated_prompts": up to 3 most repeated prompts (or [] if memory_only / almost_none).
+- "repeated_prompts": 5 to 6 most used recurring prompts or short commands (or [] if memory_only / almost_none).
 - "awards": exactly 3 specific awards.`;
 
 export const REPAIR_PROMPT = `Your previous JSON reply was incomplete or had a syntax error. Reply with ONLY the complete, strictly valid JSON object inside a single \`\`\`json ... \`\`\` block, with no commentary before or after and no trailing commas.`;

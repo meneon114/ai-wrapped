@@ -23,12 +23,12 @@ import {
   type ArchiveEntry,
   type CalibratedStats,
   type DayVsNight,
-  type ExchangeTurn,
   type LeakReport,
   type RomanEmpire,
   type SubmissionRecord,
   type WrappedAward,
 } from "./schema";
+import { EmojiImg } from "./Emoji";
 import { pingFunnelMilestone } from "./telemetry";
 import { Arrow, CountUp, FitText, PromptBubble, R, Swap, Tile, ToxicLoopDiagram, UserIcon, useReveal } from "./ui";
 
@@ -804,7 +804,7 @@ function ToxicLoopSlide({ steps }: { steps: string[] }) {
       </div>
       <div className={on ? "on" : ""}>
         <R i={2} className="label" style={{ color: C.lime, opacity: 0.92 }}>
-          ON REPEAT ALL YEAR · TAP ANY CARD
+          ON REPEAT ALL YEAR · DRAG OR TAP ANY CARD
         </R>
       </div>
     </>
@@ -1128,131 +1128,7 @@ function LeakReportSlide({ report }: { report: LeakReport }) {
   );
 }
 
-/* ------------------------------------------ 18 live self-playing exchange */
-
-const STREAM_START = 750;
-const TURN_GAP = 1400;
-const reducedMotion = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-const exchangeMs = (turns: ExchangeTurn[]) => STREAM_START + turns.length * TURN_GAP + 4500;
-
-function ExchangeSlide({ turns, bot, brand, c }: { turns: ExchangeTurn[]; bot: string; brand: BrandTheme; c: Ctx }) {
-  const [shown, setShown] = useState(() => (reducedMotion() ? turns.length : 0));
-  const box = useRef<HTMLDivElement>(null);
-  const all = shown >= turns.length;
-  const [done, setDone] = useState(all);
-  const [reading, setReading] = useState(false);
-  const Logo = brand.Logo;
-  const aiAvBg = brand.id === "chatgpt" ? C.ink : "#FFFFFF";
-  const aiAvFg = brand.id === "chatgpt" ? "#FFFFFF" : C.ink;
-
-  useEffect(() => {
-    if (!all || done) return;
-    const t = setTimeout(() => setDone(true), 450);
-    return () => clearTimeout(t);
-  }, [all, done]);
-
-  useEffect(() => c.hold(reading), [reading, c]);
-
-  useEffect(() => {
-    if (shown >= turns.length) return;
-    const t = setTimeout(() => setShown((k) => k + 1), shown === 0 ? STREAM_START : TURN_GAP);
-    return () => clearTimeout(t);
-  }, [shown, turns.length]);
-
-  useLayoutEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    if (el.scrollHeight > el.clientHeight) {
-      el.scrollTo({ top: el.scrollHeight, behavior: reducedMotion() ? "auto" : "smooth" });
-    }
-  }, [shown]);
-
-  const engage = () => {
-    if (done && !reading) setReading(true);
-  };
-
-  return (
-    <>
-      <div className="display t" style={{ fontSize: "9.2cqw", marginTop: 6 }}>
-        A typical chat with you.
-      </div>
-      <div className="chat-win" data-no-nav={done || undefined} data-swipe-x>
-        <div className="chat-win-bar">
-          <div className="chat-win-who">
-            <span
-              className="chat-win-ico"
-              style={{ background: aiAvBg, color: aiAvFg }}
-              aria-hidden
-            >
-              <Logo size={14} />
-            </span>
-            <span className="label">{bot} · transcript</span>
-          </div>
-          <span className={`chat-win-live label${all ? " done" : ""}`}>
-            {all ? "REPLAYED" : "● LIVE"}
-          </span>
-        </div>
-
-        <div
-          className={`rstream${done ? " done" : ""}`}
-          ref={box}
-          aria-live="polite"
-          onPointerDown={engage}
-          onWheel={engage}
-          onTouchStart={engage}
-        >
-          <div className="chain">
-            {turns.slice(0, shown).map((turn, i) => (
-              <div key={i} className="sin">
-                <div className="msg compact">
-                  <div className={`mrow${turn.who === "user" ? " mrow-user" : ""}`}>
-                    <span
-                      className={`av${turn.who === "ai" ? " av-brand" : ""}`}
-                      style={{
-                        width: 30,
-                        height: 30,
-                        background: turn.who === "user" ? C.ink : aiAvBg,
-                        color: turn.who === "user" ? C.paper : aiAvFg,
-                      }}
-                      aria-hidden
-                    >
-                      {turn.who === "user" ? <UserIcon size={15} /> : <Logo size={16} />}
-                    </span>
-                    <div className="mcol">
-                      <div className="mhead">{turn.who === "user" ? "You" : bot}</div>
-                      <div className={`mb${turn.who === "ai" ? " mb-reply" : ""}`}>
-                        <div className="mtxt">{turn.text}</div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            ))}
-            {!all && (
-              <div className="chat-typing label" aria-hidden>
-                <span>{shown % 2 === 0 ? "You" : bot} typing</span>
-                <span className="chat-dots">
-                  <i />
-                  <i />
-                  <i />
-                </span>
-              </div>
-            )}
-          </div>
-        </div>
-
-        <div className="chat-win-foot label">
-          <span>Every session in 2026</span>
-          <span>
-            {Math.min(shown, turns.length)}/{turns.length} turns
-          </span>
-        </div>
-      </div>
-    </>
-  );
-}
-
-/* ------------------------------ 19 Prompt Hall of Fame (5+ Chat Archive!) */
+/* ------------------------------ 18 Prompt Hall of Fame (Most Used Prompts) */
 
 const DECK_COLORS = [C.paper, C.lime, C.pink, C.sky, C.tangerine, "#A6F4C5", "#FDE08D"];
 const DEAL_GAP = 120;
@@ -1293,7 +1169,12 @@ const DeckCard = memo(function DeckCard({
           <span className="arc-qmark display" aria-hidden>
             &ldquo;
           </span>
-          <FitText className="body arc-quote" size="25px" lines={5} min={15}>
+          <FitText
+            className="body arc-quote"
+            size={item.prompt.length > 48 ? "18px" : item.prompt.length > 26 ? "21px" : "24px"}
+            lines={4}
+            min={13}
+          >
             {item.prompt}
           </FitText>
         </div>
@@ -1595,7 +1476,7 @@ function HallOfFameSlide({
       </FitText>
       <div className="arc-subrow">
         <div className="label larphint on">
-          Chat archive · {n} receipts · tap or swipe
+          Most used prompts · {n} habits · tap or swipe
         </div>
         <div className="arc-dots" data-no-nav role="tablist" aria-label="Archive cards">
           {entries.map((_, i) => (
@@ -1753,7 +1634,9 @@ function PersonaSlide({ sub }: { sub: SubmissionRecord }) {
               boxShadow: `8px 8px 0 ${C.paper}`,
             }}
           >
-            <div style={{ fontSize: "14cqw", lineHeight: 1, marginBottom: 10 }}>{id.emoji}</div>
+            <div style={{ lineHeight: 1, marginBottom: 10 }}>
+              <EmojiImg emoji={id.emoji} size="16cqw" />
+            </div>
             <FitText className="display" size="10cqw" lines={2}>
               {id.persona}
             </FitText>
@@ -1901,15 +1784,6 @@ export function buildSlides(sub: SubmissionRecord, onUpdateSub?: (next: Submissi
       bg: C.tangerine,
       duration: NORMAL,
       render: () => <LeakReportSlide report={d.leak_report!} />,
-    });
-  }
-
-  if (d.classic_exchange.length >= 2) {
-    out.push({
-      id: "exchange",
-      bg: C.sky,
-      duration: exchangeMs(d.classic_exchange),
-      render: (c) => <ExchangeSlide turns={d.classic_exchange} bot={bot} brand={brand} c={c} />,
     });
   }
 
