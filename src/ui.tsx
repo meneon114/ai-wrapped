@@ -390,7 +390,7 @@ export function ToxicLoopDiagram({
                   STEP 0{idx + 1} / 0{count}
                 </span>
                 <span className="loop-card-dir label" aria-hidden>
-                  {isFront ? "NOW" : slot === "next" ? "NEXT ↓" : slot === "prev" ? "AGAIN ↑" : "LOOP"}
+                  {isFront ? "NOW" : slot === "next" ? "NEXT ↓" : slot === "prev" ? "LOOP ↺" : "LOOP"}
                 </span>
               </div>
               <div className="loop-card-copy display">{text}</div>

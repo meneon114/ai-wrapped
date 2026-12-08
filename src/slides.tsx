@@ -1160,13 +1160,11 @@ function ExchangeSlide({ turns, bot, brand, c }: { turns: ExchangeTurn[]; bot: s
   }, [shown, turns.length]);
 
   useLayoutEffect(() => {
-    const chain = box.current?.firstElementChild as HTMLElement | null;
-    const last = chain?.lastElementChild as HTMLElement | null;
-    if (!chain || !last || reducedMotion()) return;
-    chain.animate([{ transform: `translateY(${last.offsetHeight + 8}px)` }, { transform: "none" }], {
-      duration: 420,
-      easing: "cubic-bezier(.2,.8,.2,1)",
-    });
+    const el = box.current;
+    if (!el) return;
+    if (el.scrollHeight > el.clientHeight) {
+      el.scrollTo({ top: el.scrollHeight, behavior: reducedMotion() ? "auto" : "smooth" });
+    }
   }, [shown]);
 
   const engage = () => {
@@ -1175,45 +1173,79 @@ function ExchangeSlide({ turns, bot, brand, c }: { turns: ExchangeTurn[]; bot: s
 
   return (
     <>
-      <div className="display t" style={{ fontSize: "9.5cqw", marginTop: 10 }}>
+      <div className="display t" style={{ fontSize: "9.2cqw", marginTop: 6 }}>
         A typical chat with you.
       </div>
-      <div
-        className={`rstream${done ? " done" : ""}`}
-        ref={box}
-        aria-live="polite"
-        data-no-nav={done || undefined}
-        onPointerDown={engage}
-        onWheel={engage}
-        onTouchStart={engage}
-      >
-        <div className="chain">
-          {turns.slice(0, shown).map((turn, i) => (
-            <div key={i} className="sin">
-              <div className="msg compact">
-                <div className={`mrow${turn.who === "user" ? " mrow-user" : ""}`}>
-                  <span
-                    className={`av${turn.who === "ai" ? " av-brand" : ""}`}
-                    style={{
-                      width: 28,
-                      height: 28,
-                      background: turn.who === "user" ? C.ink : aiAvBg,
-                      color: turn.who === "user" ? C.paper : aiAvFg,
-                    }}
-                    aria-hidden
-                  >
-                    {turn.who === "user" ? <UserIcon size={15} /> : <Logo size={16} />}
-                  </span>
-                  <div className="mcol">
-                    <div className="mhead">{turn.who === "user" ? "You" : bot}</div>
-                    <div className={`mb${turn.who === "ai" ? " mb-reply" : ""}`}>
-                      <div className="mtxt">{turn.text}</div>
+      <div className="chat-win" data-no-nav={done || undefined} data-swipe-x>
+        <div className="chat-win-bar">
+          <div className="chat-win-who">
+            <span
+              className="chat-win-ico"
+              style={{ background: aiAvBg, color: aiAvFg }}
+              aria-hidden
+            >
+              <Logo size={14} />
+            </span>
+            <span className="label">{bot} · transcript</span>
+          </div>
+          <span className={`chat-win-live label${all ? " done" : ""}`}>
+            {all ? "REPLAYED" : "● LIVE"}
+          </span>
+        </div>
+
+        <div
+          className={`rstream${done ? " done" : ""}`}
+          ref={box}
+          aria-live="polite"
+          onPointerDown={engage}
+          onWheel={engage}
+          onTouchStart={engage}
+        >
+          <div className="chain">
+            {turns.slice(0, shown).map((turn, i) => (
+              <div key={i} className="sin">
+                <div className="msg compact">
+                  <div className={`mrow${turn.who === "user" ? " mrow-user" : ""}`}>
+                    <span
+                      className={`av${turn.who === "ai" ? " av-brand" : ""}`}
+                      style={{
+                        width: 30,
+                        height: 30,
+                        background: turn.who === "user" ? C.ink : aiAvBg,
+                        color: turn.who === "user" ? C.paper : aiAvFg,
+                      }}
+                      aria-hidden
+                    >
+                      {turn.who === "user" ? <UserIcon size={15} /> : <Logo size={16} />}
+                    </span>
+                    <div className="mcol">
+                      <div className="mhead">{turn.who === "user" ? "You" : bot}</div>
+                      <div className={`mb${turn.who === "ai" ? " mb-reply" : ""}`}>
+                        <div className="mtxt">{turn.text}</div>
+                      </div>
                     </div>
                   </div>
                 </div>
               </div>
-            </div>
-          ))}
+            ))}
+            {!all && (
+              <div className="chat-typing label" aria-hidden>
+                <span>{shown % 2 === 0 ? "You" : bot} typing</span>
+                <span className="chat-dots">
+                  <i />
+                  <i />
+                  <i />
+                </span>
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="chat-win-foot label">
+          <span>Every session in 2026</span>
+          <span>
+            {Math.min(shown, turns.length)}/{turns.length} turns
+          </span>
         </div>
       </div>
     </>

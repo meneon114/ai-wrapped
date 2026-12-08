@@ -997,6 +997,46 @@ export function CardStudio({
 
   const modalOpen = viewerOpen || sheetMode !== null || savedImage !== null;
 
+  const toastNode = msg ? (
+    <div className="smsg-wrap" role="status" aria-live="polite" data-no-nav>
+      <div className="smsg-card">
+        <div className="smsg-top">
+          <span className="smsg-title body">{msg}</span>
+          <button
+            type="button"
+            className="smsg-close"
+            aria-label="Dismiss notice"
+            onClick={() => {
+              setMsg("");
+              setLastReceipt(null);
+            }}
+          >
+            <CloseIcon size={12} />
+          </button>
+        </div>
+        {(lastReceipt || lastExported) && (
+          <div className="smsg-acts">
+            {lastExported && (
+              <button type="button" className="smsg-btn primary" onClick={() => setSavedImage(lastExported)}>
+                View PNG
+              </button>
+            )}
+            {lastReceipt && (
+              <>
+                <button type="button" className="smsg-btn" onClick={handleQuickUndo}>
+                  Undo
+                </button>
+                <button type="button" className="smsg-btn" onClick={handleQuickReceipt}>
+                  Receipt
+                </button>
+              </>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  ) : null;
+
   const deltas = useMemo(() => {
     return st.themes.map((_, idx) => {
       let diff = (idx - activeThemeIdx + nThemes) % nThemes;
@@ -1153,33 +1193,6 @@ export function CardStudio({
               );
             })}
           </div>
-
-          <div className={`smsg${msg && (lastReceipt || lastExported) ? " interactive" : ""}`} role="status">
-            {msg && (
-              <>
-                <span>{msg}</span>
-                {(lastReceipt || lastExported) && (
-                  <span className="smsg-acts">
-                    {lastExported && (
-                      <button type="button" onClick={() => setSavedImage(lastExported)}>
-                        View PNG
-                      </button>
-                    )}
-                    {lastReceipt && (
-                      <>
-                        <button type="button" onClick={handleQuickUndo}>
-                          Undo
-                        </button>
-                        <button type="button" onClick={handleQuickReceipt}>
-                          Receipt
-                        </button>
-                      </>
-                    )}
-                  </span>
-                )}
-              </>
-            )}
-          </div>
         </div>
 
         <AnimatePresence>
@@ -1249,6 +1262,7 @@ export function CardStudio({
           </button>
           {extra}
         </div>
+        {toastNode}
       </div>
     );
   }
@@ -1328,32 +1342,7 @@ export function CardStudio({
         </button>
         {extra}
       </div>
-      <div className={`smsg${msg && (lastReceipt || lastExported) ? " interactive" : ""}`} role="status">
-        {msg && (
-          <>
-            <span>{msg}</span>
-            {(lastReceipt || lastExported) && (
-              <span className="smsg-acts">
-                {lastExported && (
-                  <button type="button" onClick={() => setSavedImage(lastExported)}>
-                    View PNG
-                  </button>
-                )}
-                {lastReceipt && (
-                  <>
-                    <button type="button" onClick={handleQuickUndo}>
-                      Undo
-                    </button>
-                    <button type="button" onClick={handleQuickReceipt}>
-                      Receipt
-                    </button>
-                  </>
-                )}
-              </span>
-            )}
-          </>
-        )}
-      </div>
+      {toastNode}
       {sheetMode && (
         <DownloadConsentSheet
           sub={sub}
