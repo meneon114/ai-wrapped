@@ -107,23 +107,26 @@ type UsageTier = {
   kicker: string;
 };
 
-function computeUsageTier(stats: ReturnType<typeof calibrateWrapped>, d: SubmissionRecord["data"]): UsageTier {
+function computeUsageTier(stats: ReturnType<typeof calibrateWrapped>): UsageTier {
   const hours = stats.estHours ?? 0;
   const prompts = stats.estPrompts ?? 0;
   const score = hours * 1.4 + prompts / 35;
 
   if (stats.hasMetrics && (hours > 0 || prompts > 0)) {
-    if (score >= 420) return { pct: "TOP 1%", tier: "POWER USER", kicker: "Usage rank" };
-    if (score >= 280) return { pct: "TOP 2%", tier: "SUPER USER", kicker: "Usage rank" };
-    if (score >= 180) return { pct: "TOP 5%", tier: "HEAVY USER", kicker: "Usage rank" };
-    if (score >= 100) return { pct: "TOP 10%", tier: "DAILY DRIVER", kicker: "Usage rank" };
-    if (score >= 45) return { pct: "TOP 25%", tier: "REGULAR USER", kicker: "Usage rank" };
-    return { pct: "TOP 40%", tier: "STEADY USER", kicker: "Usage rank" };
+    if (score >= 2500) return { pct: "TOP 0.1%", tier: "ULTRA USER", kicker: "Usage rank" };
+    if (score >= 1700) return { pct: "TOP 0.5%", tier: "ELITE USER", kicker: "Usage rank" };
+    if (score >= 1120) return { pct: "TOP 1%", tier: "POWER USER", kicker: "Usage rank" };
+    if (score >= 760) return { pct: "TOP 2%", tier: "SUPER USER", kicker: "Usage rank" };
+    if (score >= 460) return { pct: "TOP 5%", tier: "HEAVY USER", kicker: "Usage rank" };
+    if (score >= 260) return { pct: "TOP 10%", tier: "DAILY DRIVER", kicker: "Usage rank" };
+    if (score >= 140) return { pct: "TOP 20%", tier: "ACTIVE USER", kicker: "Usage rank" };
+    if (score >= 65) return { pct: "TOP 35%", tier: "REGULAR USER", kicker: "Usage rank" };
+    return { pct: "TOP 50%", tier: "CASUAL USER", kicker: "Usage rank" };
   }
   const cad = stats.effectiveCadence;
-  if (cad === "multiple_daily") return { pct: "TOP 2%", tier: "POWER USER", kicker: "Usage rank" };
-  if (cad === "daily") return { pct: "TOP 10%", tier: "DAILY DRIVER", kicker: "Usage rank" };
-  if (cad === "few_times_week") return { pct: "TOP 25%", tier: "REGULAR USER", kicker: "Usage rank" };
+  if (cad === "multiple_daily") return { pct: "TOP 5%", tier: "HEAVY USER", kicker: "Usage rank" };
+  if (cad === "daily") return { pct: "TOP 15%", tier: "DAILY DRIVER", kicker: "Usage rank" };
+  if (cad === "few_times_week") return { pct: "TOP 35%", tier: "REGULAR USER", kicker: "Usage rank" };
   return { pct: "RISING", tier: "AI EXPLORER", kicker: "Usage rank" };
 }
 
@@ -151,7 +154,7 @@ function EditorialCard({
   const bot = chatbotLabel(sub.detected_chatbot, d.meta.chatbot_name).toUpperCase();
   const wrappedTitle = wrappedBrandLabel(bot);
   const metrics = pickTopCardMetrics(d, stats);
-  const tier = computeUsageTier(stats, d);
+  const tier = computeUsageTier(stats);
   const peak = peakContext(d);
   const name = cleanCardName(displayName);
   const isSquare = f.id === "square";
@@ -273,7 +276,7 @@ function Bento({ sub, f, t, displayName }: CardProps) {
   const bot = chatbotLabel(sub.detected_chatbot, d.meta.chatbot_name).toUpperCase();
   const wrappedTitle = wrappedBrandLabel(bot);
   const metrics = pickTopCardMetrics(d, stats);
-  const tier = computeUsageTier(stats, d);
+  const tier = computeUsageTier(stats);
   const peak = peakContext(d);
   const name = cleanCardName(displayName);
   const isSquare = f.id === "square";
@@ -334,7 +337,12 @@ function Bento({ sub, f, t, displayName }: CardProps) {
 
         <div className="tl bento-rank-tl" style={tile(1)}>
           <span className="label">{tier.kicker}</span>
-          <b className="display bento-rank-pct">{tier.pct}</b>
+          <b
+            className="display bento-rank-pct"
+            style={tier.pct.length > 6 ? { fontSize: isSquare ? 17 : isFeed ? 19 : 23 } : undefined}
+          >
+            {tier.pct}
+          </b>
           <small className="label">{tier.tier}</small>
         </div>
 
