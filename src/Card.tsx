@@ -108,7 +108,9 @@ function Poster({ sub, f, t, displayName }: CardProps) {
   const name = cleanCardName(displayName);
   const isSquare = f.id === "square";
   const isFeed = f.id === "feed";
+  const dark = Boolean(t.isDark);
   const lift = awards.length > 1 ? 26 : 0;
+  const decoShadow = t.bg === INK ? "6px 6px 0 rgba(246, 244, 238, 0.22)" : "6px 6px 0 #0b0b0b";
 
   const subSticker = isKnown(d.usage.peak_time)
     ? `PEAK: ${PEAK_TIME_LABEL[d.usage.peak_time].toUpperCase()}`
@@ -117,11 +119,12 @@ function Poster({ sub, f, t, displayName }: CardProps) {
       : DEPTH_LABEL[d.usage.session_depth].toUpperCase();
 
   return (
-    <div className={`cv poster ratio-${f.id}`} style={{ background: t.bg, color: t.fg }}>
+    <div className={`cv poster ratio-${f.id}${dark ? " is-dark" : ""}`} style={{ background: t.bg, color: t.fg }}>
       <i
         className="deco"
         style={{
           background: t.tiles[0],
+          boxShadow: decoShadow,
           right: isSquare ? -42 : -34,
           top: isSquare ? 88 : isFeed ? 128 : 215 - lift,
           width: isSquare ? 74 : 96,
@@ -133,6 +136,7 @@ function Poster({ sub, f, t, displayName }: CardProps) {
         className="deco"
         style={{
           background: t.tiles[1],
+          boxShadow: decoShadow,
           right: isSquare ? 24 : 44,
           top: isSquare ? 148 : isFeed ? 196 : 296 - lift,
           width: isSquare ? 42 : 54,
@@ -152,8 +156,8 @@ function Poster({ sub, f, t, displayName }: CardProps) {
         <div
           className="cv-name-badge display"
           style={{
-            background: t.fg === PAPER ? PAPER : INK,
-            color: t.fg === PAPER ? INK : t.accent,
+            background: dark ? PAPER : INK,
+            color: dark ? INK : t.accent,
           }}
         >
           {name}&apos;s {d.year}
@@ -168,9 +172,17 @@ function Poster({ sub, f, t, displayName }: CardProps) {
       >
         {d.identity.persona}
       </FitText>
-      <div className="stk label" style={{ background: INK, color: t.accent }}>
+      <div
+        className="stk label"
+        style={{
+          background: dark ? t.accent : INK,
+          color: dark ? INK : t.accent,
+        }}
+      >
         {d.identity.dynamic}
-        {!isSquare && <small>{subSticker}</small>}
+        {!isSquare && (
+          <small style={dark ? { color: INK, opacity: 0.78 } : undefined}>{subSticker}</small>
+        )}
       </div>
       {!isSquare && <div className="sub">{d.identity.roast}</div>}
       <div className="grow" />
@@ -185,7 +197,13 @@ function Poster({ sub, f, t, displayName }: CardProps) {
       {awards.length > 0 && (
         <div className="aws">
           {awards.map((a) => (
-            <span key={a.title} style={{ background: INK, color: t.accent }}>
+            <span
+              key={a.title}
+              style={{
+                background: dark ? t.accent : INK,
+                color: dark ? INK : t.accent,
+              }}
+            >
               ★ {a.title}
             </span>
           ))}
@@ -461,9 +479,60 @@ export const STYLES: Style[] = [
     label: "Poster",
     Card: Poster,
     themes: [
-      { name: "Lime", bg: LIME, fg: INK, accent: LIME, tiles: [PINK, COBALT] },
-      { name: "Hot pink", bg: PINK, fg: INK, accent: PINK, tiles: [LIME, COBALT] },
-      { name: "Cobalt", bg: COBALT, fg: PAPER, accent: LIME, tiles: [LIME, PINK] },
+      /* 3 Light themes */
+      {
+        name: "Lime",
+        bg: LIME,
+        fg: INK,
+        accent: LIME,
+        tiles: [PINK, COBALT],
+        isDark: false,
+      },
+      {
+        name: "Hot pink",
+        bg: PINK,
+        fg: INK,
+        accent: PINK,
+        tiles: [LIME, COBALT],
+        isDark: false,
+      },
+      {
+        name: "Sky paper",
+        bg: "#C8EEFF",
+        fg: INK,
+        accent: "#C8EEFF",
+        tiles: [TANG, COBALT],
+        isDark: false,
+        swatchBg: "linear-gradient(135deg, #C8EEFF 50%, #FF6A1F 50%)",
+      },
+      /* 3 Dark themes */
+      {
+        name: "Obsidian lime",
+        bg: INK,
+        fg: PAPER,
+        accent: LIME,
+        tiles: [PINK, COBALT],
+        isDark: true,
+        swatchBg: "linear-gradient(135deg, #0B0B0B 50%, #D4FF3F 50%)",
+      },
+      {
+        name: "Cobalt night",
+        bg: "#1E2CE8",
+        fg: PAPER,
+        accent: LIME,
+        tiles: [LIME, PINK],
+        isDark: true,
+        swatchBg: "linear-gradient(135deg, #1E2CE8 50%, #D4FF3F 50%)",
+      },
+      {
+        name: "Forest acid",
+        bg: "#0D1F15",
+        fg: PAPER,
+        accent: GREEN,
+        tiles: [LIME, TANG],
+        isDark: true,
+        swatchBg: "linear-gradient(135deg, #0D1F15 50%, #39D353 50%)",
+      },
     ],
   },
   {
@@ -471,6 +540,7 @@ export const STYLES: Style[] = [
     label: "Grain",
     Card: GrainCard,
     themes: [
+      /* 3 Dark themes */
       {
         name: "Solar ember",
         bg: "#140D0B",
@@ -494,17 +564,6 @@ export const STYLES: Style[] = [
         swatchBg: "linear-gradient(135deg, #2E5BFF, #2CE69B 58%, #D4FF3F)",
       },
       {
-        name: "Sunlit matcha",
-        bg: "#F5EFE0",
-        fg: INK,
-        accent: INK,
-        tiles: [LIME, TANG],
-        isDark: false,
-        gradient:
-          "radial-gradient(circle at 16% 16%, rgba(212, 255, 63, 0.88) 0%, transparent 56%), radial-gradient(circle at 88% 24%, rgba(255, 138, 61, 0.66) 0%, transparent 54%), radial-gradient(circle at 72% 88%, rgba(57, 211, 83, 0.62) 0%, transparent 56%), linear-gradient(160deg, #F6F1E2 0%, #ECE6D4 100%)",
-        swatchBg: "linear-gradient(135deg, #D4FF3F, #FF8A3D 55%, #39D353)",
-      },
-      {
         name: "Coral noir",
         bg: "#0B0B0D",
         fg: PAPER,
@@ -515,6 +574,40 @@ export const STYLES: Style[] = [
           "radial-gradient(circle at 84% 16%, rgba(255, 79, 176, 0.86) 0%, transparent 54%), radial-gradient(circle at 16% 78%, rgba(255, 106, 31, 0.78) 0%, transparent 56%), radial-gradient(circle at 72% 84%, rgba(255, 59, 92, 0.65) 0%, transparent 50%), linear-gradient(160deg, #110B10 0%, #0A0A0C 100%)",
         swatchBg: "linear-gradient(135deg, #FF4FB0, #FF3B5C 52%, #FF6A1F)",
       },
+      /* 3 Light themes (light blueish Glacier sky replacing green light) */
+      {
+        name: "Glacier sky",
+        bg: "#EDF5FF",
+        fg: INK,
+        accent: "#1F6BFF",
+        tiles: [SKY, COBALT],
+        isDark: false,
+        gradient:
+          "radial-gradient(circle at 14% 16%, rgba(102, 204, 255, 0.82) 0%, transparent 56%), radial-gradient(circle at 88% 28%, rgba(74, 144, 255, 0.56) 0%, transparent 54%), radial-gradient(circle at 72% 88%, rgba(142, 232, 255, 0.78) 0%, transparent 56%), linear-gradient(160deg, #F4F9FF 0%, #DFEEFF 100%)",
+        swatchBg: "linear-gradient(135deg, #EBF5FF, #7AD7FF 52%, #4A90FF)",
+      },
+      {
+        name: "Apricot silk",
+        bg: "#FBF3E8",
+        fg: INK,
+        accent: TANG,
+        tiles: [TANG, "#FFD275"],
+        isDark: false,
+        gradient:
+          "radial-gradient(circle at 16% 18%, rgba(255, 152, 82, 0.72) 0%, transparent 56%), radial-gradient(circle at 86% 24%, rgba(255, 212, 118, 0.78) 0%, transparent 54%), radial-gradient(circle at 74% 86%, rgba(255, 107, 126, 0.58) 0%, transparent 56%), linear-gradient(160deg, #FFF7EC 0%, #F5E6D3 100%)",
+        swatchBg: "linear-gradient(135deg, #FFF4E2, #FFAE66 52%, #FF6B7E)",
+      },
+      {
+        name: "Blush mist",
+        bg: "#FAF1F4",
+        fg: INK,
+        accent: PINK,
+        tiles: [PINK, SKY],
+        isDark: false,
+        gradient:
+          "radial-gradient(circle at 84% 16%, rgba(255, 117, 181, 0.64) 0%, transparent 54%), radial-gradient(circle at 16% 78%, rgba(154, 223, 255, 0.74) 0%, transparent 56%), radial-gradient(circle at 76% 86%, rgba(255, 214, 168, 0.68) 0%, transparent 54%), linear-gradient(160deg, #FFF5F8 0%, #F1E8EE 100%)",
+        swatchBg: "linear-gradient(135deg, #FFEBF4, #FF75B5 52%, #9ADFFF)",
+      },
     ],
   },
   {
@@ -522,9 +615,62 @@ export const STYLES: Style[] = [
     label: "Bento",
     Card: Bento,
     themes: [
-      { name: "Festival on ink", bg: INK, fg: PAPER, accent: LIME, tiles: [LIME, PINK, PAPER, TANG, SKY, COBALT] },
-      { name: "Festival on paper", bg: PAPER, fg: INK, accent: INK, tiles: [COBALT, LIME, PINK, GREEN, TANG, SKY] },
-      { name: "Terminal greens", bg: "#0E1A12", fg: PAPER, accent: GREEN, tiles: [GREEN, "#9BE9A8", PAPER, "#26A641", MINT, "#006D32"] },
+      /* 3 Dark themes */
+      {
+        name: "Festival on ink",
+        bg: INK,
+        fg: PAPER,
+        accent: LIME,
+        tiles: [LIME, PINK, PAPER, TANG, SKY, COBALT],
+        isDark: true,
+        swatchBg: "linear-gradient(135deg, #0B0B0B 50%, #D4FF3F 50%)",
+      },
+      {
+        name: "Terminal greens",
+        bg: "#0E1A12",
+        fg: PAPER,
+        accent: GREEN,
+        tiles: [GREEN, "#9BE9A8", PAPER, "#26A641", MINT, "#006D32"],
+        isDark: true,
+        swatchBg: "linear-gradient(135deg, #0E1A12 50%, #39D353 50%)",
+      },
+      {
+        name: "Midnight ocean",
+        bg: "#0A1324",
+        fg: PAPER,
+        accent: SKY,
+        tiles: [SKY, "#2E5BFF", PAPER, TANG, MINT, "#FFB72B"],
+        isDark: true,
+        swatchBg: "linear-gradient(135deg, #0A1324 50%, #8EE8FF 50%)",
+      },
+      /* 3 Light themes */
+      {
+        name: "Festival on paper",
+        bg: PAPER,
+        fg: INK,
+        accent: INK,
+        tiles: [COBALT, LIME, PINK, GREEN, TANG, SKY],
+        isDark: false,
+        swatchBg: "linear-gradient(135deg, #F6F4EE 50%, #2E3BFF 50%)",
+      },
+      {
+        name: "Nordic ice",
+        bg: "#EAF3FF",
+        fg: INK,
+        accent: "#1E4BFF",
+        tiles: ["#1E4BFF", SKY, "#FFFFFF", TANG, MINT, "#0F294A"],
+        isDark: false,
+        swatchBg: "linear-gradient(135deg, #EAF3FF 50%, #1E4BFF 50%)",
+      },
+      {
+        name: "Warm studio",
+        bg: "#F9F2E7",
+        fg: INK,
+        accent: TANG,
+        tiles: [TANG, "#FFD84D", "#FFFFFF", "#1A1A1A", PINK, MINT],
+        isDark: false,
+        swatchBg: "linear-gradient(135deg, #F9F2E7 50%, #FF6A1F 50%)",
+      },
     ],
   },
 ];

@@ -550,7 +550,7 @@ img, video { display: block; max-width: 100%; }
 /* ---------- share card studio (zero-glitch 60fps vertical depth deck + rail) ---------- */
 .studio { display: flex; flex-direction: column; gap: 12px; min-height: 0; min-width: 0; }
 .studio.compact { flex: 1; position: relative; margin-top: -12px; gap: 0; }
-.studio .fit { display: grid; place-items: center; min-height: 0; min-width: 0; }
+.studio .fit { display: grid; place-items: center; min-height: 0; min-width: 0; overflow: hidden; }
 .studio.compact .fit { flex: 1; }
 .studio .cstrip {
   flex: 1;
@@ -658,10 +658,10 @@ img, video { display: block; max-width: 100%; }
 .seg { display: inline-flex; border: 1.5px solid currentColor; border-radius: 999px; padding: 3px; gap: 2px; }
 .seg button { border: 0; background: transparent; border-radius: 999px; padding: 6px 11px; font-family: var(--mono); font-weight: 700; font-size: 10.5px; letter-spacing: 0.04em; text-transform: uppercase; opacity: 0.75; min-height: 30px; }
 .seg button.on { opacity: 1; background: var(--lime); color: var(--ink); }
-.swatches { display: flex; align-items: center; gap: 8px; }
-.swatches button { width: 28px; height: 28px; border-radius: 50%; border: 2px solid color-mix(in srgb, currentColor 40%, transparent); padding: 0; }
+.swatches { display: flex; flex-wrap: wrap; align-items: center; gap: 7px 8px; }
+.swatches button { width: 26px; height: 26px; border-radius: 50%; border: 2px solid color-mix(in srgb, currentColor 40%, transparent); padding: 0; flex-shrink: 0; }
 .swatches button.on { outline: 2.5px solid currentColor; outline-offset: 2px; border-color: transparent; }
-.swatches .tname { margin-left: 4px; opacity: 0.7; font-size: 11px; }
+.swatches .tname { flex-basis: 100%; margin-left: 0; opacity: 0.75; font-size: 11px; white-space: nowrap; }
 .studio .acts { display: flex; gap: 8px; }
 .studio .acts .btn { flex: 1 1 auto; padding: 0 14px; }
 
