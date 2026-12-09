@@ -1168,14 +1168,16 @@ button.fan { position: relative; height: 470px; width: 100%; display: block; bor
 .lstats b { font-size: clamp(32px, 3.8vw, 48px); }
 .lstats span { font-size: 16px; font-weight: 600; color: #333; }
 
-/* ---------- about & research vault ---------- */
-.about-main { padding-top: 28px; padding-bottom: 72px; }
-.about-h1 { font-size: clamp(40px, 5.4vw, 72px); margin: 12px 0 28px; max-width: 15ch; }
-.about-blocks { display: grid; gap: 20px; }
-.about-card { background: #fff; border: 2.5px solid var(--ink); border-radius: 22px; padding: 24px 26px; box-shadow: 6px 6px 0 var(--ink); }
+/* ---------- about, terms, audit, withdraw & research vault ---------- */
+.about-page { overflow-x: clip; }
+.about-main { padding-top: 28px; padding-bottom: 72px; min-width: 0; }
+.about-h1 { font-size: clamp(32px, 6.2vw, 72px); margin: 12px 0 24px; max-width: 15ch; overflow-wrap: break-word; }
+.about-blocks { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.about-card { background: #fff; border: 2.5px solid var(--ink); border-radius: 22px; padding: 24px 26px; box-shadow: 6px 6px 0 var(--ink); min-width: 0; max-width: 100%; }
 .about-card.accent-lime { background: var(--lime); }
-.about-card h2 { font-size: clamp(26px, 3vw, 36px); margin: 0 0 12px; }
-.about-card p { margin: 0; font-size: 16px; line-height: 1.55; max-width: 56em; }
+.about-card h2 { font-size: clamp(22px, 3vw, 36px); margin: 0 0 12px; overflow-wrap: break-word; }
+.about-card p { margin: 0; font-size: 16px; line-height: 1.55; max-width: 56em; overflow-wrap: break-word; }
+.about-page .btn { max-width: 100%; white-space: normal; text-align: center; line-height: 1.2; }
 .rv-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
 .rv-list { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
 .rv-list li { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1.5px solid rgba(11, 11, 11, 0.14); padding-bottom: 6px; font-size: 15px; }
@@ -1427,7 +1429,7 @@ button.fan { position: relative; height: 470px; width: 100%; display: block; bor
 .dcs-turnstile { margin-top: 2px; }
 
 /* shared form/preview helpers used by TermsPage, AuditPage, WithdrawPage */
-.dcs-input { width: 100%; border: 2px solid var(--ink); border-radius: 12px; background: #fff; color: var(--ink); padding: 9px 12px; font-family: var(--text); font-size: 14px; font-weight: 600; }
+.dcs-input { width: 100%; max-width: 100%; min-width: 0; border: 2px solid var(--ink); border-radius: 12px; background: #fff; color: var(--ink); padding: 9px 12px; font-family: var(--text); font-size: 16px; font-weight: 600; }
 .dcs-check-row { display: flex; align-items: flex-start; gap: 10px; font-size: 14px; line-height: 1.42; cursor: pointer; }
 .dcs-check-row input[type="checkbox"] { width: 19px; height: 19px; margin-top: 2px; accent-color: var(--ink); flex-shrink: 0; cursor: pointer; }
 .dcs-json-pre { margin: 0; max-height: 220px; overflow: auto; background: #141414; color: #e8e6de; border-radius: 12px; padding: 10px 12px; font-family: var(--mono); font-size: 11px; line-height: 1.45; white-space: pre-wrap; word-break: break-word; }
@@ -1435,12 +1437,13 @@ button.fan { position: relative; height: 470px; width: 100%; display: block; bor
 .dcs-mini-btn { border: 1.5px solid var(--ink); border-radius: 999px; background: var(--paper); color: var(--ink); padding: 5px 10px; font-family: var(--mono); font-size: 10.5px; font-weight: 700; text-transform: uppercase; cursor: pointer; text-decoration: none; }
 
 /* ---------- withdraw & offline audit pages ---------- */
-.wd-list { display: grid; gap: 10px; margin-top: 16px; }
-.wd-item { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; background: var(--paper); border: 2px solid var(--ink); border-radius: 14px; padding: 12px 14px; }
+.wd-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin-top: 16px; }
+.wd-item { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; background: var(--paper); border: 2px solid var(--ink); border-radius: 14px; padding: 12px 14px; min-width: 0; }
+.wd-item > div { min-width: 0; max-width: 100%; }
 .wd-id { margin-top: 4px; font-size: 13px; word-break: break-all; }
-.wd-form { display: grid; gap: 12px; }
-.wd-form-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.wd-field { display: grid; gap: 5px; }
+.wd-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; }
+.wd-form-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; min-width: 0; }
+.wd-field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; min-width: 0; }
 
 .audit-guides { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 12px 0 18px; }
 .audit-guides > div { background: var(--paper); border: 1.5px solid var(--ink); border-radius: 14px; padding: 12px; font-size: 13.5px; line-height: 1.45; }
@@ -1458,7 +1461,10 @@ button.fan { position: relative; height: 470px; width: 100%; display: block; bor
 .audit-rates { display: flex; flex-wrap: wrap; gap: 10px 18px; margin-top: 14px; font-size: 14px; }
 
 @media (max-width: 720px) {
-  .wd-form-row, .audit-guides { grid-template-columns: 1fr; }
+  .about-main { padding-top: 18px; padding-bottom: 56px; }
+  .about-card { padding: 18px 16px; border-radius: 18px; box-shadow: 4px 4px 0 var(--ink); }
+  .about-page .btn.big { font-size: 16.5px; min-height: 52px; padding: 12px 18px; }
+  .wd-form-row, .audit-guides { grid-template-columns: minmax(0, 1fr); }
   .audit-stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 

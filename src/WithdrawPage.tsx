@@ -218,7 +218,7 @@ export function WithdrawPage() {
                 <input
                   type="text"
                   className="dcs-input"
-                  placeholder="48-char hex withdrawal code from receipt .txt"
+                  placeholder="Paste code from receipt .txt"
                   value={manualCode}
                   onChange={(e) => setManualCode(e.target.value)}
                 />
