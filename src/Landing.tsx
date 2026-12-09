@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { BRAND_THEMES } from "./brands";
 import { STORY_FORMAT, ShareCard } from "./Card";
 import { copyTextSafe } from "./inAppBrowser";
@@ -38,7 +38,7 @@ const PLATFORM_GUIDES: { id: "chatgpt" | "claude" | "gemini"; name: string; tip:
   },
 ];
 
-function PlatformBadges() {
+const PlatformBadges = memo(function PlatformBadges() {
   const items: ("chatgpt" | "claude" | "gemini")[] = ["chatgpt", "claude", "gemini"];
   return (
     <div className="lv-platforms">
@@ -56,72 +56,30 @@ function PlatformBadges() {
       })}
     </div>
   );
-}
+});
 
-type HeatCell = {
-  level: number;
-  col: number;
-  row: number;
-  sparkle: boolean;
-  glint: boolean;
-  waveDelay: string;
-  sparkDelay: string;
-};
-
-function YearHeat() {
-  const [paused, setPaused] = useState(false);
-
-  const cells = useMemo<HeatCell[]>(() => {
+const YearHeat = memo(function YearHeat() {
+  const cells = useMemo(() => {
     const start = new Date(`${CURRENT_YEAR}-01-01T00:00:00`);
-    const pad = start.getDay();
-    const raw: number[] = Array(pad).fill(-1);
+    const out: number[] = Array(start.getDay()).fill(-1);
     let idx = 0;
     for (let d = new Date(start); d.getFullYear() === CURRENT_YEAR; d.setDate(d.getDate() + 1)) {
       const m = d.getMonth();
       const wave = Math.sin(idx * 0.27) * 0.5 + Math.cos(idx * 0.11 + m) * 0.5;
       const season = m === 3 || m === 9 || m === 10 ? 0.55 : m === 5 || m === 6 ? -0.15 : 0.15;
       const score = wave + season;
-      raw.push(score < -0.25 ? 0 : score < 0.2 ? 1 : score < 0.65 ? 2 : score < 1.0 ? 3 : 4);
+      out.push(score < -0.25 ? 0 : score < 0.2 ? 1 : score < 0.65 ? 2 : score < 1.0 ? 3 : 4);
       idx++;
     }
-    return raw.map((level, i) => {
-      const col = Math.floor(i / 7);
-      const row = i % 7;
-      // Deterministic organic shimmer wave + staggered peak sparkles
-      const hash = (i * 2654435761) >>> 0;
-      const sparkle = level === 4 || (level === 3 && hash % 3 === 0);
-      const glint = level === 4 && hash % 4 === 0;
-      const waveDelay = `${(col * 0.052 + row * 0.14).toFixed(2)}s`;
-      const sparkDelay = `${((hash % 480) / 100).toFixed(2)}s`;
-      return { level, col, row, sparkle, glint, waveDelay, sparkDelay };
-    });
+    return out;
   }, []);
 
   return (
-    <div className={`heat-wrap${paused ? " is-paused" : ""}`}>
-      {/* Desktop animated GitHub-style shimmer & sparkle heatmap */}
-      <div className="heat-stage">
-        <div className="heat-sheen" aria-hidden />
-        <div className="heat heat-animated" aria-label={`Every day of ${CURRENT_YEAR}`} role="img">
-          {cells.map((c, i) => {
-            const cls = [
-              c.level > 0 ? `l${c.level}` : "",
-              c.level > 0 ? "is-active" : "",
-              c.sparkle ? "is-sparkle" : "",
-              c.glint ? "is-glint" : "",
-            ]
-              .filter(Boolean)
-              .join(" ");
-            const style: CSSProperties | undefined =
-              c.level < 0
-                ? { visibility: "hidden" }
-                : ({
-                    "--wave-delay": c.waveDelay,
-                    "--spark-delay": c.sparkDelay,
-                  } as CSSProperties);
-            return <i key={i} className={cls} style={style} />;
-          })}
-        </div>
+    <div className="heat-wrap">
+      <div className="heat" aria-label={`Every day of ${CURRENT_YEAR}`} role="img">
+        {cells.map((v, i) => (
+          <i key={i} className={v > 0 ? `l${v}` : ""} style={v < 0 ? { visibility: "hidden" } : undefined} />
+        ))}
       </div>
 
       <div className="heat-months" aria-hidden>
@@ -130,26 +88,14 @@ function YearHeat() {
         ))}
       </div>
 
-      <div className="heat-meta-bar">
-        <div className="heat-legend" aria-hidden>
-          <span>Less</span>
-          <i />
-          <i className="l1" />
-          <i className="l2" />
-          <i className="l3" />
-          <i className="l4" />
-          <span>More</span>
-        </div>
-        <button
-          type="button"
-          className="heat-motion-btn"
-          onClick={() => setPaused((p) => !p)}
-          aria-pressed={paused}
-          aria-label={paused ? "Resume heatmap shimmer animation" : "Pause heatmap shimmer animation"}
-        >
-          <span className="heat-motion-dot" aria-hidden />
-          {paused ? "Play shimmer" : "Pause shimmer"}
-        </button>
+      <div className="heat-legend" aria-hidden>
+        <span>Less</span>
+        <i />
+        <i className="l1" />
+        <i className="l2" />
+        <i className="l3" />
+        <i className="l4" />
+        <span>More</span>
       </div>
 
       {/* Crisp readable 12-month bar chart on mobile viewports */}
@@ -168,7 +114,7 @@ function YearHeat() {
       </div>
     </div>
   );
-}
+});
 
 type HeroCardSpec = {
   id: string;
@@ -331,6 +277,30 @@ const HERO_SHOWCASE_CARDS: HeroCardSpec[] = [
   }),
 ];
 
+const HeroFan = memo(function HeroFan({ onStart }: { onStart: () => void }) {
+  return (
+    <button type="button" className="fan" onClick={onStart} aria-label="Start your 2026 AI Wrapped">
+      {HERO_SHOWCASE_CARDS.map((card, i) => (
+        <div key={card.id} className={`mini m${i}`} aria-hidden>
+          <div className="mini-card-scale">
+            <ShareCard
+              sub={card.sub}
+              style={card.style}
+              theme={card.theme}
+              format={STORY_FORMAT}
+              displayName={card.displayName}
+            />
+          </div>
+        </div>
+      ))}
+      <span className="play" aria-hidden>
+        <span className="playlab">Unwrap {CURRENT_YEAR}</span>
+        <Arrow size={26} />
+      </span>
+    </button>
+  );
+});
+
 export function Landing({
   saved,
   onUnwrap,
@@ -382,9 +352,12 @@ export function Landing({
     }
   }, [detected.displayName, nameTouched]);
 
-  const scrollToStudio = () => {
-    studioRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-  };
+  const scrollToStudio = useMemo(
+    () => () => {
+      studioRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    },
+    [],
+  );
 
   const copyPrompt = async () => {
     const ok = await copyTextSafe(WRAPPED_PROMPT);
@@ -501,25 +474,7 @@ export function Landing({
           <div className="label hint">Takes about 3 minutes · tap to skip</div>
         </div>
 
-        <button type="button" className="fan" onClick={scrollToStudio} aria-label="Start your 2026 AI Wrapped">
-          {HERO_SHOWCASE_CARDS.map((card, i) => (
-            <div key={card.id} className={`mini m${i}`} aria-hidden>
-              <div className="mini-card-scale">
-                <ShareCard
-                  sub={card.sub}
-                  style={card.style}
-                  theme={card.theme}
-                  format={STORY_FORMAT}
-                  displayName={card.displayName}
-                />
-              </div>
-            </div>
-          ))}
-          <span className="play" aria-hidden>
-            <span className="playlab">Unwrap {CURRENT_YEAR}</span>
-            <Arrow size={26} />
-          </span>
-        </button>
+        <HeroFan onStart={scrollToStudio} />
       </main>
 
       {/* Dark ink full-bleed stage around the exact untouched 2-step Unwrap Studio */}
@@ -738,7 +693,7 @@ export function Landing({
         </div>
       </section>
 
-      {/* Dark 2026 animated shimmer & sparkle heatmap band */}
+      {/* Dark 2026 static heatmap band */}
       <section className="band band-close" aria-labelledby="year-map-heading">
         <div className="wrap">
           <div className="band-top">
